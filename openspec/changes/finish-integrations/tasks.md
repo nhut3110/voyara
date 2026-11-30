@@ -1,0 +1,6 @@
+- [x] Add owner Google Picker UI backed by existing verified-session token endpoint.
+- [x] Avoid exhausting retry budget for temporary quota limits; let owner explicitly requeue dead letters.
+- [x] Prepare local Picker project ID, env templates and operational cron cleanup script.
+- [ ] Provision API key and Google Picker API in the relevant Cloud project.
+- [ ] Configure production env and run scheduler only alongside reviewed deployment.
+- [ ] Verify Picker, retry, AI custom, FX, lifecycle and collaboration in a later test pass.

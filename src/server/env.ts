@@ -634,6 +634,8 @@ export function loadServerEnv(
 let cachedServerEnv: ServerEnv | null = null;
 
 export function getServerEnv(): ServerEnv {
+  // Next reloads .env.local in development; do not retain stale feature/model configuration.
+  if (process.env.NODE_ENV === "development") return loadServerEnv(process.env);
   if (!cachedServerEnv) {
     cachedServerEnv = loadServerEnv(process.env);
   }

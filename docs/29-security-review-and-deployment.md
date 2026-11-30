@@ -63,3 +63,9 @@ with no browser console errors. Public readiness still requires confirming Googl
 is In production (not Testing); its final Publish dialog is prepared and awaiting user confirmation. MFA/recovery, account deletion, image storage lifecycle/cleanup,
 provider billing limits and operational retention require additional live integration validation.
 Do not infer those flows work end-to-end solely from unit tests. Optional integrations stay disabled.
+
+## Cập nhật tích hợp đang kiểm thử 2026-11-30
+
+Google audience đã quan sát External/In production; Sheets/Drive APIs và callbacks local3100/production đã lưu. Migrations006-008 đã áp dụng cloud, đồng thời 9 SQL fixture tests pass. Memory-only user JWT cho private Realtime là ngoại lệ BFF có tài liệu tại docs25/30. Hai Google accounts đã test private WebSocket, presence, expense INSERT và stale-write conflict giữ draft. Local NVIDIA mặc định đã thử model Mistral, tạo/lưu khoản38CNY x3800=144400VND; Sheets đã nhận đủ5rows. Không suy từ kết quả local sang production: env integrations/deploy/scheduler còn phải xác minh khi phát hành.
+
+Đã sửa mapper rate làm mất integer trailing zeros khi PostgREST trả number3800; canonical decimal conversion giữ nguyên rate. Có regression tests cho numeric text và integer. Không có bằng chứng ledger cũ đã bị ghi sai do lỗi này; dữ liệu thử đã đối chiếu amount/rate.

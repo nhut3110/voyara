@@ -8,18 +8,22 @@
     "node": ">=22.0.0"
   },
   "scripts": {
-    "dev": "next dev",
-    "dev:https": "next dev --experimental-https",
-    "build": "next build",
+    "dev": "node scripts/dev.mjs",
+    "dev:https": "node scripts/dev.mjs --https",
+    "dev:doctor": "node scripts/dev-doctor.mjs",
+    "dev:sheets-worker": "node scripts/sheets-worker.mjs",
+    "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint src tests",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:db": "vitest run tests/db",
+    "test:db:up": "node scripts/test-db-up.mjs",
     "db:migrate": "node scripts/run-migrations.mjs",
     "verify:bundle": "node scripts/verify-no-secrets.mjs",
-    "catalog:travel-options": "node scripts/generate-travel-options.mjs"
+    "catalog:travel-options": "node scripts/generate-travel-options.mjs",
+    "env:prepare-integrations": "node scripts/prepare-integration-env.mjs"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",

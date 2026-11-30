@@ -16,14 +16,14 @@ const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      "flex min-h-11 w-full items-center justify-between gap-2 rounded-md border border-input bg-card px-3.5 py-2.5 text-base text-foreground disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-65 [&>span]:line-clamp-1 cursor-pointer",
+      "relative flex h-12 w-full min-w-0 items-center gap-2 rounded-md border border-input bg-card py-2.5 pr-11 pl-3.5 text-left text-base leading-6 text-foreground transition-colors disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-65 [&>span:first-child]:min-w-0 [&>span:first-child]:flex-1 [&>span:first-child]:truncate cursor-pointer",
       className
     )}
     {...props}
   >
     {children}
     <SelectPrimitive.Icon asChild>
-      <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <ChevronDown className="pointer-events-none absolute top-1/2 right-3.5 size-5 shrink-0 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
     </SelectPrimitive.Icon>
   </SelectPrimitive.Trigger>
 ));
@@ -38,7 +38,7 @@ const SelectContent = React.forwardRef<
       ref={ref}
       position={position}
       className={cn(
-        "relative z-50 max-h-80 min-w-[8rem] overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-[var(--shadow-overlay)]",
+        "relative z-50 max-h-[min(20rem,var(--radix-select-content-available-height))] min-w-[8rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-[var(--shadow-overlay)]",
         position === "popper" && "translate-y-1",
         className
       )}

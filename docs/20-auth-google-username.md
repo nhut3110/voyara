@@ -23,3 +23,7 @@ Project Google Voyara `voyara-516307`, Web client Voyara Web đã tạo; Google 
 [Provisioning và deployment checklist](24-auth-provisioning-and-public-launch.md) ghi evidence và phần chưa hoàn tất. Chưa code app, chưa E2E login hoặc chứng minh freshness của reauth/MFA trên runtime.
 
 Nguồn: [Supabase Google](https://supabase.com/docs/guides/auth/social-login/auth-google), [Supabase CAPTCHA](https://supabase.com/docs/guides/auth/auth-captcha).
+
+### Trạng thái Google Cloud được kiểm chứng 2026-11-30
+
+Voyara audience hiện External / In production. Local Google login đã thành công cho cả owner và partner tại localhost3100 sau khi thêm exact Supabase redirect allowlist. Chỉ Google login; không bật credential/SMTP.

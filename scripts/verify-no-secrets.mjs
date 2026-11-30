@@ -22,7 +22,6 @@ const FORBIDDEN_SUBSTRINGS = [
   "GOOGLE_SHEETS_CLIENT_SECRET",
   "AUTH_GOOGLE_CLIENT_SECRET",
   "TURNSTILE_SECRET_KEY",
-  "sb_secret_",
   "postgresql://",
   "postgres://",
 ];
@@ -100,6 +99,12 @@ for (const file of files) {
     if (content.includes(forbidden)) {
       violations.push(`${rel}: matched forbidden token marker "${forbidden}"`);
     }
+  }
+
+  // Supabase SDK contains startsWith("sb_secret_") as a format classifier.
+  // Detect actual key material; the literal prefix alone is not a credential.
+  if (/sb_secret_[A-Za-z0-9_-]{16,}/.test(content)) {
+    violations.push(`${rel}: matched Supabase secret key material`);
   }
 
   for (const { key, val } of secretValuesToCheck) {

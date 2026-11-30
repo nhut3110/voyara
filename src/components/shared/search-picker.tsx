@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Check, ChevronsUpDown, MapPin, Clock3, Plus } from "lucide-react";
+import { Check, ChevronDown, MapPin, Clock3, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -82,7 +82,7 @@ export function SearchPicker({
             role="combobox"
             aria-expanded={open}
             disabled={disabled}
-            className="min-h-12 w-full min-w-0 justify-between gap-3 border-input bg-card px-3.5 text-base font-normal"
+            className="relative h-12 w-full min-w-0 justify-start gap-2 border-input bg-card py-2.5 pr-11 pl-3.5 text-base font-normal"
           >
             <Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />
             <span
@@ -93,8 +93,8 @@ export function SearchPicker({
             >
               {selected?.label || value || placeholder}
             </span>
-            <ChevronsUpDown
-              className="size-4 shrink-0 text-muted-foreground"
+            <ChevronDown
+              className="pointer-events-none absolute top-1/2 right-3.5 size-5 shrink-0 -translate-y-1/2 text-muted-foreground"
               aria-hidden="true"
             />
           </Button>

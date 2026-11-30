@@ -1,0 +1,3 @@
+Private channels are scoped to space and Auth session. SQL triggers send minimal invalidation metadata after commit to currently authorized live web sessions. Revoked members receive one final membership notification and no subsequent ledger events. Reconnect refetches. Client data remains read through authenticated BFF APIs; forms retain drafts and handle version conflicts. Presence uses server-authenticated heartbeats and broadcasts, with 60-second expiry.
+
+Local app uses fixed localhost:3100; exact callbacks are provisioned. Cloud-backed integration development is explicitly distinguished from the isolated localhost voyara_test SQL fixture database. Full architecture/security exception: docs30; local commands and limits: docs31.

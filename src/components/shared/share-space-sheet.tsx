@@ -26,12 +26,18 @@ import {
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { apiFetch } from "@/lib/api-client";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 interface ActiveInvitationRow {
   id: string;
   role: "editor" | "viewer";
   expires_at: string;
   created_at: string;
+  max_uses: number;
+  used_count: number;
+  target_email: string | null;
 }
 
 interface ShareSpaceSheetProps {
@@ -48,6 +54,9 @@ export function ShareSpaceSheet({
   const [open, setOpen] = React.useState(false);
   const [role, setRole] = React.useState<"viewer" | "editor">("viewer");
   const [creating, setCreating] = React.useState(false);
+  const [maxUses, setMaxUses] = React.useState("1");
+  const [targetEmail, setTargetEmail] = React.useState("");
+  const [expiresInDays, setExpiresInDays] = React.useState("7");
   const [generatedUrl, setGeneratedUrl] = React.useState<string | null>(null);
   const [qrDataUrl, setQrDataUrl] = React.useState<string | null>(null);
   const [copied, setCopied] = React.useState(false);
@@ -88,14 +97,14 @@ export function ShareSpaceSheet({
     try {
       const created = await apiFetch<{
         invitation: { id: string; role: string; expires_at: string };
-        invite_url: string;
+        share_url: string;
       }>(`/api/v1/spaces/${encodeURIComponent(spaceId)}/invitations`, {
         method: "POST",
-        body: { role },
+        body: { role, max_uses: targetEmail.trim() ? 1 : Number(maxUses), target_email: targetEmail.trim() || null, expires_in_days: Number(expiresInDays) },
       });
-      await renderQrAndSetUrl(created.invite_url);
+      await renderQrAndSetUrl(created.share_url);
       await loadActiveInvites();
-      toast.success("Đã tạo liên kết mời dùng một lần (hiệu lực 7 ngày).");
+      toast.success("Đã tạo liên kết và mã QR theo cài đặt đã chọn.");
     } catch (err) {
       toast.error(
         err instanceof Error ? err.message : "Không thể tạo liên kết mời."
@@ -107,11 +116,11 @@ export function ShareSpaceSheet({
 
   const handleRotateInvite = async (invitationId: string) => {
     try {
-      const rotated = await apiFetch<{ invite_url: string }>(
+      const rotated = await apiFetch<{ share_url: string }>(
         `/api/v1/spaces/${encodeURIComponent(spaceId)}/invitations/${encodeURIComponent(invitationId)}/rotate`,
         { method: "POST" }
       );
-      await renderQrAndSetUrl(rotated.invite_url);
+      await renderQrAndSetUrl(rotated.share_url);
       await loadActiveInvites();
       toast.success("Đã làm mới liên kết & vô hiệu hóa mã QR cũ.");
     } catch (err) {
@@ -124,7 +133,7 @@ export function ShareSpaceSheet({
   const handleRevokeInvite = async (invitationId: string) => {
     try {
       await apiFetch(
-        `/api/v1/spaces/${encodeURIComponent(spaceId)}/invitations?invitation_id=${encodeURIComponent(invitationId)}`,
+        `/api/v1/spaces/${encodeURIComponent(spaceId)}/invitations/${encodeURIComponent(invitationId)}/rotate`,
         { method: "DELETE" }
       );
       await loadActiveInvites();
@@ -181,7 +190,7 @@ export function ShareSpaceSheet({
         <SheetHeader>
           <SheetTitle>Chia sẻ chuyến đi</SheetTitle>
           <SheetDescription>
-            Tạo liên kết hoặc mã QR dùng 1 lần (hạn 7 ngày) cho bạn đồng hành.
+            Mời bạn đồng hành bằng liên kết hoặc QR. Chọn quyền, số lượt và thời hạn.
           </SheetDescription>
         </SheetHeader>
 
@@ -206,11 +215,27 @@ export function ShareSpaceSheet({
             </ToggleGroupItem>
           </ToggleGroup>
 
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2"><Label htmlFor="invite-uses">Số người được dùng</Label>
+              <Select value={targetEmail.trim() ? "1" : maxUses} onValueChange={setMaxUses} disabled={Boolean(targetEmail.trim())}>
+                <SelectTrigger id="invite-uses" className="min-h-11"><SelectValue /></SelectTrigger>
+                <SelectContent>{[1,3,5,10,20].map(n=><SelectItem key={n} value={String(n)}>{n===1?"Một lần":`${n} người`}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2"><Label htmlFor="invite-expiry">Hiệu lực</Label>
+              <Select value={expiresInDays} onValueChange={setExpiresInDays}><SelectTrigger id="invite-expiry" className="min-h-11"><SelectValue /></SelectTrigger><SelectContent>{[1,7,30].map(n=><SelectItem key={n} value={String(n)}>{n} ngày</SelectItem>)}</SelectContent></Select>
+            </div>
+          </div>
+          <div className="space-y-2"><Label htmlFor="invite-email">Mời tài khoản qua email (tùy chọn)</Label>
+            <Input id="invite-email" type="email" value={targetEmail} onChange={e=>setTargetEmail(e.target.value)} placeholder="ban@example.com" className="min-h-11 text-base" />
+            <p className="text-xs text-muted-foreground">Lời mời hiện trong ứng dụng khi người nhận đăng nhập đúng Google email. Không gửi thư; bạn vẫn có thể gửi link hoặc QR.</p>
+          </div>
+
           <Alert className="bg-info text-info-foreground">
             <ShieldAlert className="size-4" />
             <AlertDescription className="text-xs leading-relaxed">
               Bất kỳ ai cầm liên kết này đều có thể đăng nhập Google và nhận quyền{" "}
-              <strong>{role === "editor" ? "Chỉnh sửa" : "Chỉ xem"}</strong>. Mỗi link chỉ dùng được cho 1 người nhận.
+              <strong>{role === "editor" ? "Chỉnh sửa" : "Chỉ xem"}</strong>{targetEmail.trim() ? ", sau khi đăng nhập đúng email đã chỉ định." : `. Tối đa ${maxUses} người nhận khác nhau; mỗi người chỉ tính một lượt.`}
             </AlertDescription>
           </Alert>
 
@@ -304,6 +329,7 @@ export function ShareSpaceSheet({
                     <span className="text-xs text-muted-foreground">
                       Hết hạn: {new Date(inv.expires_at).toLocaleDateString("vi-VN")}
                     </span>
+                    <span className="text-xs text-muted-foreground">Đã dùng {inv.used_count}/{inv.max_uses}{inv.target_email ? ` · ${inv.target_email}` : ""}</span>
                   </div>
                   <div className="flex items-center gap-1">
                     <Button

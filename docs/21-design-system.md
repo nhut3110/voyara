@@ -123,3 +123,7 @@ The implemented `Reveal` composition uses the existing 240ms duration for a one-
 collapsible feedback continues to use CSS at the existing durations. Reduced-motion users see
 static content immediately. Searchable country, city and timezone fields compose the existing
 shadcn primitives; see [component sources](component-sources.md). No palette/type token changes.
+
+### Mobile refinement 2026-11-30
+
+Header64px, actions44px icon-first; bottom navigation5items gồm Settings và active icon pill. Settings tabs4columns với icon20px/short label, không wrap. Input, date, Radix Select và search/currency picker cùng48px; chevron20px cố định right14px/vertical center, reserved right44px. Khoảng cách label-control8px, field20px; optional cover/note dùng shadcn Collapsible. Retain16px mobile inputs and44px minimum targets.

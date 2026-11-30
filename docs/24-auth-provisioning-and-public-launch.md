@@ -45,3 +45,7 @@ Không cần tạo key Google mới chỉ vì deploy domain khác nếu redirect
 ## Google Sheets là integration riêng
 
 Dedicated integration OAuth client/scopes/offline grant theo docs23, không dùng login client secret/refresh token làm credential mặc định để sync. Nếu cùng Google project/consent screen thì Data Access và publishing policy có thể bị tác động chung dù tách client; cân nhắc project riêng cho Sheets khi provision để tránh mở rộng consent surface của login. Chưa enable Sheets/Drive/Picker APIs hoặc tạo grant trong lượt này.
+
+## Observed update 2026-11-30
+
+Google Cloud Voyara audience now shows In production; Sheets/Drive APIs enabled and exact redirect URIs retained for Supabase login plus Sheets localhost3100 and production callbacks. Local login owner/partner and drive.file authorization succeeded. No password provider or SMTP enabled. Picker has not been configured.

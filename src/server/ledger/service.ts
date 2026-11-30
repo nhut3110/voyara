@@ -7,6 +7,7 @@ import {
   verifyOpaqueCursor,
 } from "@/server/security/crypto";
 import {
+  canonicalRateString,
   resolveExpenseConversion,
   recalculateOnEdit,
   type ExpenseStage,
@@ -129,10 +130,7 @@ function mapRawExpenseRow(
     amount_foreign_minor: String(row.amount_foreign_minor),
     amount_home_minor: String(row.amount_home_minor),
     fx_mode: row.fx_mode as FxMode,
-    rate_home_per_foreign: String(row.rate_home_per_foreign).replace(
-      /\.?0+$/,
-      ""
-    ),
+    rate_home_per_foreign: canonicalRateString(String(row.rate_home_per_foreign)),
     fx_observed_date: (row.fx_observed_date as string | null) ?? null,
     fx_provider: (row.fx_provider as string | null) ?? null,
     attachment_id: (row.attachment_id as string | null) ?? null,

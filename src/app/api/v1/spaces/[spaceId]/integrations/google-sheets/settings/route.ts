@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { scheduleSheetsSync } from "@/server/integrations/google-sheets/schedule";
 import { z } from "zod";
 import { requireAuthenticatedSession } from "@/server/auth/session";
 import { updateOwnerGoogleSheetsSettings } from "@/server/integrations/google-sheets/service";
@@ -32,8 +33,11 @@ export async function PATCH(
       includeNotes: body.include_notes,
       expectedVersion: body.expected_version,
     });
+    scheduleSheetsSync();
     return jsonSuccess(updated);
   } catch (err) {
     return jsonError(err);
   }
 }
+
+export const maxDuration = 60;

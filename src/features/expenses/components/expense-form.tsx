@@ -218,7 +218,8 @@ export function ExpenseForm({
     setQuoteError(null);
     try {
       const res = await apiFetch<{ quote: ScopedFxQuoteResponse }>(
-        `/api/v1/spaces/${encodeURIComponent(space.id)}/fx/quotes?foreign_currency=${encodeURIComponent(f)}&expense_date=${encodeURIComponent(expenseDate)}`,
+        `/api/v1/spaces/${encodeURIComponent(space.id)}/fx/quotes`,
+        { method: "POST", body: { foreign_currency: f, expense_date: expenseDate } },
       );
       setQuote(res.quote);
     } catch (err) {
@@ -248,7 +249,8 @@ export function ExpenseForm({
       setQuoteError(null);
       try {
         const res = await apiFetch<{ quote: ScopedFxQuoteResponse }>(
-          `/api/v1/spaces/${encodeURIComponent(space.id)}/fx/quotes?foreign_currency=${encodeURIComponent(f)}&expense_date=${encodeURIComponent(expenseDate)}`,
+          `/api/v1/spaces/${encodeURIComponent(space.id)}/fx/quotes`,
+          { method: "POST", body: { foreign_currency: f, expense_date: expenseDate } },
         );
         if (!cancelled) setQuote(res.quote);
       } catch (err) {

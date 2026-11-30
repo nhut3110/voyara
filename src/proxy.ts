@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { realtimeConnectSources } from "@/lib/realtime-origin";
 
 // Next.js applies this nonce to framework scripts using the request CSP header.
 export function proxy(request: NextRequest) {
@@ -8,9 +9,9 @@ export function proxy(request: NextRequest) {
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${development ? " 'unsafe-eval'" : ""} https://challenges.cloudflare.com https://apis.google.com`,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' blob: data:",
+    "img-src 'self' blob: data: https://lh3.googleusercontent.com https://ssl.gstatic.com",
     "font-src 'self'",
-    "connect-src 'self' https://challenges.cloudflare.com https://www.googleapis.com",
+    `connect-src 'self' https://challenges.cloudflare.com https://www.googleapis.com https://content.googleapis.com ${realtimeConnectSources(process.env.SUPABASE_URL).join(" ")}`,
     "frame-src https://challenges.cloudflare.com https://docs.google.com",
     "frame-ancestors 'none'",
     "base-uri 'self'",

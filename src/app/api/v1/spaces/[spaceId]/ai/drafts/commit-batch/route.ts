@@ -1,3 +1,4 @@
+import { scheduleSheetsSync } from "@/server/integrations/google-sheets/schedule";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { requireAuthenticatedSession } from "@/server/auth/session";
@@ -45,8 +46,11 @@ export async function POST(
       batchIdempotencyKey,
       items: body.items,
     });
+    scheduleSheetsSync();
     return jsonSuccess(result);
   } catch (err) {
     return jsonError(err);
   }
 }
+
+export const maxDuration = 60;

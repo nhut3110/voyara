@@ -13,7 +13,7 @@ import {
   loadScopedQuoteGrantOrThrow,
   resolveScopedFxQuoteForSpace,
 } from "@/server/fx/frankfurter";
-import { validateAiToolCall } from "@/server/ai/tool-validator";
+import { ToolArgumentsError, validateAiToolCall } from "@/server/ai/tool-validator";
 import {
   normalizeProposalDraftFields,
   type RawAiExpenseProposal,
@@ -670,8 +670,8 @@ export async function dispatchBoundAiTool(
       ok: false,
       error: {
         code,
-        safe_message: "Không thể thực thi yêu cầu công cụ trong ngữ cảnh hiện tại.",
-        retryable: false,
+        safe_message: err instanceof ToolArgumentsError ? `Đối số sai schema; sửa và gọi lại: ${JSON.stringify(err.issues)}` : "Không thể thực thi yêu cầu công cụ trong ngữ cảnh hiện tại.",
+        retryable: err instanceof ToolArgumentsError,
       },
       request_id: requestId,
     };

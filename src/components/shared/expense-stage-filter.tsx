@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Badge } from "@/components/ui/badge";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { cn } from "@/lib/utils";
 import type { ExpenseStage } from "@/lib/money";
 
 export type StageFilterValue = "all" | ExpenseStage;
@@ -32,12 +33,12 @@ export function ExpenseStageFilter({
         if (next) onChange(next as StageFilterValue);
       }}
       aria-label="Lọc khoản chi theo giai đoạn chuyến đi"
-      className={className}
+      className={cn("grid w-full grid-cols-4 gap-1 sm:inline-flex sm:w-auto", className)}
     >
-      <ToggleGroupItem value="all">Tất cả</ToggleGroupItem>
-      <ToggleGroupItem value="preparation">Chuẩn bị</ToggleGroupItem>
-      <ToggleGroupItem value="during_trip">Trong chuyến đi</ToggleGroupItem>
-      <ToggleGroupItem value="after_trip">Sau chuyến đi</ToggleGroupItem>
+      <ToggleGroupItem className="min-w-0 px-1 text-xs sm:px-3.5 sm:text-sm" value="all">Tất cả</ToggleGroupItem>
+      <ToggleGroupItem className="min-w-0 px-1 text-xs sm:px-3.5 sm:text-sm" value="preparation">Chuẩn bị</ToggleGroupItem>
+      <ToggleGroupItem className="min-w-0 px-1 text-xs sm:px-3.5 sm:text-sm" value="during_trip" aria-label="Trong chuyến đi"><span className="sm:hidden">Trong chuyến</span><span className="hidden sm:inline">Trong chuyến đi</span></ToggleGroupItem>
+      <ToggleGroupItem className="min-w-0 px-1 text-xs sm:px-3.5 sm:text-sm" value="after_trip" aria-label="Sau chuyến đi"><span className="sm:hidden">Sau chuyến</span><span className="hidden sm:inline">Sau chuyến đi</span></ToggleGroupItem>
     </ToggleGroup>
   );
 }

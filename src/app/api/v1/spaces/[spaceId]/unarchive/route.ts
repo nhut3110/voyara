@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { scheduleSheetsSync } from "@/server/integrations/google-sheets/schedule";
 import { requireAuthenticatedSession } from "@/server/auth/session";
 import { createUserSupabaseClient } from "@/server/db/supabase";
 import {
@@ -32,8 +33,11 @@ export async function POST(
       p_expected_version: parsed.expected_version,
     });
     if (error) throw new Error(error.message);
+    scheduleSheetsSync();
     return jsonSuccess({ space: data }, { requestId });
   } catch (err) {
     return jsonError(err, requestId);
   }
 }
+
+export const maxDuration = 60;

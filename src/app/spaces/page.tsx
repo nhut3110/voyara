@@ -1,3 +1,4 @@
+import { SpaceTrash } from "@/components/shared/space-trash";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -5,12 +6,14 @@ import { Plus, Compass, ShieldCheck } from "lucide-react";
 import { PRIVATE_ROUTE_METADATA } from "@/lib/metadata";
 import { getOptionalAuthenticatedSession } from "@/server/auth/session";
 import { getOrBootstrapProfile } from "@/server/auth/profile";
-import { listSpacesForUser } from "@/server/spaces/service";
+import { listSpacesForUser, listRestorableSpacesForOwner } from "@/server/spaces/service";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { VoyaraLogo } from "@/components/shared/voyara-logo";
 import { SpaceCard } from "@/components/shared/space-card";
 import { SignOutButtonClient } from "@/app/spaces/sign-out-button-client";
+import { listEmailInvitationsForUser } from "@/server/collaboration/inbox";
+import { InvitationInbox } from "@/components/shared/invitation-inbox";
 
 export const metadata: Metadata = {
   ...PRIVATE_ROUTE_METADATA,
@@ -36,7 +39,9 @@ export default async function SpacesListPage() {
     userId: session.userId,
   });
 
+  const restorable = await listRestorableSpacesForOwner(session.userId);
   const isEmpty = owned.length === 0 && shared.length === 0;
+  const invitations = await listEmailInvitationsForUser(session.userId);
 
   return (
     <div className="min-h-dvh bg-background">
@@ -82,6 +87,7 @@ export default async function SpacesListPage() {
           </Button>
         </div>
 
+        <InvitationInbox invitations={invitations} />
         {isEmpty ? (
           <section className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-border bg-card px-6 py-16 text-center">
             <div className="flex size-14 items-center justify-center rounded-2xl bg-secondary text-secondary-foreground">
@@ -163,6 +169,7 @@ export default async function SpacesListPage() {
             </section>
           </div>
         )}
+        <SpaceTrash spaces={restorable} />
       </main>
     </div>
   );

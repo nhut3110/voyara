@@ -218,6 +218,13 @@ export function formatDisplayRate(
   return fracPart ? `${groupedInt}${decSep}${fracPart}` : groupedInt;
 }
 
+/** Preserve integer zeros whether numeric came from SQL text or PostgREST JSON. */
+export function canonicalRateString(value: string): string {
+  const rate = new Decimal(value);
+  if (!rate.isFinite() || !rate.isPositive()) throw new Error("INVALID_RATE");
+  return rate.toFixed();
+}
+
 function normalizeStoredRate(d: Decimal): string {
   // Store up to 18 decimal places matching numeric(38,18), trimmed of trailing zeros
   const fixed18 = d.toDecimalPlaces(18, Decimal.ROUND_HALF_UP).toFixed(18);

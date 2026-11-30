@@ -159,4 +159,16 @@ describe("UI Components, Accessibility & Security Flows", () => {
     });
     expect(btn).toBeEnabled();
   });
+
+  it("retains the invite token through StrictMode effect replay before authenticated inspection", async () => {
+    document.cookie = "voyara_csrf=strict-mode-csrf; path=/";
+    window.history.replaceState(null, "", "/invites/accept#token=strict_mode_invite_token_123456789");
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify({ data: { preview: { space_id: "test-space", space_name: "StrictMode trip", role: "viewer", expires_at: "2026-12-07T00:00:00Z" } } }), { status: 200, headers: { "Content-Type": "application/json" } }));
+    render(<React.StrictMode><InviteAcceptClient isAuthenticated /></React.StrictMode>);
+    await screen.findByText("StrictMode trip");
+    expect(window.location.hash).toBe("");
+    const inspected = fetchSpy.mock.calls.filter(([url]) => String(url).includes("invitations/inspect"));
+    expect(inspected.length).toBeGreaterThan(0);
+    for (const [, options] of inspected) expect(JSON.parse(String(options?.body))).toEqual({ token: "strict_mode_invite_token_123456789" });
+  });
 });

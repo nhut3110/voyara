@@ -1,3 +1,4 @@
+import { canonicalRateString } from "@/lib/money";
 import "server-only";
 import Decimal from "decimal.js";
 import { getServerEnv } from "@/server/env";
@@ -303,7 +304,7 @@ export async function resolveScopedFxQuoteForSpace(params: {
   if (cacheFresh && cachedRow) {
     snapshotId = cachedRow.id;
     observedDate = normalizeDateCol(cachedRow.observed_date);
-    rateStr = cachedRow.rate.replace(/\.?0+$/, "");
+    rateStr = canonicalRateString(String(cachedRow.rate));
   } else {
     try {
       const upstream = await fetchFrankfurterRateCoalesced({
@@ -328,7 +329,7 @@ export async function resolveScopedFxQuoteForSpace(params: {
       );
       snapshotId = ins.rows[0].id as string;
       observedDate = upstream.observedDate;
-      rateStr = String(ins.rows[0].rate).replace(/\.?0+$/, "");
+      rateStr = canonicalRateString(String(ins.rows[0].rate));
     } catch {
       // Outage fallback: NEVER fabricate a rate; only allow stale cached snapshot if lag <= 7d with explicit user review!
       const fallbackRes = await pool.query(
@@ -352,7 +353,7 @@ export async function resolveScopedFxQuoteForSpace(params: {
       }
       snapshotId = fallbackRes.rows[0].id as string;
       observedDate = normalizeDateCol(fallbackRes.rows[0].observed_date);
-      rateStr = String(fallbackRes.rows[0].rate).replace(/\.?0+$/, "");
+      rateStr = canonicalRateString(String(fallbackRes.rows[0].rate));
       staleRequired = true;
     }
   }
@@ -448,7 +449,7 @@ export async function loadScopedQuoteGrantOrThrow(params: {
     quoteCode: String(row.quote_code).trim(),
     requestedDate: normalizeDateCol(row.requested_for_expense_date),
     observedDate: normalizeDateCol(row.observed_date),
-    rate: String(row.rate).replace(/\.?0+$/, ""),
+    rate: canonicalRateString(String(row.rate)),
     provider: String(row.provider),
     expiresAt: new Date(row.expires_at as Date),
     observedLagHours: Number(row.observed_lag_hours),

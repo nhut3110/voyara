@@ -1,4 +1,5 @@
 import "server-only";
+import { getPrivatePgPool } from "@/server/db/private-pg";
 import Decimal from "decimal.js";
 import { createUserSupabaseClient } from "@/server/db/supabase";
 import { sha256Hex } from "@/server/security/crypto";
@@ -366,4 +367,12 @@ export async function createSpaceForUser(params: {
     throw new Error(error.message);
   }
   return data;
+}
+
+/** Canonical userId must come from the verified BFF session. Deleted spaces are not member-readable. */
+export async function listRestorableSpacesForOwner(userId: string) {
+  const result = await getPrivatePgPool().query(`SELECT id, name, deleted_at + interval '30 days' AS restore_until
+    FROM public.spaces WHERE owner_id=$1 AND deleted_at>now()-interval '30 days'
+    ORDER BY deleted_at DESC LIMIT 50`, [userId]);
+  return result.rows.map(row => ({ id: String(row.id), name: String(row.name), restore_until: new Date(row.restore_until).toISOString() }));
 }

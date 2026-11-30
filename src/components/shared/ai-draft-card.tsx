@@ -32,6 +32,9 @@ export interface AiDraftItem {
     amountForeignMinor: string | null;
     fxMode: FxMode;
     homePaidMinor: string | null;
+    amountHomeMinorPreview?: string | null;
+    derivedRatePreview?: string | null;
+    payer?: { kind: "member" | "external"; name?: string | null } | null;
     manualRate: string | null;
     note: string | null;
     missingFields?: string[];
@@ -90,6 +93,7 @@ export function AiDraftCard({
 
   const missingAmount = !prop.amountForeignMinor;
   const needsStageChoice = !prop.expenseStage;
+  const blockingFields = (draft.missing_fields ?? []).filter(field => field !== "expense_stage");
 
   return (
     <Card className="border-primary/35 bg-card shadow-card">
@@ -132,10 +136,10 @@ export function AiDraftCard({
                 currencyCode={prop.foreignCurrency}
                 variant="row"
               />
-              {prop.homePaidMinor && (
+              {(prop.amountHomeMinorPreview || prop.homePaidMinor) && (
                 <div className="mt-0.5">
                   <MoneyDisplay
-                    minor={prop.homePaidMinor}
+                    minor={prop.amountHomeMinorPreview || prop.homePaidMinor!}
                     currencyCode={homeCurrencyCode}
                     variant="subtle"
                   />
@@ -143,6 +147,15 @@ export function AiDraftCard({
               )}
             </div>
           )}
+        </div>
+
+        <div className="space-y-1 text-sm text-muted-foreground">
+          {prop.expenseStage && <p>Giai đoạn: {EXPENSE_STAGE_LABELS_VI[prop.expenseStage]}</p>}
+          <p>Người chi: {prop.payer?.kind === "external" ? prop.payer.name : prop.payer ? "Thành viên đã chọn" : "Bạn"}</p>
+          {(prop.derivedRatePreview || prop.manualRate) && <p>1 {prop.foreignCurrency} = {prop.derivedRatePreview || prop.manualRate} {homeCurrencyCode} · {prop.fxMode === "home_paid" ? "Suy ra từ tiền thực trả" : prop.fxMode === "manual_rate" ? "Tỉ giá bạn cung cấp" : "Quy đổi"}</p>}
+          {prop.fxMode === "api_quote" && <p>Sử dụng tỉ giá tham khảo API khi xác nhận lưu.</p>}
+          {prop.note && <p className="whitespace-pre-wrap">Ghi chú: {prop.note}</p>}
+          {blockingFields.length > 0 && <p role="alert" className="text-destructive">Thẻ còn thông tin thiếu hoặc mâu thuẫn. Hãy bổ sung cho trợ lý trước khi lưu.</p>}
         </div>
 
         {(needsStageChoice || missingAmount) && (
@@ -191,12 +204,12 @@ export function AiDraftCard({
           </Button>
           <Button
             type="button"
-            disabled={busy || missingAmount}
+            disabled={busy || missingAmount || blockingFields.length > 0}
             onClick={() =>
               void onConfirmCommit({
                 overrideStage: prop.expenseStage ?? stageOverride,
                 acknowledgeStageMismatch: true,
-                acceptStaleFx: true,
+                acceptStaleFx: false,
               })
             }
             className="min-h-11 gap-1.5"

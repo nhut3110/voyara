@@ -1,0 +1,6 @@
+- [x] Compact trip header and five-destination mobile navigation.
+- [x] One-row settings sections, aligned controls and centered chevrons.
+- [x] Reduce optional form clutter and mobile filtering footprint.
+- [x] Record unfinished integration/deployment work in docs32.
+- [x] Production build completed successfully (Next webpack and TypeScript).
+- [ ] User manual mobile review (no additional agent testing requested).

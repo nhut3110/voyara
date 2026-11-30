@@ -10,14 +10,8 @@ import {
   generateRandomBase64UrlToken,
   sha256Hex,
 } from "@/server/security/crypto";
-import {
-  formatDeletedExpenseSlotRow,
-  formatExpenseProjectionRow,
-  SHEETS_PROJECTION_HEADERS,
-} from "@/server/integrations/google-sheets/projection";
-import { getCategoryBySlug } from "@/lib/catalogs";
+import { runGoogleSheetsWorker } from "@/server/integrations/google-sheets/worker";
 import { AppError } from "@/server/http/api-response";
-import type { ExpenseStage, FxMode } from "@/lib/money";
 
 export async function getOwnerGoogleSheetsStatus(params: {
   accessToken: string;
@@ -208,6 +202,8 @@ export async function updateOwnerGoogleSheetsSettings(params: {
   }
 
   return withPrivateTransaction(async (client) => {
+    const lockedSpace = await client.query("SELECT id FROM public.spaces WHERE id=$1 AND owner_id=$2 AND deleted_at IS NULL AND status='active' FOR UPDATE", [params.spaceId, params.userId]);
+    if (!lockedSpace.rowCount) throw new AppError({ code: "FORBIDDEN", message: "Chuyến đi không còn cho phép thay đổi.", status: 403 });
     const cur = await client.query(
       `SELECT id, include_notes, version
        FROM private.google_sheet_connections
@@ -255,6 +251,9 @@ export async function updateOwnerGoogleSheetsSettings(params: {
       [cur.rows[0].id, params.includeNotes, turningNotesOff]
     );
 
+    if (params.includeNotes && !wasNotesOn) {
+      await client.query("SELECT private.bump_space_export_outbox($1, 'space', $1, 'metadata')", [params.spaceId]);
+    }
     return up.rows[0];
   });
 }
@@ -302,6 +301,8 @@ export async function disconnectOwnerGoogleSheets(params: {
          SET state = 'disconnected',
              disconnected_at = now(),
              generation = generation + 1,
+             managed_sheet_ids = '{}'::jsonb,
+             safe_error_code = NULL,
              version = version + 1,
              updated_at = now()
        WHERE space_id = $1 AND disconnected_at IS NULL`,
@@ -426,15 +427,16 @@ export async function handleGoogleSheetsOAuthCallback(params: {
     cache: "no-store",
   });
   const userInfo = userInfoRes.ok
-    ? ((await userInfoRes.json()) as { sub?: string; email?: string })
+    ? ((await userInfoRes.json()) as { sub?: string; email?: string; email_verified?: boolean })
     : {};
-  const googleSub = userInfo.sub || "google_sub_unknown";
+  if (!userInfo.sub || !userInfo.email || userInfo.email_verified !== true) throw new AppError({ code: "GOOGLE_IDENTITY_INVALID", message: "Không xác minh được tài khoản Google cho kết nối Sheets.", status: 403 });
+  const googleSub = userInfo.sub;
   const maskedEmail = maskEmailAddress(userInfo.email);
   const spaceId = String(ctx.space_id);
 
   await withPrivateTransaction(async (client) => {
     const spaceCheck = await client.query(
-      `SELECT owner_id FROM public.spaces WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`,
+      `SELECT owner_id FROM public.spaces WHERE id = $1 AND deleted_at IS NULL AND status='active' FOR UPDATE`,
       [spaceId]
     );
     if (spaceCheck.rowCount !== 1 || spaceCheck.rows[0].owner_id !== params.userId) {
@@ -533,6 +535,10 @@ export async function issueOwnerGoogleSheetsPickerToken(params: {
     });
   }
 
+  if (!env.googleSheets.pickerApiKey || !env.googleSheets.pickerAppId) {
+    throw new AppError({ code: "GOOGLE_PICKER_NOT_CONFIGURED", message: "Chọn bảng tính có sẵn hiện chưa được cấu hình.", status: 503 });
+  }
+
   const space = await getAuthorizedSpaceDetail({
     accessToken: params.accessToken,
     userId: params.userId,
@@ -589,6 +595,7 @@ export async function issueOwnerGoogleSheetsPickerToken(params: {
     }),
     redirect: "error",
     cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
   });
 
   if (!refreshRes.ok) {
@@ -628,6 +635,7 @@ export async function setOwnerGoogleSheetsDestination(params: {
   spreadsheetId?: string | null;
   spreadsheetTitle?: string | null;
 }) {
+  if (!getServerEnv().googleSheets.enabled) throw new AppError({ code: "GOOGLE_SHEETS_NOT_ENABLED", message: "Google Sheets chưa được cấu hình.", status: 503 });
   const space = await getAuthorizedSpaceDetail({
     accessToken: params.accessToken,
     userId: params.userId,
@@ -641,7 +649,7 @@ export async function setOwnerGoogleSheetsDestination(params: {
     });
   }
 
-  if (params.mode === "select_existing" && !params.spreadsheetId?.trim()) {
+  if (params.mode === "select_existing" && (!/^[A-Za-z0-9_-]{10,160}$/.test(params.spreadsheetId?.trim() ?? "") || params.spreadsheetId?.startsWith("pending_create_"))) {
     throw new AppError({
       code: "SPREADSHEET_ID_REQUIRED",
       message: "Vui lòng chọn tệp Google Sheets hợp lệ.",
@@ -652,7 +660,7 @@ export async function setOwnerGoogleSheetsDestination(params: {
   const resolvedSpreadsheetId =
     params.mode === "select_existing"
       ? params.spreadsheetId!.trim()
-      : `pending_create_${crypto.randomUUID().slice(0, 8)}`;
+      : `pending_create_${crypto.randomUUID()}`;
   const resolvedTitle =
     params.spreadsheetTitle?.trim() || `Voyara · ${space.name}`;
   const resolvedUrl =
@@ -661,6 +669,8 @@ export async function setOwnerGoogleSheetsDestination(params: {
       : null;
 
   return withPrivateTransaction(async (client) => {
+    const lockedSpace = await client.query("SELECT id FROM public.spaces WHERE id=$1 AND owner_id=$2 AND deleted_at IS NULL AND status='active' FOR UPDATE", [params.spaceId, params.userId]);
+    if (!lockedSpace.rowCount) throw new AppError({ code: "FORBIDDEN", message: "Chuyến đi không còn cho phép thay đổi.", status: 403 });
     const conn = await client.query(
       `SELECT id FROM private.google_sheet_connections
        WHERE space_id = $1 AND disconnected_at IS NULL
@@ -682,6 +692,8 @@ export async function setOwnerGoogleSheetsDestination(params: {
              spreadsheet_url = $4,
              state = 'backfilling',
              generation = generation + 1,
+             managed_sheet_ids = '{}'::jsonb,
+             safe_error_code = NULL,
              version = version + 1,
              updated_at = now()
        WHERE id = $1
@@ -717,6 +729,8 @@ export async function triggerOwnerGoogleSheetsResync(params: {
   }
 
   return withPrivateTransaction(async (client) => {
+    const lockedSpace = await client.query("SELECT id FROM public.spaces WHERE id=$1 AND owner_id=$2 AND deleted_at IS NULL AND status='active' FOR UPDATE", [params.spaceId, params.userId]);
+    if (!lockedSpace.rowCount) throw new AppError({ code: "FORBIDDEN", message: "Chuyến đi không còn cho phép thay đổi.", status: 403 });
     const conn = await client.query(
       `SELECT id FROM private.google_sheet_connections
        WHERE space_id = $1 AND disconnected_at IS NULL
@@ -731,6 +745,8 @@ export async function triggerOwnerGoogleSheetsResync(params: {
       });
     }
 
+    // Explicit owner resync retries previously exhausted work as well as new work.
+    await client.query(`UPDATE private.sheet_sync_outbox SET ack_state='pending', attempts=0, next_attempt_at=now(), last_error_code=NULL WHERE space_id=$1 AND ack_state='dead_letter'`, [params.spaceId]);
     const up = await client.query(
       `UPDATE private.google_sheet_connections
          SET state = 'syncing',
@@ -775,122 +791,5 @@ export async function runBoundedSheetsSyncSweep(authHeader: string | null) {
     });
   }
 
-  const pool = getPrivatePgPool();
-  const leaseId = crypto.randomUUID();
-
-  // Claim up to maxConcurrentConnections active connections with pending outbox work
-  const claimed = await pool.query(
-    `UPDATE private.google_sheet_connections c
-       SET lease_owner = $1,
-           lease_until = now() + ($2 || ' seconds')::interval,
-           updated_at = now()
-     WHERE c.id IN (
-       SELECT c2.id
-       FROM private.google_sheet_connections c2
-       JOIN public.spaces s ON s.id = c2.space_id
-       WHERE c2.disconnected_at IS NULL
-         AND c2.state IN ('syncing', 'up_to_date', 'retrying')
-         AND s.deleted_at IS NULL
-         AND s.status = 'active'
-         AND s.owner_id = c2.exporting_owner_id
-         AND (c2.lease_until IS NULL OR c2.lease_until < now())
-         AND EXISTS (
-           SELECT 1 FROM private.sheet_sync_outbox o
-           WHERE o.space_id = c2.space_id
-             AND o.ack_state = 'pending'
-             AND o.next_attempt_at <= now()
-         )
-       LIMIT $3
-       FOR UPDATE SKIP LOCKED
-     )
-     RETURNING c.id, c.space_id, c.generation, c.include_notes, c.spreadsheet_id`,
-    [
-      leaseId,
-      env.googleSheets.leaseSeconds,
-      env.googleSheets.maxConcurrentConnections,
-    ]
-  );
-
-  const summary = {
-    claimed_connections: claimed.rowCount ?? 0,
-    headers_count: SHEETS_PROJECTION_HEADERS.length,
-    prepared_batches: 0,
-  };
-
-  for (const conn of claimed.rows) {
-    const events = await pool.query(
-      `SELECT id, source_sequence, resource_type, resource_id, event_type
-       FROM private.sheet_sync_outbox
-       WHERE space_id = $1 AND ack_state = 'pending' AND next_attempt_at <= now()
-       ORDER BY source_sequence ASC
-       LIMIT $2`,
-      [conn.space_id, env.googleSheets.batchRows]
-    );
-
-    for (const ev of events.rows) {
-      if (ev.resource_type === "expense") {
-        const expRes = await pool.query(
-          `SELECT * FROM public.expenses WHERE space_id = $1 AND id = $2`,
-          [conn.space_id, ev.resource_id]
-        );
-        if (expRes.rowCount === 1) {
-          const e = expRes.rows[0];
-          if (e.deleted_at) {
-            formatDeletedExpenseSlotRow({
-              expenseId: String(e.id),
-              expenseVersion: Number(e.version),
-              sourceSequence: String(ev.source_sequence),
-            });
-          } else {
-            const cat = getCategoryBySlug(String(e.category_slug));
-            formatExpenseProjectionRow(
-              {
-                expenseId: String(e.id),
-                expenseVersion: Number(e.version),
-                expenseStage: e.expense_stage as ExpenseStage,
-                paymentDate: String(e.expense_date).slice(0, 10),
-                title: String(e.title),
-                categorySlug: String(e.category_slug),
-                categoryLabel: cat?.label_vi ?? String(e.category_slug),
-                payerKind: e.payer_kind as "member" | "external",
-                payerName: String(e.payer_display_name_snapshot),
-                originalCurrency: String(e.foreign_currency_code).trim(),
-                originalScale: Number(e.foreign_currency_scale),
-                originalAmountMinor: String(e.amount_foreign_minor),
-                homeCurrency: String(e.home_currency_code).trim(),
-                homeScale: Number(e.home_currency_scale),
-                homeAmountMinor: String(e.amount_home_minor),
-                fxMode: e.fx_mode as FxMode,
-                rateHomePerOriginal: String(e.rate_home_per_foreign),
-                fxObservedDate: e.fx_observed_date
-                  ? String(e.fx_observed_date).slice(0, 10)
-                  : null,
-                fxProvider: (e.fx_provider as string | null) ?? null,
-                note: (e.note as string | null) ?? null,
-                hasAttachment: Boolean(e.attachment_id),
-                createdAt: new Date(e.created_at as Date).toISOString(),
-                updatedAt: new Date(e.updated_at as Date).toISOString(),
-                sourceSequence: String(ev.source_sequence),
-              },
-              { includeNotes: Boolean(conn.include_notes) }
-            );
-          }
-        }
-      }
-    }
-
-    summary.prepared_batches += 1;
-    // Release lease cleanly without falsely marking confirmed before upstream Google write confirmation
-    await pool.query(
-      `UPDATE private.google_sheet_connections
-         SET lease_owner = NULL, lease_until = NULL
-       WHERE id = $1 AND lease_owner = $2`,
-      [conn.id, leaseId]
-    );
-  }
-
-  // Recompute unused import helper reference check
-  void decryptWithKeyRing;
-
-  return summary;
+  return runGoogleSheetsWorker();
 }

@@ -29,26 +29,33 @@ export function InviteAcceptClient({
   const [loading, setLoading] = React.useState(isAuthenticated);
   const [submitting, setSubmitting] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
+  const tokenRef = React.useRef<string | null>(null);
+  const acceptKeyRef = React.useRef(createClientIdempotencyKey());
 
   // Immediately extract #token=... and scrub URL fragment before any external navigation!
   React.useEffect(() => {
     let cancelled = false;
-    void (async () => {
-      let parsedToken: string | null = null;
+    let requestSequence = 0;
+    const inspect = async () => {
+      const sequence = ++requestSequence;
+      let parsedToken: string | null = tokenRef.current;
       if (typeof window !== "undefined" && window.location.hash) {
         const hashParams = new URLSearchParams(
           window.location.hash.replace(/^#/, "")
         );
         parsedToken = hashParams.get("token")?.trim() || null;
+        tokenRef.current = parsedToken;
         window.history.replaceState(null, "", "/invites/accept");
       }
       await Promise.resolve();
-      if (cancelled) return;
+      if (cancelled || sequence !== requestSequence) return;
       setToken(parsedToken);
+      setErrorMsg(null);
 
       if (!isAuthenticated) {
         return;
       }
+      setLoading(true);
 
       try {
         const res = await apiFetch<{ preview: InvitationPreview }>(
@@ -58,9 +65,9 @@ export function InviteAcceptClient({
             body: parsedToken ? { token: parsedToken } : {},
           }
         );
-        if (!cancelled) setPreview(res.preview);
+        if (!cancelled && sequence === requestSequence) setPreview(res.preview);
       } catch (err) {
-        if (!cancelled) {
+        if (!cancelled && sequence === requestSequence) {
           setErrorMsg(
             err instanceof Error
               ? err.message
@@ -68,12 +75,16 @@ export function InviteAcceptClient({
           );
         }
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled && sequence === requestSequence) setLoading(false);
       }
-    })();
+    };
+    void inspect();
+    const onHashChange = () => void inspect();
+    window.addEventListener("hashchange", onHashChange);
 
     return () => {
       cancelled = true;
+      window.removeEventListener("hashchange", onHashChange);
     };
   }, [isAuthenticated]);
 
@@ -91,7 +102,7 @@ export function InviteAcceptClient({
         "/api/v1/auth/google/start",
         {
           method: "POST",
-          body: { next_path: "/invites/accept" },
+          body: { return_path: "/invites/accept" },
         }
       );
       window.location.assign(start.authorize_url);
@@ -112,7 +123,7 @@ export function InviteAcceptClient({
         "/api/v1/invitations/accept",
         {
           method: "POST",
-          idempotencyKey: createClientIdempotencyKey(),
+          idempotencyKey: acceptKeyRef.current,
           body: token ? { token } : {},
         }
       );

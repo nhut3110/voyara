@@ -1,0 +1,5 @@
+# Changelog
+
+Mỗi bản cập nhật được ghi trong một file theo ngày, tập trung vào thay đổi người dùng nhìn thấy, các lỗi đã sửa và giới hạn còn lại.
+
+- [2026-11-30 — Cộng tác và giao diện di động](2026-11-30-collaboration-and-mobile.md)

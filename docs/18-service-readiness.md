@@ -79,3 +79,7 @@ Bài test tiếp theo định gửi đầy đủ prompt nội bộ bị automati
 Đã tạo Voyara Auth widget Managed/localhost/no pre-clearance; keys lưu private env0600. Đã bật native CAPTCHA Turnstile trên đúng Supabase project; missing/fake token direct signup đều400/captcha_failed, không session. Các ghi chú “chưa có key/chưa bật CAPTCHA” phía trên là lịch sử, được cập nhật bởi mục này. Chưa test valid token/replay hoặc app UI.
 
 Đã tạo project Google Voyara (voyara-516307) theo lựa chọn user vì project cũ thiếu quyền. Consent form External đã chuẩn bị nhưng automatic approval review từ chối accept User Data Policy dù user đã xác nhận; cần user thực hiện bước này trực tiếp. Chưa có OAuth client/secret, chưa publish production hoặc enable Google provider. Callback/danh sách steps và deployment matrix ở [docs24](24-auth-provisioning-and-public-launch.md). Domain production chưa có; không claim public Google Login sẵn sàng.
+
+## Live integration update 2026-11-30
+
+Google OAuth audience is External/In production. Sheets/Drive APIs and local3100/production callbacks are configured. Local drive.file grant created a real test spreadsheet; backfill, AI expense insert and owner edit v2 reached five stable rows, pending0. Picker existing-file flow is not provisioned. Local default AI Mistral generated/committed a synthetic38CNY manual-rate draft; production integration env and retry scheduler still require release verification. Earlier disabled/testing notes above describe the prior milestone.

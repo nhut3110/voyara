@@ -21,6 +21,7 @@ import { ExpenseRow, type ExpenseRowItem } from "@/components/shared/expense-row
 import { MoneyDisplay } from "@/components/shared/money-display";
 import { CATEGORIES } from "@/lib/catalogs";
 import { apiFetch } from "@/lib/api-client";
+import { toast } from "sonner";
 
 export function ExpensesListClient({
   spaceId,
@@ -55,6 +56,7 @@ export function ExpensesListClient({
     initialNextCursor
   );
   const [loading, setLoading] = React.useState(false);
+  const requestSequence = React.useRef(0);
 
   const hasActiveFilter =
     stage !== "all" ||
@@ -64,13 +66,14 @@ export function ExpensesListClient({
 
   const fetchFiltered = React.useCallback(
     async (cursor?: string | null) => {
+      const sequence = ++requestSequence.current;
       setLoading(true);
       try {
         const qs = new URLSearchParams();
         qs.set("limit", "40");
-        if (stage !== "all") qs.set("stages", stage);
-        if (category !== "all") qs.set("categories", category);
-        if (currency !== "all") qs.set("currencies", currency);
+        if (stage !== "all") qs.set("expense_stages", stage);
+        if (category !== "all") qs.set("category_slugs", category);
+        if (currency !== "all") qs.set("currency_codes", currency);
         if (query.trim()) qs.set("q", query.trim());
         if (cursor) qs.set("cursor", cursor);
 
@@ -79,18 +82,27 @@ export function ExpensesListClient({
           next_cursor: string | null;
         }>(`/api/v1/spaces/${encodeURIComponent(spaceId)}/expenses?${qs.toString()}`);
 
+        if (sequence !== requestSequence.current) return;
         if (cursor) {
           setItems((prev) => [...prev, ...res.items]);
         } else {
           setItems(res.items);
         }
         setNextCursor(res.next_cursor);
+      } catch (error) {
+        if (sequence === requestSequence.current) toast.error(error instanceof Error ? error.message : "Không thể tải khoản chi.");
       } finally {
-        setLoading(false);
+        if (sequence === requestSequence.current) setLoading(false);
       }
     },
     [spaceId, stage, category, currency, query]
   );
+
+  React.useEffect(() => {
+    const onChange = () => void fetchFiltered(null);
+    window.addEventListener("voyara:space-changed", onChange);
+    return () => window.removeEventListener("voyara:space-changed", onChange);
+  }, [fetchFiltered]);
 
   // Trigger refetch when filters change after initial mount
   const isFirstRender = React.useRef(true);
@@ -142,10 +154,10 @@ export function ExpensesListClient({
         <ExpenseStageFilter value={stage} onChange={setStage} />
 
         {/* Semantic <search> landmark per Modern Web Guidance */}
-        <search className="grid gap-3 sm:grid-cols-12">
-          <div className="relative sm:col-span-6">
+        <search className="grid grid-cols-2 gap-3 sm:grid-cols-12">
+          <div className="relative col-span-2 sm:col-span-6">
             <Search
-              className="pointer-events-none absolute top-3.5 left-3.5 size-4 text-muted-foreground"
+              className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted-foreground"
               aria-hidden="true"
             />
             <Input

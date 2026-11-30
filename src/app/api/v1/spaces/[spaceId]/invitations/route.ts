@@ -19,6 +19,9 @@ export const dynamic = "force-dynamic";
 const createInviteSchema = z
   .object({
     role: z.enum(["viewer", "editor"]).default("viewer"),
+    max_uses: z.number().int().min(1).max(20).default(1),
+    target_email: z.string().trim().toLowerCase().email().max(254).nullable().optional(),
+    expires_in_days: z.union([z.literal(1), z.literal(7), z.literal(30)]).default(7),
   })
   .strict();
 
@@ -66,6 +69,9 @@ export async function POST(
       userId: session.userId,
       spaceId,
       role: validated.data.role,
+      maxUses: validated.data.max_uses,
+      targetEmail: validated.data.target_email,
+      expiresInDays: validated.data.expires_in_days,
       requestOrigin,
     });
 

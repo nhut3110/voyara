@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import aiTools from "@contracts/ai-tools.json";
-import { validateAiToolCall, ALLOWED_AI_TOOL_NAMES } from "@/server/ai/tool-validator";
+import { validateAiToolCall, ToolArgumentsError, ALLOWED_AI_TOOL_NAMES } from "@/server/ai/tool-validator";
 import { validateApprovedProviderBaseUrl } from "@/server/ai/provider-url";
 
 describe("AI 19-tool schema validation & SSRF boundary (AI-01..05)", () => {
@@ -57,6 +57,19 @@ describe("AI 19-tool schema validation & SSRF boundary (AI-01..05)", () => {
       expense_stage: "during_trip",
     });
     expect(valid.toolName).toBe("propose_expense");
+  });
+
+  it("returns bounded schema diagnostics without echoing rejected argument values", () => {
+    try {
+      validateAiToolCall("propose_expense", { title: "private-value-never-echo" });
+      throw new Error("Expected validation failure");
+    } catch (error) {
+      expect(error).toBeInstanceOf(ToolArgumentsError);
+      const issues = (error as ToolArgumentsError).issues;
+      expect(issues.length).toBeLessThanOrEqual(12);
+      expect(issues.some(issue => issue.rule === "required")).toBe(true);
+      expect(JSON.stringify(issues)).not.toContain("private-value-never-echo");
+    }
   });
 
   it("enforces strict HTTPS canonical approved provider URLs and blocks loopback/private/userinfo/query", () => {

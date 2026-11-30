@@ -20,6 +20,7 @@ Tách các phần nhỏ theo domain, không dựng framework plugin phức tạp
 - `src/server/auth/providers/google.ts`: Supabase OAuth start/callback và provider-specific identity checks. Interface tối thiểu `start(context)`, `completeCallback(context)` và `reauth(context)` nếu verified flow hỗ trợ; adapters sau này có thể loại credential với validation/verify riêng, không ép mọi provider vào cùng OAuth shape.
 - `src/server/auth/identity.ts`: normalize trusted result thành `{authUserId, providerId, providerSubject, verifiedEmail, assurance, reauthEvidence}`. Domain/business services chỉ nhận verified Auth UUID/capabilities, không đọc Google sub/email để phân quyền.
 - `src/server/auth/session.ts`: opaque encrypted sessions, refresh/revoke, CSRF và MFA state; dùng chung cho mọi adapter. Auth tokens không serialize qua RSC/Client Components.
+  Ngoại lệ bổ sung cho Realtime: endpoint có CSRF protection trả user access JWT hiện hành chỉ vào memory của SDK để xác thực private WebSocket; không refresh token hoặc browser storage. Xem [docs30](30-realtime-collaboration.md) về scope và RLS.
 - `src/server/auth/profile.ts`: bootstrap/upsert theo Auth UUID trong transaction; display name không phải login handle, không unique bắt buộc. Có thể giữ onboarding_complete cho required profile/consent trong tương lai, v1 không gắn nó với username.
 - `src/components/auth/`: một provider button và trạng thái callback/error/cancel theo design system; render từ safe enabled descriptors. Không show disabled buttons “Sắp ra mắt” mặc định.
 

@@ -1,5 +1,5 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "status": "specification-not-runtime",
   "theme": "light",
   "foundation": {
@@ -161,7 +161,7 @@
     "pagePaddingDesktop": 32,
     "touchTargetMin": 44,
     "mobileInputFontMin": 16,
-    "controlHeight": 44,
+    "controlHeight": 48,
     "primaryControlHeight": 48,
     "textareaMinHeight": 96,
     "bottomNavMinHeight": 64

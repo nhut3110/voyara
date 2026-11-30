@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { scheduleSheetsSync } from "@/server/integrations/google-sheets/schedule";
 import { z } from "zod";
 import { requireAuthenticatedSession } from "@/server/auth/session";
 import {
@@ -100,7 +101,7 @@ export async function PATCH(
       expenseId,
       input: validated.data,
     });
-
+    scheduleSheetsSync();
     return jsonSuccess({ expense }, { requestId });
   } catch (err) {
     return jsonError(err, requestId);
@@ -127,8 +128,11 @@ export async function DELETE(
       expenseId,
       expectedVersion: parsed.expected_version,
     });
+    scheduleSheetsSync();
     return jsonSuccess({ deleted }, { requestId });
   } catch (err) {
     return jsonError(err, requestId);
   }
 }
+
+export const maxDuration = 60;

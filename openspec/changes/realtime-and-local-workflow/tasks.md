@@ -1,0 +1,11 @@
+- [x] Replace ledger polling with private Supabase WebSocket notifications and RLS authorization.
+- [x] Add connection status and server-verified presence avatars.
+- [x] Fix stage/category/currency analytics/list filter contracts and stale-response races.
+- [x] Fix invitation response/DELETE contracts and StrictMode token loss; preserve accept retry key.
+- [x] Add reusable bounded and email-bound invitations with SQL race/authorization tests.
+- [x] Add metadata description/cover, budget validation and conflict handling.
+- [x] Provide fixed-port local dev, exact Google callbacks, doctor and isolated SQL fixtures.
+- [x] Manual local login both accounts, single-use Editor join, WebSocket expense INSERT and updated owner analytics.
+- [x] Manual two-writer stale save rejected; partner draft preserved and owner v2 shown.
+- [ ] Manual explicit overwrite resolution (awaiting user confirmation), offline/reconnect and token renewal checks.
+- [ ] Manual flexible invitations and final production release verification.

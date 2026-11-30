@@ -48,7 +48,13 @@ export async function POST(
       expenseDate: validated.data.expense_date,
     });
 
-    return jsonSuccess({ quote }, { requestId });
+    return jsonSuccess({ quote: {
+      ...quote,
+      base_currency: quote.base_code,
+      quote_currency: quote.quote_code,
+      requested_date: validated.data.expense_date,
+      stale_confirmation_required: quote.stale_acceptance_required,
+    } }, { requestId });
   } catch (err) {
     return jsonError(err, requestId);
   }

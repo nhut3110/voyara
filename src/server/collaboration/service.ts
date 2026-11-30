@@ -18,9 +18,12 @@ export async function listPendingInvitationsForOwner(params: {
   const { data, error } = await supabase
     .from("space_invitations")
     .select(
-      "id, space_id, role, max_uses, created_by, created_at, expires_at, consumed_by, consumed_at, revoked_at"
+      "id, space_id, role, max_uses, used_count, target_email, created_by, created_at, expires_at, consumed_by, consumed_at, revoked_at"
     )
     .eq("space_id", params.spaceId)
+    .is("consumed_at", null)
+    .is("revoked_at", null)
+    .gt("expires_at", new Date().toISOString())
     .order("created_at", { ascending: false })
     .limit(50);
 
@@ -35,6 +38,9 @@ export async function createShareLinkInvitation(params: {
   userId: string;
   spaceId: string;
   role: "viewer" | "editor";
+  maxUses?: number;
+  targetEmail?: string | null;
+  expiresInDays?: number;
   requestOrigin: string;
 }) {
   const pool = getPrivatePgPool();
@@ -59,6 +65,9 @@ export async function createShareLinkInvitation(params: {
     p_space_id: params.spaceId,
     p_role: params.role,
     p_token_hash: tokenHash,
+    p_max_uses: params.maxUses ?? 1,
+    p_target_email: params.targetEmail ?? null,
+    p_expires_in_days: params.expiresInDays ?? 7,
   });
 
   if (error) {

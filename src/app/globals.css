@@ -226,3 +226,9 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Keep native date controls aligned with the shared 48px form controls. */
+input[type="date"] { appearance: none; min-inline-size: 0; }
+input[type="date"]::-webkit-date-and-time-value { min-height: 1.5rem; text-align: left; }
+input[type="date"]::-webkit-calendar-picker-indicator { width: 1.25rem; height: 1.25rem; flex: none; margin: 0; padding: 0; opacity: .65; }
+@media (min-width: 1024px) { .pb-safe-nav { padding-bottom: 2.5rem; } }

@@ -4,7 +4,7 @@
 
 Ứng dụng web quản lý chi tiêu du lịch theo space, ưu tiên mobile và responsive cho tablet/desktop. Tên Voyara là tên làm việc; chưa xác nhận nhãn hiệu hay tên miền.
 
-Trạng thái: **đang đặc tả, chưa viết code ứng dụng**. Stack đã chọn: **Next.js App Router + TypeScript + Supabase, deploy Vercel**. Supabase project/env cục bộ đã được chuẩn bị; chưa scaffold app hoặc deploy. Xem service readiness để biết trạng thái thực tế.
+Trạng thái: ứng dụng Next.js App Router + TypeScript + Supabase đã triển khai. Chạy `npm run dev:doctor` rồi `npm run dev`, mở **http://localhost:3100**. Xem [dev/test local](docs/31-local-development-and-testing.md) và [cộng tác WebSocket](docs/30-realtime-collaboration.md).
 
 ## Đọc từ đâu
 

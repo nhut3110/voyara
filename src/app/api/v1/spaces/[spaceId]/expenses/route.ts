@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { scheduleSheetsSync } from "@/server/integrations/google-sheets/schedule";
 import { z } from "zod";
 import { requireAuthenticatedSession } from "@/server/auth/session";
 import {
@@ -127,8 +128,11 @@ export async function POST(
       input: validated.data,
     });
 
+    scheduleSheetsSync();
     return jsonSuccess({ expense }, { status: 201, requestId });
   } catch (err) {
     return jsonError(err, requestId);
   }
 }
+
+export const maxDuration = 60;

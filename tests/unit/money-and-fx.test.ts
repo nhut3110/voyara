@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import moneyVectors from "@contracts/money-vectors.json";
 import stageVectors from "@contracts/trip-stage-vectors.json";
 import {
+  canonicalRateString,
   formatMinorAmount,
   parseMajorInputToMinor,
   resolveExpenseConversion,
@@ -9,6 +10,14 @@ import {
 } from "@/lib/money";
 
 describe("Financial vectors & deterministic FX math (MONEY-01..23, PREP-01..07)", () => {
+  it("preserves integer zeros when rates arrive as JSON numbers or numeric SQL text", () => {
+    for (const rate of ["3800", "3800.000000000000000000", "3800.00"]) {
+      expect(canonicalRateString(rate)).toBe("3800");
+    }
+    expect(canonicalRateString("0.001200000000000000")).toBe("0.0012");
+    expect(canonicalRateString("100")).toBe("100");
+  });
+
   it("executes every vector in docs/contracts/money-vectors.json accurately", () => {
     for (const testCase of moneyVectors.cases) {
       if (testCase.id === "conflicting-manual") {

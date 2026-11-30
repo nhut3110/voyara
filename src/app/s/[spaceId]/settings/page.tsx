@@ -45,13 +45,13 @@ export default async function SpaceSettingsPage({
     : [null, null];
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-4 sm:gap-6">
       <div>
-        <h1 className="text-[1.75rem] leading-9 font-semibold text-foreground">
+        <h1 className="text-2xl leading-8 sm:text-[1.75rem] sm:leading-9 font-semibold text-foreground">
           Cài đặt chuyến đi
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Quản lý thông tin hành trình, thành viên, cấu hình AI và kết nối Google Sheets.
+          Thông tin, bạn đồng hành và kết nối.
         </p>
       </div>
 

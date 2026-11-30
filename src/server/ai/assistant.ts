@@ -9,6 +9,7 @@ import { getTodayInTimezone, resolveScopedFxQuoteForSpace } from "@/server/fx/fr
 import { resolveSpaceAiStatus } from "@/server/ai/settings";
 import { AI_TOOL_DEFINITIONS, READ_ONLY_AI_TOOL_NAMES } from "@/server/ai/tool-validator";
 import { dispatchBoundAiTool } from "@/server/ai/dispatcher";
+import { readProbeJson } from "@/server/ai/provider-probe";
 import { sanitizeProviderTextOutput } from "@/server/ai/proposal-normalizer";
 import {
   createExpenseInSpace,
@@ -17,12 +18,13 @@ import {
 } from "@/server/ledger/service";
 import { sha256Hex } from "@/server/security/crypto";
 import { AppError, createRequestId } from "@/server/http/api-response";
+import { CATEGORIES } from "@/lib/catalogs";
 import type { ExpenseStage } from "@/lib/money";
 import type { PayerInputWire } from "@/lib/payer-and-note";
 
 let cachedSystemPrompt: string | null = null;
 function loadCanonicalSystemPrompt(): string {
-  if (cachedSystemPrompt) return cachedSystemPrompt;
+  if (cachedSystemPrompt && process.env.NODE_ENV !== "development") return cachedSystemPrompt;
   const promptPath = path.resolve(process.cwd(), "docs/prompts/system.md");
   const raw = fs.readFileSync(promptPath, "utf8");
   const sepIdx = raw.indexOf("---");
@@ -406,6 +408,7 @@ export async function runBoundedAiChatTurn(params: {
       default_trip_currency: space.default_currency_code,
       budget_home_minor: space.budget_home_minor,
       actor_role: space.role,
+      categories: CATEGORIES.map(c => ({ slug: c.slug, label: c.label_vi })),
     });
 
     const historyMessages = convBundle.messages.slice(-12).map((m) => ({
@@ -511,8 +514,6 @@ export async function runBoundedAiChatTurn(params: {
           signal: ctrl.signal,
           cache: "no-store",
         });
-        clearTimeout(timer);
-
         if (res.status === 401 || res.status === 403) {
           throw new AppError({
             code: "AI_PROVIDER_AUTH_FAILED",
@@ -537,7 +538,8 @@ export async function runBoundedAiChatTurn(params: {
             status: 502,
           });
         }
-        completionJson = (await res.json()) as Record<string, unknown>;
+        completionJson = (await readProbeJson(res)) as Record<string, unknown>;
+        clearTimeout(timer);
       } catch (err) {
         clearTimeout(timer);
         if (err instanceof AppError) throw err;
@@ -579,7 +581,7 @@ export async function runBoundedAiChatTurn(params: {
       finalAssistantText = sanitizeProviderTextOutput(rawText, [activeSecret]);
 
       const toolCalls = Array.isArray(msg.tool_calls) ? msg.tool_calls : [];
-      if (toolCalls.length === 0 || round === env.aiLimits.maxModelCallsPerTurn - 1) {
+      if (toolCalls.length === 0) {
         break;
       }
 
@@ -621,13 +623,19 @@ export async function runBoundedAiChatTurn(params: {
           i += 1;
         }
       }
+      // A real review card is the result. Avoid another completion that may duplicate
+      // proposals or claim a ledger write before the user confirms.
+      if (toolCtx.createdDraftIds.length > 0) {
+        finalAssistantText = "";
+        break;
+      }
     }
 
     if (!finalAssistantText.trim()) {
       finalAssistantText =
         toolCtx.createdDraftIds.length > 0
           ? "Mình đã chuẩn bị thẻ nháp khoản chi bên dưới. Bạn kiểm tra lại thông tin rồi bấm Xác nhận lưu nhé!"
-          : "Mình đã kiểm tra dữ liệu của chuyến đi. Bạn muốn ghi thêm khoản chi hay xem thống kê nào tiếp theo?";
+          : "Chưa tạo được bản nháp trong lượt này. Bạn thử nêu rõ tên khoản chi, số tiền và tiền tệ, hoặc dùng form nhập khoản chi.";
     }
 
     const requestId = createRequestId();
@@ -722,10 +730,11 @@ async function executeParsedToolCall(
     };
   }
   const out = await dispatchBoundAiTool(ctx, fnName, parsedArgs);
+  const serialized = JSON.stringify(out);
   return {
     role: "tool",
     tool_call_id: callId,
-    content: JSON.stringify(out).slice(0, 4000),
+    content: serialized.length <= 24000 ? serialized : JSON.stringify({ ok: false, error: { code: "TOOL_RESULT_TOO_LARGE", safe_message: "Kết quả quá lớn. Hãy giảm số lượng hoặc thu hẹp bộ lọc.", retryable: true } }),
   };
 }
 

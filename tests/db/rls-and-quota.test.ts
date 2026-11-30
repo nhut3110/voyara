@@ -370,6 +370,61 @@ describe("Database RLS, Grants, Direct-JWT Assurance, Quota Concurrency & Collab
     expect(danaSpaces.rows).toHaveLength(0);
   });
 
+  it("INVITE-05: bounds reusable links and restricts email invitations to the canonical account", async () => {
+    const hash = crypto.createHash("sha256").update("reusable-link").digest("hex");
+    await asUser(DANA, SESSION_DANA, c=>c.query("SELECT public.rpc_create_invitation($1,'viewer',$2,2,NULL,1)", [_spaceBId,hash]));
+    const joined = await Promise.all([
+      asUser(ALICE,SESSION_ALICE,c=>c.query("SELECT public.rpc_accept_invitation('multi-alice','multi-a',$1)",[hash])),
+      asUser(BOB,SESSION_BOB,c=>c.query("SELECT public.rpc_accept_invitation('multi-bob','multi-b',$1)",[hash])),
+    ]);
+    expect(joined).toHaveLength(2);
+    await expect(asUser(CAROL,SESSION_CAROL,c=>c.query("SELECT public.rpc_accept_invitation('multi-carol','multi-c',$1)",[hash]))).rejects.toThrow(/INVITATION_INVALID/);
+    await asUser(DANA,SESSION_DANA,c=>c.query("SELECT public.rpc_remove_member($1,$2)",[_spaceBId,BOB]));
+    await expect(asUser(BOB,SESSION_BOB,c=>c.query("SELECT public.rpc_accept_invitation('multi-bob-again','multi-b2',$1)",[hash]))).rejects.toThrow(/INVITATION_INVALID/);
+    const emailHash=crypto.createHash("sha256").update("email-link").digest("hex");
+    await asUser(DANA,SESSION_DANA,c=>c.query("SELECT public.rpc_create_invitation($1,'editor',$2,1,'carol@example.test',7)",[_spaceBId,emailHash]));
+    await expect(asUser(ALICE,SESSION_ALICE,c=>c.query("SELECT public.rpc_inspect_invitation($1)",[emailHash]))).rejects.toThrow(/INVITATION_INVALID/);
+    await asUser(CAROL,SESSION_CAROL,c=>c.query("SELECT public.rpc_accept_invitation('email-carol','email-c',$1)",[emailHash]));
+    const member=await pool.query("SELECT role FROM public.space_members WHERE space_id=$1 AND user_id=$2",[_spaceBId,CAROL]);
+    expect(member.rows[0].role).toBe("editor");
+  });
+
+  it("RT-01: binds topics to live member sessions and stops future delivery after membership/session revocation", async () => {
+    await pool.query(`CREATE SCHEMA IF NOT EXISTS realtime;
+      CREATE TABLE IF NOT EXISTS private.realtime_test_events(payload jsonb, event text, topic text);
+      TRUNCATE private.realtime_test_events;
+      CREATE OR REPLACE FUNCTION realtime.send(payload jsonb, event text, topic text, private boolean DEFAULT true)
+      RETURNS void LANGUAGE sql AS 'INSERT INTO private.realtime_test_events VALUES ($1,$2,$3)';`);
+    await pool.query(`INSERT INTO private.web_sessions(session_hash,user_id,auth_session_id,ciphertext_tokens,encryption_key_version,csrf_hash,idle_expires_at,absolute_expires_at)
+      VALUES ('rt-alice',$1,$3,'test','test','test',now()+interval '1 day',now()+interval '1 day'),
+             ('rt-bob',$2,$4,'test','test','test',now()+interval '1 day',now()+interval '1 day')`, [ALICE, BOB, SESSION_ALICE, SESSION_BOB]);
+    try {
+      const check = (userId: string, sessionId: string, topic: string) => asUser(userId, sessionId, c => c.query("SELECT public.rpc_authorize_realtime_topic($1) AS allowed", [topic]));
+      expect((await check(BOB, SESSION_BOB, `voyara:${spaceAId}:${SESSION_BOB}`)).rows[0].allowed).toBe(true);
+      expect((await check(BOB, SESSION_BOB, `voyara:${spaceAId}:${SESSION_ALICE}`)).rows[0].allowed).toBe(false);
+      expect((await check(DANA, SESSION_DANA, `voyara:${spaceAId}:${SESSION_DANA}`)).rows[0].allowed).toBe(false);
+      await pool.query("SELECT private.publish_space_event($1,'expenses',$1,1,'UPDATE')", [spaceAId]);
+      const sent = await pool.query("SELECT * FROM private.realtime_test_events");
+      expect(sent.rows).toHaveLength(2);
+      expect(Object.keys(sent.rows[0].payload).sort()).toEqual(["operation", "resource", "resource_id", "space_id", "version"]);
+      await pool.query("UPDATE public.space_members SET removed_at=now() WHERE space_id=$1 AND user_id=$2", [spaceAId, BOB]);
+      await pool.query("TRUNCATE private.realtime_test_events");
+      expect((await check(BOB, SESSION_BOB, `voyara:${spaceAId}:${SESSION_BOB}`)).rows[0].allowed).toBe(false);
+      await pool.query("SELECT private.publish_space_event($1,'expenses',$1,2,'UPDATE')", [spaceAId]);
+      expect((await pool.query("SELECT topic FROM private.realtime_test_events")).rows).toEqual([{ topic: `voyara:${spaceAId}:${SESSION_ALICE}` }]);
+      await pool.query("UPDATE private.web_sessions SET revoked_at=now() WHERE auth_session_id=$1", [SESSION_ALICE]);
+      expect((await check(ALICE, SESSION_ALICE, `voyara:${spaceAId}:${SESSION_ALICE}`)).rows[0].allowed).toBe(false);
+      await pool.query("TRUNCATE private.realtime_test_events");
+      await pool.query("SELECT private.publish_space_event($1,'expenses',$1,3,'UPDATE')", [spaceAId]);
+      expect((await pool.query("SELECT * FROM private.realtime_test_events")).rows).toHaveLength(0);
+    } finally {
+      await pool.query("UPDATE public.space_members SET removed_at=NULL WHERE space_id=$1 AND user_id=$2", [spaceAId, BOB]);
+      await pool.query("DELETE FROM private.web_sessions WHERE session_hash IN ('rt-alice','rt-bob')");
+      await pool.query("UPDATE private.web_sessions SET revoked_at=NULL WHERE session_hash='fixture-reauth-alice'");
+      await pool.query("DROP FUNCTION realtime.send(jsonb,text,text,boolean)");
+    }
+  });
+
   it("PREP-01..04 & AUTHZ-02: enforces stage/home-freeze invariants, third-currency usage, and creator-scoped editor mutations", async () => {
     // Alice creates a preparation VND identity expense (freezes home currency!)
     const exp1 = await asUser(ALICE, SESSION_ALICE, async (c) => {

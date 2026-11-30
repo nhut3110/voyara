@@ -182,31 +182,42 @@ export function AnalyticsClient({
   const homeCode = report.space.home_currency_code;
   const homeScale = report.space.home_currency_scale;
   const scaleDivisor = Math.pow(10, homeScale);
+  const requestSequence = React.useRef(0);
 
   const fetchAnalytics = React.useCallback(
     async (withCompare = false) => {
+      const sequence = ++requestSequence.current;
       setLoading(true);
       try {
         const qs = new URLSearchParams();
-        if (stage !== "all") qs.set("stages", stage);
+        if (stage !== "all") qs.set("expense_stages", stage);
         if (withCompare) {
-          qs.set("compare_first_from", cmpFirstFrom);
-          qs.set("compare_first_to", cmpFirstTo);
-          qs.set("compare_second_from", cmpSecondFrom);
-          qs.set("compare_second_to", cmpSecondTo);
+          qs.set("first_from", cmpFirstFrom);
+          qs.set("first_to", cmpFirstTo);
+          qs.set("second_from", cmpSecondFrom);
+          qs.set("second_to", cmpSecondTo);
         }
-        const next = await apiFetch<{ report?: AnalyticsReportPayload } & AnalyticsReportPayload>(
+        const next = await apiFetch<{ analytics: AnalyticsReportPayload }>(
           `/api/v1/spaces/${encodeURIComponent(spaceId)}/analytics?${qs.toString()}`
         );
-        setReport((next.report ?? next) as AnalyticsReportPayload);
+        if (sequence === requestSequence.current) setReport(next.analytics);
+      } catch (err) {
+        if (sequence === requestSequence.current) {
+          toast.error(err instanceof Error ? err.message : "Không thể tải thống kê.");
+        }
       } finally {
-        setLoading(false);
+        if (sequence === requestSequence.current) setLoading(false);
       }
     },
     [spaceId, stage, cmpFirstFrom, cmpFirstTo, cmpSecondFrom, cmpSecondTo]
   );
 
   const isFirst = React.useRef(true);
+  React.useEffect(() => {
+    const onChange = () => void fetchAnalytics(false);
+    window.addEventListener("voyara:space-changed", onChange);
+    return () => window.removeEventListener("voyara:space-changed", onChange);
+  }, [fetchAnalytics]);
   React.useEffect(() => {
     if (isFirst.current) {
       isFirst.current = false;

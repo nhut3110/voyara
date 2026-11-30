@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { PRIVATE_ROUTE_METADATA } from "@/lib/metadata";
 import { getOptionalAuthenticatedSession } from "@/server/auth/session";
 import { getAuthorizedSpaceDetail } from "@/server/spaces/service";
+import { SpaceCollaboration } from "@/components/shared/space-collaboration";
 import {
   DesktopSpaceSidebar,
   MobileBottomNav,
@@ -55,10 +56,11 @@ export default async function SpaceLayout({
           role={space.role}
           status={space.status}
         />
+        <SpaceCollaboration spaceId={space.id} />
 
         <main
           id="main-content"
-          className="pb-safe-nav mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:pb-10"
+          className="pb-safe-nav mx-auto w-full max-w-[1440px] flex-1 px-4 py-4 sm:px-6 sm:py-6 lg:px-8 lg:pb-10"
         >
           {children}
         </main>

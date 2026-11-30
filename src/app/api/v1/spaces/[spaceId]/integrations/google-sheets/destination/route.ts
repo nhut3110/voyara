@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { scheduleSheetsSync } from "@/server/integrations/google-sheets/schedule";
 import { z } from "zod";
 import { requireAuthenticatedSession } from "@/server/auth/session";
 import { setOwnerGoogleSheetsDestination } from "@/server/integrations/google-sheets/service";
@@ -34,8 +35,11 @@ export async function PUT(
       spreadsheetId: body.spreadsheet_id ?? null,
       spreadsheetTitle: body.spreadsheet_title ?? null,
     });
+    scheduleSheetsSync();
     return jsonSuccess(updated);
   } catch (err) {
     return jsonError(err);
   }
 }
+
+export const maxDuration = 60;

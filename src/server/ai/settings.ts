@@ -6,6 +6,7 @@ import { validateApprovedProviderBaseUrl } from "@/server/ai/provider-url";
 import { sanitizeProviderTextOutput } from "@/server/ai/proposal-normalizer";
 import { sha256Hex } from "@/server/security/crypto";
 import { AppError } from "@/server/http/api-response";
+import { isSuccessfulToolProbe, readProbeJson } from "@/server/ai/provider-probe";
 
 export interface ResolvedSpaceAiRuntime {
   mode: "inherit" | "custom" | "disabled";
@@ -378,13 +379,13 @@ export async function testCandidateAiProvider(params: {
                 },
               },
             ],
+            tool_choice: { type: "function", function: { name: "get_space_context" } },
           }),
           redirect: "error",
           signal: probeCtrl.signal,
           cache: "no-store",
         }
       );
-      clearTimeout(probeTimer);
       if (!probeRes.ok) {
         throw new AppError({
           code: "AI_TOOL_PROBE_FAILED",
@@ -393,6 +394,9 @@ export async function testCandidateAiProvider(params: {
           status: 422,
         });
       }
+      const probeJson = await readProbeJson(probeRes);
+      if (!isSuccessfulToolProbe(probeJson)) throw new AppError({ code: "AI_TOOL_PROBE_FAILED", message: "Model có phản hồi nhưng không trả tool call hợp lệ. Hãy chọn model hỗ trợ function calling.", status: 422 });
+      clearTimeout(probeTimer);
     } catch (err) {
       clearTimeout(probeTimer);
       if (err instanceof AppError) throw err;

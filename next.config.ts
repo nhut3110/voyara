@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { realtimeConnectSources } from "./src/lib/realtime-origin";
 
 const securityHeaders = [
   {
@@ -32,9 +33,9 @@ const securityHeaders = [
         "https://challenges.cloudflare.com https://apis.google.com",
       ].join(" "),
       "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' blob: data:",
+      "img-src 'self' blob: data: https://lh3.googleusercontent.com https://ssl.gstatic.com",
       "font-src 'self'",
-      "connect-src 'self' https://challenges.cloudflare.com https://www.googleapis.com",
+      `connect-src 'self' https://challenges.cloudflare.com https://www.googleapis.com https://content.googleapis.com ${realtimeConnectSources(process.env.SUPABASE_URL).join(" ")}`,
       "frame-src https://challenges.cloudflare.com https://docs.google.com",
       "frame-ancestors 'none'",
       "base-uri 'self'",

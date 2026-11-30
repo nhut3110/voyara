@@ -11,3 +11,5 @@ export async function POST(request: NextRequest) {
     return jsonError(err);
   }
 }
+
+export const maxDuration = 60;

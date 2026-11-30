@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Lock,
   Archive,
@@ -14,10 +14,16 @@ import {
   UserMinus,
   Loader2,
   CheckCircle2,
+  SlidersHorizontal,
+  UsersRound,
+  ChevronDown,
+  ImagePlus,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleTrigger, CollapsibleContent } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
@@ -48,17 +54,20 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { GoogleSheetsPicker } from "@/components/shared/google-sheets-picker";
 import { CurrencyCombobox } from "@/components/shared/currency-combobox";
 import { TimezonePicker } from "@/components/shared/timezone-picker";
 import { MoneyInput } from "@/components/shared/money-input";
 import { ShareSpaceSheet } from "@/components/shared/share-space-sheet";
+import { ImageCaptureField } from "@/components/shared/image-capture-field";
 import { minorToMajorDecimalString } from "@/lib/money";
-import { apiFetch } from "@/lib/api-client";
+import { apiFetch, ClientApiError } from "@/lib/api-client";
 
 interface SpaceDetailForSettings {
   id: string;
   name: string;
   description: string | null;
+  cover_attachment_id: string | null;
   start_date: string;
   end_date: string;
   timezone: string;
@@ -97,6 +106,7 @@ interface OwnerSheetsStatusPayload {
   picker_configured: boolean;
   connection: {
     id: string;
+    spreadsheet_id: string | null;
     google_account: string | null;
     spreadsheet_title: string | null;
     spreadsheet_url: string | null;
@@ -126,11 +136,21 @@ export function SpaceSettingsClient({
   initialSheetsStatus: OwnerSheetsStatusPayload | null;
 }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const [activeTab, setActiveTab] = React.useState(() => {
+    const tab = searchParams.get("tab");
+    return tab && ["general", "members", "ai", "integrations"].includes(tab) ? tab : "general";
+  });
   const isOwner = space.role === "owner";
   const homeFrozen = Boolean(space.ledger_started_at);
 
   // General form state
   const [name, setName] = React.useState(space.name);
+  const [description, setDescription] = React.useState(space.description ?? "");
+  const [coverAttachmentId, setCoverAttachmentId] = React.useState(space.cover_attachment_id);
+  const [spaceVersion, setSpaceVersion] = React.useState(space.version);
+  const [generalError, setGeneralError] = React.useState<string | null>(null);
+  const [generalConflict, setGeneralConflict] = React.useState<{ version: number; name: string } | null>(null);
   const [startDate, setStartDate] = React.useState(space.start_date);
   const [endDate, setEndDate] = React.useState(space.end_date);
   const [timezone, setTimezone] = React.useState(space.timezone);
@@ -178,21 +198,38 @@ export function SpaceSettingsClient({
   const [aiBusy, setAiBusy] = React.useState(false);
 
   const [lifecycleBusy, setLifecycleBusy] = React.useState(false);
+  const [sheetsBusy, setSheetsBusy] = React.useState(false);
+  const [sheetTitle, setSheetTitle] = React.useState(`Voyara · ${space.name}`);
+  const [sheetsError, setSheetsError] = React.useState<string | null>(null);
+
+  const sheetAction = async (method: "POST" | "PUT" | "PATCH" | "DELETE", suffix: string, body?: unknown) => {
+    setSheetsBusy(true); setSheetsError(null);
+    try {
+      await apiFetch(`/api/v1/spaces/${encodeURIComponent(space.id)}/integrations/google-sheets${suffix}`, { method, body });
+      toast.success("Đã cập nhật kết nối Google Sheets."); router.refresh();
+    } catch (error) { setSheetsError(error instanceof Error ? error.message : "Không thể cập nhật Google Sheets."); }
+    finally { setSheetsBusy(false); }
+  };
 
   const handleTriggerReauth = async () => {
     const res = await apiFetch<{ authorize_url: string }>(
       "/api/v1/auth/reauth",
       {
         method: "POST",
-        body: { return_path: `/s/${space.id}/settings` },
+        body: { return_path: `/s/${space.id}/settings?tab=${activeTab}` },
       },
     );
     window.location.assign(res.authorize_url);
   };
 
-  const handleSaveGeneral = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSaveGeneral = async (e?: React.FormEvent, overrideVersion?: number) => {
+    e?.preventDefault();
+    if (!name.trim() || name.trim().length > 80 || !startDate || !endDate || endDate < startDate) {
+      setGeneralError("Kiểm tra tên chuyến đi (1–80 ký tự) và ngày kết thúc không trước ngày bắt đầu."); return;
+    }
+    if (budgetRaw.trim() && budgetMinor === null) { setGeneralError("Ngân sách không hợp lệ. Hãy sửa số tiền trước khi lưu."); return; }
     setSavingGeneral(true);
+    setGeneralError(null);
     try {
       const tripCodes = Array.from(
         new Set([
@@ -201,11 +238,13 @@ export function SpaceSettingsClient({
           homeCurrency.toUpperCase(),
         ]),
       );
-      await apiFetch(`/api/v1/spaces/${encodeURIComponent(space.id)}`, {
+      const updated = await apiFetch<{ space: { version: number } }>(`/api/v1/spaces/${encodeURIComponent(space.id)}`, {
         method: "PATCH",
         body: {
-          expected_version: space.version,
+          expected_version: overrideVersion ?? spaceVersion,
           name: name.trim(),
+          description: description.trim() || null,
+          cover_attachment_id: coverAttachmentId,
           start_date: startDate,
           end_date: endDate,
           home_currency_code: homeFrozen ? undefined : homeCurrency,
@@ -215,9 +254,18 @@ export function SpaceSettingsClient({
           timezone,
         },
       });
+      setSpaceVersion(updated.space.version);
+      setGeneralConflict(null);
       toast.success("Đã cập nhật thông tin chuyến đi.");
       router.refresh();
     } catch (err) {
+      setGeneralError(err instanceof Error ? err.message : "Không thể cập nhật.");
+      if (err instanceof ClientApiError && err.code === "VERSION_CONFLICT") {
+        try {
+          const latest = await apiFetch<{ space: { version: number; name: string } }>(`/api/v1/spaces/${encodeURIComponent(space.id)}`);
+          setGeneralConflict(latest.space);
+        } catch { /* Keep draft and original failure visible. */ }
+      }
       toast.error(err instanceof Error ? err.message : "Không thể cập nhật.");
     } finally {
       setSavingGeneral(false);
@@ -342,13 +390,14 @@ export function SpaceSettingsClient({
     setLifecycleBusy(true);
     try {
       const endpoint = space.status === "active" ? "archive" : "unarchive";
-      await apiFetch(
+      const updated = await apiFetch<{ space: { version: number } }>(
         `/api/v1/spaces/${encodeURIComponent(space.id)}/${endpoint}`,
         {
           method: "POST",
-          body: { expected_version: space.version },
+          body: { expected_version: spaceVersion },
         },
       );
+      setSpaceVersion(updated.space.version);
       toast.success(
         space.status === "active"
           ? "Đã chuyển chuyến đi sang Lưu trữ (chỉ đọc)."
@@ -369,7 +418,7 @@ export function SpaceSettingsClient({
     try {
       await apiFetch(`/api/v1/spaces/${encodeURIComponent(space.id)}`, {
         method: "DELETE",
-        body: { expected_version: space.version },
+        body: { expected_version: spaceVersion },
       });
       toast.success("Đã xóa mềm chuyến đi (giữ 30 ngày khôi phục).");
       router.push("/spaces");
@@ -384,34 +433,32 @@ export function SpaceSettingsClient({
   };
 
   return (
-    <Tabs defaultValue="general" className="flex flex-col gap-6">
-      <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1.5 bg-muted p-1.5">
-        <TabsTrigger value="general" className="min-h-11 px-4">
-          Chung &amp; tiền tệ
+    <Tabs value={activeTab} onValueChange={setActiveTab} className="flex min-w-0 flex-col gap-4 sm:gap-5">
+      <TabsList aria-label="Cài đặt chuyến đi" className={`grid h-auto w-full ${isOwner ? "grid-cols-4" : "grid-cols-2"} gap-1 rounded-xl p-1 sm:flex sm:w-fit`}>
+        <TabsTrigger value="general" aria-label="Chung và tiền tệ" className="min-h-14 min-w-0 flex-col gap-1 px-1 py-2 text-[11px] leading-4 sm:min-h-11 sm:flex-row sm:gap-2 sm:px-4 sm:text-sm">
+          <SlidersHorizontal className="size-5 shrink-0" aria-hidden="true" /><span>Thông tin</span>
         </TabsTrigger>
-        <TabsTrigger value="members" className="min-h-11 px-4">
-          Thành viên ({space.members.length})
+        <TabsTrigger value="members" aria-label={`Thành viên (${space.members.length})`} className="min-h-14 min-w-0 flex-col gap-1 px-1 py-2 text-[11px] leading-4 sm:min-h-11 sm:flex-row sm:gap-2 sm:px-4 sm:text-sm">
+          <UsersRound className="size-5 shrink-0" aria-hidden="true" /><span>Thành viên<span className="hidden sm:inline"> ({space.members.length})</span></span>
         </TabsTrigger>
-        {isOwner && (
-          <>
-            <TabsTrigger value="ai" className="min-h-11 px-4">
-              Trợ lý AI
-            </TabsTrigger>
-            <TabsTrigger value="integrations" className="min-h-11 px-4">
-              Google Sheets &amp; vòng đời
-            </TabsTrigger>
-          </>
-        )}
+        {isOwner && <>
+          <TabsTrigger value="ai" aria-label="Trợ lý AI" className="min-h-14 min-w-0 flex-col gap-1 px-1 py-2 text-[11px] leading-4 sm:min-h-11 sm:flex-row sm:gap-2 sm:px-4 sm:text-sm">
+            <Sparkles className="size-5 shrink-0" aria-hidden="true" /><span>Trợ lý AI</span>
+          </TabsTrigger>
+          <TabsTrigger value="integrations" aria-label="Kết nối và vòng đời chuyến đi" className="min-h-14 min-w-0 flex-col gap-1 px-1 py-2 text-[11px] leading-4 sm:min-h-11 sm:flex-row sm:gap-2 sm:px-4 sm:text-sm">
+            <FileSpreadsheet className="size-5 shrink-0" aria-hidden="true" /><span>Kết nối</span>
+          </TabsTrigger>
+        </>}
       </TabsList>
 
       {/* General & Currencies Tab */}
-      <TabsContent value="general">
+      <TabsContent className="mt-0 min-w-0" value="general">
         <Card className="max-w-2xl border-border bg-card shadow-none">
           <CardHeader>
-            <CardTitle>Thông tin chuyến đi &amp; tiền tệ</CardTitle>
+            <CardTitle>Thông tin chuyến đi</CardTitle>
             <CardDescription>
               {isOwner
-                ? "Chỉnh sửa lịch trình, ngân sách và tiền tệ điểm đến."
+                ? "Lịch trình, tiền tệ và ngân sách."
                 : "Bạn đang xem ở chế độ thành viên (chỉ Chủ sở hữu mới được đổi cấu hình space)."}
             </CardDescription>
           </CardHeader>
@@ -426,12 +473,15 @@ export function SpaceSettingsClient({
                   id="set-space-name"
                   disabled={!isOwner || space.status === "archived"}
                   value={name}
+                  required
+                  maxLength={80}
                   onChange={(e) => setName(e.target.value)}
                   className="min-h-11 text-base"
                 />
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-2">
+
+              <div className="grid grid-cols-2 gap-3 sm:gap-4">
                 <div className="flex flex-col gap-2">
                   <Label htmlFor="set-start">Ngày bắt đầu</Label>
                   <Input
@@ -466,9 +516,7 @@ export function SpaceSettingsClient({
 
               <div className="flex flex-col gap-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium text-foreground">
-                    Tiền tệ gốc (Home currency)
-                  </span>
+
                   {homeFrozen && (
                     <Badge variant="outline" className="gap-1">
                       <Lock className="size-3" aria-hidden="true" />
@@ -478,12 +526,12 @@ export function SpaceSettingsClient({
                 </div>
                 <CurrencyCombobox
                   id="set-home-currency"
-                  label="Mã tiền tệ gốc"
+                  label="Tiền tệ ở nhà"
                   value={homeCurrency}
                   disabled={
                     !isOwner || homeFrozen || space.status === "archived"
                   }
-                  onChange={setHomeCurrency}
+                  onChange={(code) => { setHomeCurrency(code); setBudgetRaw(""); setBudgetMinor(null); }}
                 />
               </div>
 
@@ -494,6 +542,27 @@ export function SpaceSettingsClient({
                 disabled={!isOwner || space.status === "archived"}
                 onChange={setDefaultTripCurrency}
               />
+
+              {generalError && <Alert variant="destructive"><AlertTitle>Chưa thể lưu</AlertTitle><AlertDescription>{generalError} Nội dung bạn nhập vẫn được giữ nguyên.</AlertDescription></Alert>}
+              <Collapsible className="rounded-xl border border-border">
+                <CollapsibleTrigger asChild>
+                  <Button variant="ghost" className="group min-h-12 w-full justify-start gap-2 px-3 text-sm">
+                    <ImagePlus className="size-5 text-muted-foreground" aria-hidden="true" />Ảnh bìa & ghi chú
+                    <ChevronDown className="ml-auto size-5 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" />
+                  </Button>
+                </CollapsibleTrigger>
+                <CollapsibleContent className="collapsible-content space-y-4 overflow-hidden px-3 pb-3">
+              <div className="flex flex-col gap-2"><Label htmlFor="set-description">Ghi chú chuyến đi</Label>
+                <Textarea id="set-description" value={description} onChange={e=>setDescription(e.target.value)} maxLength={2000} disabled={!isOwner || space.status === "archived"} className="min-h-24 text-base" placeholder="Lịch trình, mục tiêu hoặc lưu ý cho cả nhóm…" />
+              </div>
+              <ImageCaptureField spaceId={space.id} purpose="space_cover" attachmentId={coverAttachmentId} onChange={setCoverAttachmentId} disabled={!isOwner || space.status === "archived"} />
+
+                </CollapsibleContent>
+              </Collapsible>
+
+              {generalConflict && <Alert><AlertTitle>Phiên bản mới: v{generalConflict.version}</AlertTitle><AlertDescription className="flex flex-col gap-3">Tên trên máy chủ: {generalConflict.name}. Kiểm tra thay đổi trước khi áp dụng bản của bạn.
+                <Button type="button" variant="outline" disabled={savingGeneral} onClick={()=>void handleSaveGeneral(undefined,generalConflict.version)}>Áp dụng bản của tôi lên v{generalConflict.version}</Button>
+              </AlertDescription></Alert>}
 
               <MoneyInput
                 id="set-budget"
@@ -511,7 +580,7 @@ export function SpaceSettingsClient({
                 <Button
                   type="submit"
                   disabled={savingGeneral}
-                  className="min-h-11 w-fit px-6"
+                  className="h-12 w-full px-6 sm:w-fit"
                 >
                   {savingGeneral ? "Đang lưu..." : "Lưu thay đổi"}
                 </Button>
@@ -522,7 +591,7 @@ export function SpaceSettingsClient({
       </TabsContent>
 
       {/* Members & Sharing Tab */}
-      <TabsContent value="members">
+      <TabsContent className="mt-0 min-w-0" value="members">
         <Card className="max-w-2xl border-border bg-card shadow-none">
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
             <div>
@@ -600,7 +669,7 @@ export function SpaceSettingsClient({
 
       {/* Owner AI Settings Tab */}
       {isOwner && initialAiSettings && (
-        <TabsContent value="ai">
+        <TabsContent className="mt-0 min-w-0" value="ai">
           <Card className="max-w-2xl border-border bg-card shadow-none">
             <CardHeader>
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -792,7 +861,7 @@ export function SpaceSettingsClient({
                 type="button"
                 disabled={aiBusy}
                 onClick={() => void handleSaveAiSettings()}
-                className="min-h-11 w-fit px-6"
+                className="h-12 w-full px-6 sm:w-fit"
               >
                 Lưu cấu hình AI
               </Button>
@@ -803,7 +872,7 @@ export function SpaceSettingsClient({
 
       {/* Owner Google Sheets & Lifecycle Tab */}
       {isOwner && initialSheetsStatus && (
-        <TabsContent value="integrations" className="flex flex-col gap-6">
+        <TabsContent value="integrations" className="mt-0 flex min-w-0 flex-col gap-4 sm:gap-6">
           <Card className="max-w-2xl border-border bg-card shadow-none">
             <CardHeader>
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -832,15 +901,17 @@ export function SpaceSettingsClient({
               <p className="rounded-xl bg-muted/60 p-3.5 text-xs leading-relaxed text-muted-foreground">
                 {initialSheetsStatus.disclosures.external_acl}
               </p>
+              {!isRecentReauth && initialSheetsStatus.feature_enabled && <Alert><AlertTitle>Xác thực trước khi quản lý Google Sheets</AlertTitle><AlertDescription className="flex flex-col items-start gap-3">Kết nối hoặc ngắt kết nối cần xác thực Google mới trong 5 phút.
+                <Button type="button" variant="outline" onClick={()=>void handleTriggerReauth()}>Xác thực lại với Google</Button>
+              </AlertDescription></Alert>}
+              {sheetsError && <Alert variant="destructive"><AlertDescription>{sheetsError}</AlertDescription></Alert>}
 
               {!initialSheetsStatus.feature_enabled ? (
                 <p className="text-sm text-muted-foreground">
-                  Tính năng xuất tự động sang Google Sheets đang đặt{" "}
-                  <code>GOOGLE_SHEETS_ENABLED=false</code> theo cấu hình an toàn
-                  mặc định. Bạn vẫn có thể xuất tệp CSV đầy đủ bất kỳ lúc nào
+                  Google Sheets hiện chưa sẵn sàng. Bạn vẫn có thể xuất tệp CSV bất kỳ lúc nào
                   tại mục Thống kê.
                 </p>
-              ) : initialSheetsStatus.connection ? (
+              ) : initialSheetsStatus.connection && initialSheetsStatus.connection.state !== "disconnected" ? (
                 <div className="flex flex-col gap-3 rounded-xl border border-border p-4">
                   <div className="flex items-center justify-between">
                     <span className="font-semibold">
@@ -855,6 +926,19 @@ export function SpaceSettingsClient({
                     Hàng đợi đang chờ:{" "}
                     {initialSheetsStatus.connection.pending_count}
                   </p>
+                  {initialSheetsStatus.connection.spreadsheet_url && <a href={initialSheetsStatus.connection.spreadsheet_url} target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline underline-offset-4">Mở bảng tính trên Google Sheets</a>}
+                  {initialSheetsStatus.connection.last_synced_at && <p className="text-xs text-muted-foreground">Đồng bộ gần nhất: {new Date(initialSheetsStatus.connection.last_synced_at).toLocaleString("vi-VN")}</p>}
+                  {!initialSheetsStatus.connection.spreadsheet_id && <div className="flex flex-col gap-3"><Label htmlFor="sheets-title">Tên bảng tính mới</Label><Input id="sheets-title" value={sheetTitle} onChange={e=>setSheetTitle(e.target.value)} maxLength={180} className="min-h-11 text-base" /><Button type="button" disabled={sheetsBusy || !isRecentReauth || space.status!=="active"} onClick={()=>void sheetAction("PUT","/destination",{mode:"create_new",spreadsheet_title:sheetTitle})}>Tạo bảng tính và đồng bộ khoản chi</Button></div>}
+                  {!initialSheetsStatus.connection.spreadsheet_id && initialSheetsStatus.picker_configured && <GoogleSheetsPicker
+                    spaceId={space.id} disabled={sheetsBusy || !isRecentReauth || space.status !== "active"}
+                    onSelected={file => sheetAction("PUT", "/destination", { mode: "select_existing", spreadsheet_id: file.id, spreadsheet_title: file.name })}
+                  />}
+                  <div className="flex items-center justify-between gap-3"><Label htmlFor="sheets-notes">Xuất cả ghi chú khoản chi</Label><Switch id="sheets-notes" checked={initialSheetsStatus.connection.include_notes} disabled={sheetsBusy || !isRecentReauth} onCheckedChange={value=>void sheetAction("PATCH","/settings",{include_notes:value,expected_version:initialSheetsStatus.connection!.version})} /></div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="button" variant="outline" disabled={sheetsBusy || !initialSheetsStatus.connection.spreadsheet_id || space.status!=="active"} onClick={()=>void sheetAction("POST","/resync")}>Đồng bộ lại</Button>
+                    <Button type="button" variant="outline" onClick={()=>router.refresh()}>Làm mới trạng thái</Button>
+                    <AlertDialog><AlertDialogTrigger asChild><Button type="button" variant="outline" disabled={sheetsBusy || !isRecentReauth}>Ngắt kết nối</Button></AlertDialogTrigger><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Ngắt Google Sheets?</AlertDialogTitle><AlertDialogDescription>Dừng đồng bộ và xóa refresh credential của Voyara. Bảng tính đã xuất vẫn ở Google Drive của bạn.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Hủy</AlertDialogCancel><AlertDialogAction onClick={()=>void sheetAction("DELETE","")}>Ngắt kết nối</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
+                  </div>
                 </div>
               ) : (
                 <Button

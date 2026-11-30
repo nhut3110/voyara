@@ -39,6 +39,12 @@ export const READ_ONLY_AI_TOOL_NAMES: ReadonlySet<string> = new Set([
   "list_available_images",
 ]);
 
+export class ToolArgumentsError extends Error {
+  constructor(public readonly issues: Array<{ path: string; rule: string; message: string }>) {
+    super("INVALID_TOOL_ARGUMENTS");
+  }
+}
+
 export function validateAiToolCall(
   toolName: string,
   rawArgs: unknown
@@ -52,10 +58,10 @@ export function validateAiToolCall(
   }
   const ok = validator(rawArgs);
   if (!ok) {
-    const summary = (validator.errors ?? [])
-      .map((e) => `${e.instancePath || "/"} ${e.message ?? "invalid"}`)
-      .join("; ");
-    throw new Error(`INVALID_TOOL_ARGUMENTS: ${summary}`);
+    throw new ToolArgumentsError((validator.errors ?? []).slice(0, 12).map(e => ({
+      path: e.instancePath || "/", rule: e.keyword,
+      message: e.message ?? "invalid",
+    })));
   }
   return {
     toolName,
