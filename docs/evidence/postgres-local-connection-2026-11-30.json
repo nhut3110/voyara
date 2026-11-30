@@ -1,0 +1,13 @@
+{
+  "connection": "DATABASE_URL",
+  "host": "aws-0-ap-northeast-1.pooler.supabase.com",
+  "port": 5432,
+  "query_mode": "read_only",
+  "ddl_executed": false,
+  "connected": true,
+  "database": "postgres",
+  "db_user": "postgres",
+  "transaction_read_only": "on",
+  "has_public_schema_create_privilege": true,
+  "client_tls_in_use": true
+}

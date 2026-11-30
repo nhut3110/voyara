@@ -1,4 +1,6 @@
 # Service readiness — 2026-11-30
+**Bổ sung local PostgreSQL:** DATABASE_URL session pooler đã kết nối TLS thành công bằng explicit read-only transaction; DIRECT_URL cũng lưu từ dashboard nhưng chưa probe IPv6. Credentials ở ignored .env.local0600. Chưa apply migration/DDL; [docs28](28-local-postgres-connection.md) và [evidence](evidence/postgres-local-connection-2026-11-30.json).
+
 **Trạng thái mới nhất — Google-only v1:** Google Web client đã tạo và provision; Supabase chỉ enable Google, Email/OTP/Phone/anonymous/manual linkingOFF; Site URL/callback devHTTPS đã save. Credential trong private services env0600. Public publishing **chưa xong**: Google External/Testing, Publish app disabled yêu cầu complete Branding; không tester workaround. SMTP/password/username là roadmap theo docs25, không còn là thiếu service v1. Các mục dưới là lịch sử có thời điểm cập nhật; [docs24](24-auth-provisioning-and-public-launch.md) và [evidence](evidence/google-only-auth-config-2026-11-30.json) phản ánh lần xác minh hiện tại.
 
 

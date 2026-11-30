@@ -1,0 +1,10 @@
+.env*
+!.env.example
+!.env.server.example
+!.env.services.example
+node_modules
+.next
+.git
+certificates
+tests
+docs/evidence

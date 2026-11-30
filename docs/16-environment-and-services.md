@@ -74,3 +74,7 @@ AUTH_ENABLED_PROVIDERS=google là server allowlist trong .env.local; khi code ph
 ## Optional Google Sheets services
 
 Google Cloud Sheets/Drive/Picker APIs, dedicated integration OAuth Web client+consent, Picker restricted API key/app ID và Supabase Cron/pg_net+Vault scheduler secret được bổ sung theo docs23. Env server template có nhóm GOOGLE_SHEETS_*, GOOGLE_PICKER_* và SHEETS_SYNC_*; disabled mặc định, không cần chúng để ghi expense thủ công. Refresh credentials từng owner không đưa env. Không cần Redis/Apps Script/service account. Current root .env.local chưa provision các keys này; templates không bật APIs hoặc cron.
+
+## Local PostgreSQL migration credentials
+
+Root .env.local đã bổ sung DATABASE_URL (session pooler5432) và DIRECT_URL (direct IPv6) theo user; template server chứa placeholder rỗng. DATABASE_URL đã verify TLS/read-only connection thật, không applyDDL. Đây là local admin/migration credential, không prerequisite cho BFF REST/Auth và không dùng cho tenant queries. Cách phân biệt môi trường/tooling ở [docs28](28-local-postgres-connection.md).

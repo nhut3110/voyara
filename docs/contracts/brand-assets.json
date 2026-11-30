@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "status": "assets-prepared-metadata-not-wired",
+  "status": "wired-in-nextjs-app",
   "source": "user-supplied",
   "logo": {
     "path": "/brand/voyara-logo.svg",

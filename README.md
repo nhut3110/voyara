@@ -41,6 +41,8 @@ Trạng thái: **đang đặc tả, chưa viết code ứng dụng**. Stack đã
 
 27. [Logo, OG image và metadata](docs/27-brand-assets-and-metadata.md)
 
+28. [Kết nối PostgreSQL từ local vào Supabase cloud](docs/28-local-postgres-connection.md)
+
 Env templates: [frontend](.env.example), [server/Vercel](.env.server.example), [service provisioning](.env.services.example). Không có credential thật. Space chưa cấu hình AI sẽ inherit provider mặc định nếu operator bật; free có cooldown tối thiểu5giây/account. Default AI key nằm ở server secrets; key riêng của space nằm trong Vault.
 
 Các hợp đồng máy đọc được nằm trong [contracts/](docs/contracts/): currency catalog ISO 4217, category catalog, tool schemas và test vectors tài chính. Prompt nằm trong [prompts/](docs/prompts/).

@@ -1,0 +1,70 @@
+import type { Metadata } from "next";
+import { notFound, redirect } from "next/navigation";
+import { PRIVATE_ROUTE_METADATA } from "@/lib/metadata";
+import { getOptionalAuthenticatedSession } from "@/server/auth/session";
+import { getAuthorizedSpaceDetail } from "@/server/spaces/service";
+import {
+  DesktopSpaceSidebar,
+  MobileBottomNav,
+  SpaceTopHeader,
+} from "@/components/shared/space-shell-nav";
+
+export const metadata: Metadata = PRIVATE_ROUTE_METADATA;
+
+export default async function SpaceLayout({
+  children,
+  params,
+}: {
+  children: React.ReactNode;
+  params: Promise<{ spaceId: string }>;
+}) {
+  const { spaceId } = await params;
+  const session = await getOptionalAuthenticatedSession();
+
+  if (!session) {
+    redirect(`/sign-in?next=${encodeURIComponent(`/s/${spaceId}/overview`)}`);
+  }
+  if (session.mfaRequired && session.aal !== "aal2") {
+    redirect("/account/security?challenge=required");
+  }
+
+  let space;
+  try {
+    space = await getAuthorizedSpaceDetail({
+      accessToken: session.accessToken,
+      userId: session.userId,
+      spaceId,
+    });
+  } catch {
+    notFound();
+  }
+
+  return (
+    <div className="flex min-h-dvh bg-background">
+      <DesktopSpaceSidebar
+        spaceId={space.id}
+        spaceName={space.name}
+        role={space.role}
+        status={space.status}
+      />
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <SpaceTopHeader
+          spaceId={space.id}
+          spaceName={space.name}
+          role={space.role}
+          status={space.status}
+        />
+
+        <main
+          id="main-content"
+          className="pb-safe-nav mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:pb-10"
+        >
+          {children}
+        </main>
+
+        <MobileBottomNav spaceId={space.id} />
+      </div>
+    </div>
+  );
+}
