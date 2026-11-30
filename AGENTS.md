@@ -13,7 +13,7 @@
 
 ## Existing boundaries
 
-Keep credentials private and preserve financial/authorization contracts. No client-only permission enforcement. Current phase is documentation/specification; UI rules do not authorize deploying, enabling providers or exposing private data.
+Keep credentials private and preserve financial/authorization contracts. No client-only permission enforcement. The Next.js app is implemented and deployed. UI rules alone do not authorize deploying, enabling providers or exposing private data; follow the active user request and the readiness gates in docs/29-security-review-and-deployment.md.
 
 ## Authentication scope (mandatory)
 

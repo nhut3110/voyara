@@ -1,6 +1,6 @@
 # Environment và các service cần chuẩn bị
 
-Trạng thái: spec/config cho **Next.js App Router trên Vercel**. Root `.env.local` đã có Supabase keys và application key rings; chưa có runtime hoặc deployment. Templates giữ placeholder; xem service readiness để biết phần đã kiểm chứng.
+Trạng thái 2026-11-30: Next.js App Router đã triển khai trên Vercel tại https://voyara-nhut3110.vercel.app. Runtime env chỉ cho Production; application key rings đã chuyển sang v2. Templates giữ placeholder; xem [security/deployment review](29-security-review-and-deployment.md) và service readiness để biết giới hạn đã kiểm chứng.
 
 ## Danh sách dịch vụ
 
@@ -77,4 +77,4 @@ Google Cloud Sheets/Drive/Picker APIs, dedicated integration OAuth Web client+co
 
 ## Local PostgreSQL migration credentials
 
-Root .env.local đã bổ sung DATABASE_URL (session pooler5432) và DIRECT_URL (direct IPv6) theo user; template server chứa placeholder rỗng. DATABASE_URL đã verify TLS/read-only connection thật, không applyDDL. Đây là local admin/migration credential, không prerequisite cho BFF REST/Auth và không dùng cho tenant queries. Cách phân biệt môi trường/tooling ở [docs28](28-local-postgres-connection.md).
+Root .env.local dùng DATABASE_URL session pooler5432 cho local/migrations; DIRECT_URL là direct IPv6. Runtime hiện hành **cần DATABASE_URL** để truy cập opaque sessions và private services; Vercel dùng transaction pooler6543, đã xác minh TLS với CA Supabase chính thức. Tenant queries vẫn dùng user JWT qua REST/RLS. Không đưa DIRECT_URL hay provisioning checklist lên Vercel. Năm migration đã apply trên cloud; không chạy DDL tự động khi build. Xem [docs28](28-local-postgres-connection.md) và [review triển khai](29-security-review-and-deployment.md).

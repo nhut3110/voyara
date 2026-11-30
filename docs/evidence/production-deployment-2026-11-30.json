@@ -1,0 +1,97 @@
+{
+  "checkedAt": "2026-11-30T10:49:24.797Z",
+  "url": "https://voyara-nhut3110.vercel.app",
+  "commit": "11dbb1cc3296fe812bf8b8dc7794e71c8d962c89",
+  "checks": [
+    {
+      "path": "/",
+      "status": 200,
+      "location": null,
+      "frameDeny": true,
+      "nosniff": true
+    },
+    {
+      "path": "/privacy",
+      "status": 200,
+      "location": null,
+      "frameDeny": true,
+      "nosniff": true
+    },
+    {
+      "path": "/sign-in",
+      "status": 200,
+      "location": null,
+      "frameDeny": true,
+      "nosniff": true
+    },
+    {
+      "path": "/spaces",
+      "status": 307,
+      "location": "/sign-in?next=/spaces",
+      "frameDeny": true,
+      "nosniff": true
+    },
+    {
+      "path": "/api/v1/spaces",
+      "status": 401,
+      "location": null,
+      "frameDeny": true,
+      "nosniff": true
+    },
+    {
+      "path": "/dev/design-system",
+      "status": 404,
+      "location": null,
+      "frameDeny": true,
+      "nosniff": true
+    },
+    {
+      "path": "/api/v1/catalog/currencies",
+      "status": 200,
+      "location": null,
+      "frameDeny": true,
+      "nosniff": true
+    },
+    {
+      "path": "/api/v1/catalog/categories",
+      "status": 200,
+      "location": null,
+      "frameDeny": true,
+      "nosniff": true
+    }
+  ],
+  "authStart": {
+    "status": 200,
+    "exactCallback": true,
+    "httpOnly": true,
+    "untrustedOriginStatus": 403
+  },
+  "database": {
+    "migrations": [
+      "20261130000100_foundation_schemas_and_security.sql",
+      "20261130000200_tenant_ledger_media_ai_sheets_tables.sql",
+      "20261130000300_rls_grants_and_transactional_rpcs.sql",
+      "20261130000400_seed_catalogs_and_buckets.sql",
+      "20261130000500_launch_security_hardening.sql"
+    ],
+    "rls": {
+      "total": 14,
+      "protected": 14
+    },
+    "buckets": [
+      {
+        "id": "voyara-images",
+        "public": false
+      },
+      {
+        "id": "voyara-quarantine",
+        "public": false
+      }
+    ]
+  },
+  "flags": {
+    "defaultAi": false,
+    "googleSheets": false
+  },
+  "googleAudience": "Testing; final Publish confirmation pending"
+}
