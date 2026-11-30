@@ -1,0 +1,283 @@
+{
+  "version": "1.1.0",
+  "status": "specification-not-runtime",
+  "theme": "light",
+  "foundation": {
+    "library": "shadcn/ui",
+    "style": "new-york",
+    "primitives": "radix",
+    "icons": "lucide",
+    "baseColor": "neutral"
+  },
+  "colors": {
+    "background": "#F7F5EF",
+    "foreground": "#182E35",
+    "card": "#FFFFFF",
+    "card-foreground": "#182E35",
+    "popover": "#FFFFFF",
+    "popover-foreground": "#182E35",
+    "primary": "#176B63",
+    "primary-foreground": "#FFFFFF",
+    "primary-hover": "#12594F",
+    "primary-active": "#0F4942",
+    "secondary": "#E7EEEA",
+    "secondary-foreground": "#24483F",
+    "muted": "#EEEDE6",
+    "muted-foreground": "#56645F",
+    "accent": "#F4E6DD",
+    "accent-foreground": "#8A402B",
+    "destructive": "#B42318",
+    "destructive-foreground": "#FFFFFF",
+    "success": "#E7F3EB",
+    "success-foreground": "#22643D",
+    "warning": "#FFF2D6",
+    "warning-foreground": "#805500",
+    "info": "#EAF1FA",
+    "info-foreground": "#28588D",
+    "border": "#D9DFD8",
+    "input": "#7A8981",
+    "ring": "#176B63"
+  },
+  "chart": [
+    "#176B63",
+    "#28588D",
+    "#8A402B",
+    "#71528B",
+    "#22643D",
+    "#805500",
+    "#9F4567",
+    "#56645F"
+  ],
+  "font": {
+    "family": "Be Vietnam Pro",
+    "fallback": "system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+    "weights": [
+      400,
+      500,
+      600,
+      700
+    ],
+    "subsets": [
+      "latin",
+      "vietnamese"
+    ],
+    "loading": "next/font build-time self-hosted"
+  },
+  "typography": {
+    "display": {
+      "sizePx": 32,
+      "lineHeightPx": 40,
+      "weight": 700,
+      "desktop": {
+        "sizePx": 40,
+        "lineHeightPx": 48
+      }
+    },
+    "h1": {
+      "sizePx": 28,
+      "lineHeightPx": 36,
+      "weight": 600,
+      "desktop": {
+        "sizePx": 32,
+        "lineHeightPx": 40
+      }
+    },
+    "h2": {
+      "sizePx": 22,
+      "lineHeightPx": 30,
+      "weight": 600
+    },
+    "h3": {
+      "sizePx": 18,
+      "lineHeightPx": 26,
+      "weight": 600
+    },
+    "body": {
+      "sizePx": 16,
+      "lineHeightPx": 24,
+      "weight": 400
+    },
+    "body-small": {
+      "sizePx": 14,
+      "lineHeightPx": 20,
+      "weight": 400
+    },
+    "label": {
+      "sizePx": 14,
+      "lineHeightPx": 20,
+      "weight": 500
+    },
+    "button": {
+      "sizePx": 14,
+      "lineHeightPx": 20,
+      "weight": 500
+    },
+    "caption": {
+      "sizePx": 12,
+      "lineHeightPx": 18,
+      "weight": 400
+    },
+    "amount-hero": {
+      "sizePx": 32,
+      "lineHeightPx": 40,
+      "weight": 600,
+      "desktop": {
+        "sizePx": 40,
+        "lineHeightPx": 48
+      }
+    },
+    "amount-row": {
+      "sizePx": 16,
+      "lineHeightPx": 24,
+      "weight": 600
+    }
+  },
+  "spacingPx": [
+    0,
+    4,
+    8,
+    12,
+    16,
+    20,
+    24,
+    32,
+    40,
+    48,
+    64
+  ],
+  "breakpointsPx": {
+    "sm": 640,
+    "md": 768,
+    "lg": 1024,
+    "xl": 1280,
+    "2xl": 1536
+  },
+  "layoutPx": {
+    "mainMax": 1440,
+    "readingMax": 768,
+    "formMax": 640,
+    "pagePaddingMobile": 16,
+    "pagePaddingTablet": 24,
+    "pagePaddingDesktop": 32,
+    "touchTargetMin": 44,
+    "mobileInputFontMin": 16,
+    "controlHeight": 44,
+    "primaryControlHeight": 48,
+    "textareaMinHeight": 96,
+    "bottomNavMinHeight": 64
+  },
+  "radiusPx": {
+    "base": 10,
+    "control": 10,
+    "card": 16,
+    "overlay": 20,
+    "pill": 9999
+  },
+  "shadow": {
+    "card": "0 2px 8px rgb(24 46 53 / 0.05)",
+    "overlay": "0 8px 28px rgb(24 46 53 / 0.12)"
+  },
+  "focus": {
+    "widthPx": 2,
+    "offsetPx": 2
+  },
+  "motion": {
+    "feedbackMs": 120,
+    "standardMs": 180,
+    "overlayMs": 240,
+    "easing": "cubic-bezier(0.2, 0, 0, 1)",
+    "reducedMotion": "remove transforms and shimmer"
+  },
+  "zIndex": {
+    "base": 0,
+    "sticky": 20,
+    "navigation": 30,
+    "overlay": 50,
+    "toast": 60,
+    "tooltip": 70
+  },
+  "contrastChecks": [
+    {
+      "foreground": "foreground",
+      "background": "background",
+      "minimum": 4.5
+    },
+    {
+      "foreground": "card-foreground",
+      "background": "card",
+      "minimum": 4.5
+    },
+    {
+      "foreground": "popover-foreground",
+      "background": "popover",
+      "minimum": 4.5
+    },
+    {
+      "foreground": "primary-foreground",
+      "background": "primary",
+      "minimum": 4.5
+    },
+    {
+      "foreground": "secondary-foreground",
+      "background": "secondary",
+      "minimum": 4.5
+    },
+    {
+      "foreground": "muted-foreground",
+      "background": "muted",
+      "minimum": 4.5
+    },
+    {
+      "foreground": "accent-foreground",
+      "background": "accent",
+      "minimum": 4.5
+    },
+    {
+      "foreground": "destructive-foreground",
+      "background": "destructive",
+      "minimum": 4.5
+    },
+    {
+      "foreground": "success-foreground",
+      "background": "success",
+      "minimum": 4.5
+    },
+    {
+      "foreground": "warning-foreground",
+      "background": "warning",
+      "minimum": 4.5
+    },
+    {
+      "foreground": "info-foreground",
+      "background": "info",
+      "minimum": 4.5
+    },
+    {
+      "foreground": "input",
+      "background": "background",
+      "minimum": 3
+    },
+    {
+      "foreground": "input",
+      "background": "card",
+      "minimum": 3
+    },
+    {
+      "foreground": "ring",
+      "background": "background",
+      "minimum": 3
+    },
+    {
+      "foreground": "ring",
+      "background": "card",
+      "minimum": 3
+    }
+  ],
+  "brand": {
+    "ink": "#093D50",
+    "green": "#4CC355",
+    "orange": "#F58220",
+    "usage": "User-supplied logo identity; use semantic color pairs for interactive UI.",
+    "assets_contract": "docs/contracts/brand-assets.json"
+  }
+}

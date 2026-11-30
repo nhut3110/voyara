@@ -1,0 +1,1163 @@
+[
+  {
+    "type": "function",
+    "function": {
+      "name": "get_space_context",
+      "description": "Read safe metadata and actor capabilities for the server-bound space. No credentials or member emails. Includes stage semantics and home/trip defaults; home is always an eligible original currency.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "list_categories",
+      "description": "Read allowed category slugs, labels, icons and aliases.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "list_expenses",
+      "description": "Read authorized expenses with bounded filters and pagination.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "date_from": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Inclusive space-local expense date, null means no lower bound",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "date_to": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Inclusive space-local expense date, null means no upper bound",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "category_slugs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "Category slug",
+              "maxLength": 200
+            },
+            "maxItems": 44
+          },
+          "currency_codes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "Selectable ISO4217 code",
+              "pattern": "^[A-Z]{3}$"
+            },
+            "maxItems": 10
+          },
+          "query": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional title/note search",
+            "maxLength": 120
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Opaque cursor from previous scoped result",
+            "maxLength": 200
+          },
+          "payer_keys": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "Opaque member or external payer key returned by server within current space.",
+              "maxLength": 100
+            },
+            "maxItems": 50
+          },
+          "expense_stages": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "enum": [
+                "preparation",
+                "during_trip",
+                "after_trip"
+              ]
+            },
+            "description": "Null means all stages; non-null array must be non-empty and unique (enforced by server)."
+          }
+        },
+        "required": [
+          "date_from",
+          "date_to",
+          "category_slugs",
+          "payer_keys",
+          "currency_codes",
+          "query",
+          "limit",
+          "cursor",
+          "expense_stages"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "get_expense",
+      "description": "Read one expense in the current space.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "expense_id": {
+            "type": "string",
+            "description": "Scoped expense ID",
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "expense_id"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "summarize_spending",
+      "description": "Compute authoritative saved-home totals and count for filters; do not reprice.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "date_from": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Inclusive space-local expense date, null means no lower bound",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "date_to": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Inclusive space-local expense date, null means no upper bound",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "category_slugs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "Category slug",
+              "maxLength": 200
+            },
+            "maxItems": 44
+          },
+          "currency_codes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "Selectable ISO4217 code",
+              "pattern": "^[A-Z]{3}$"
+            },
+            "maxItems": 10
+          },
+          "payer_keys": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "Opaque member or external payer key returned by server within current space.",
+              "maxLength": 100
+            },
+            "maxItems": 50
+          },
+          "expense_stages": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "enum": [
+                "preparation",
+                "during_trip",
+                "after_trip"
+              ]
+            },
+            "description": "Null means all stages; non-null array must be non-empty and unique (enforced by server)."
+          }
+        },
+        "required": [
+          "date_from",
+          "date_to",
+          "category_slugs",
+          "payer_keys",
+          "currency_codes",
+          "expense_stages"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "get_daily_spending",
+      "description": "Read zero-filled daily saved-home spending for at most366days.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "date_from": {
+            "type": "string",
+            "description": "Inclusive start",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "date_to": {
+            "type": "string",
+            "description": "Inclusive end",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "expense_stages": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "enum": [
+                "preparation",
+                "during_trip",
+                "after_trip"
+              ]
+            },
+            "description": "Null means all stages; non-null array must be non-empty and unique (enforced by server)."
+          }
+        },
+        "required": [
+          "date_from",
+          "date_to",
+          "expense_stages"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "get_budget_status",
+      "description": "Read total-space budget, remaining and declared daily-guide assumptions.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "compare_periods",
+      "description": "Compare two bounded ranges within the bound space.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "first_from": {
+            "type": "string",
+            "description": "First range start",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "first_to": {
+            "type": "string",
+            "description": "First range end",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "second_from": {
+            "type": "string",
+            "description": "Second range start",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "second_to": {
+            "type": "string",
+            "description": "Second range end",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "expense_stages": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "enum": [
+                "preparation",
+                "during_trip",
+                "after_trip"
+              ]
+            },
+            "description": "Null means all stages; non-null array must be non-empty and unique (enforced by server)."
+          }
+        },
+        "required": [
+          "first_from",
+          "first_to",
+          "second_from",
+          "second_to",
+          "expense_stages"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "get_fx_quote",
+      "description": "Resolve a dated reference quote to the trusted home currency. No arbitrary provider URL.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "foreign_currency": {
+            "type": "string",
+            "description": "Original selectable currency, which may equal home; identity needs no provider request.",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "expense_date": {
+            "type": "string",
+            "description": "Requested expense day",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          }
+        },
+        "required": [
+          "foreign_currency",
+          "expense_date"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "preview_conversion",
+      "description": "Calculate amounts deterministically without creating an expense. home_paid and manual_rate cannot both be supplied.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "foreign_currency": {
+            "type": "string",
+            "description": "ISO4217 code",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "amount_foreign": {
+            "type": "string",
+            "description": "Foreign MAJOR units",
+            "pattern": "^\\d+(?:\\.\\d+)?$",
+            "maxLength": 40
+          },
+          "home_paid": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Actual HOME MAJOR units or null",
+            "pattern": "^\\d+(?:\\.\\d+)?$",
+            "maxLength": 40
+          },
+          "manual_rate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "HOME per FOREIGN rate or null",
+            "pattern": "^\\d+(?:\\.\\d+)?$",
+            "maxLength": 40
+          },
+          "quote_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Scoped API grant when both manual fields are null; identity requires null",
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "foreign_currency",
+          "amount_foreign",
+          "home_paid",
+          "manual_rate",
+          "quote_id"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "propose_expense",
+      "description": "Create one actor-private expense draft for human review, not a saved ledger entry. Missing/ambiguous facts must be clarified first.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Human-readable expense title from user facts",
+            "maxLength": 120
+          },
+          "category_slug": {
+            "type": "string",
+            "description": "Existing category slug",
+            "maxLength": 200
+          },
+          "expense_date": {
+            "type": "string",
+            "description": "Explicit date or visible trusted-context default",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "foreign_currency": {
+            "type": "string",
+            "description": "Selectable ISO4217 original currency; home is always valid and other catalog currencies are usage-recorded atomically.",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "amount_foreign": {
+            "type": "string",
+            "description": "MAJOR units, canonical decimal string; never minor units",
+            "pattern": "^\\d+(?:\\.\\d+)?$",
+            "maxLength": 40
+          },
+          "home_paid": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "MAJOR units actually debited in trusted home currency, or null",
+            "pattern": "^\\d+(?:\\.\\d+)?$",
+            "maxLength": 40
+          },
+          "manual_rate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "HOME major units per one FOREIGN major unit, or null",
+            "pattern": "^\\d+(?:\\.\\d+)?$",
+            "maxLength": 40
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional user-provided plain-text shared expense note; null when absent on create or explicitly cleared. Preserve existing note on edit unless user requests a change.",
+            "maxLength": 2000
+          },
+          "evidence": {
+            "type": "string",
+            "description": "Exact supporting excerpt from current user message",
+            "maxLength": 1000
+          },
+          "payer": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Member or external-name payer; null defaults to actor on create. Preserve current payer on edits unless explicitly changed. Server enforces exclusive mode.",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "member",
+                  "external"
+                ]
+              },
+              "member_user_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Same-space active member UUID for member mode; null for external mode.",
+                "maxLength": 100
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "User-supplied external payer label, never a membership or permission. Null for member mode.",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            },
+            "required": [
+              "kind",
+              "member_user_id",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "expense_stage": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "preparation",
+              "during_trip",
+              "after_trip",
+              null
+            ],
+            "description": "Expense stage; null means unresolved and requires draft review. Independent of actual payment date."
+          }
+        },
+        "required": [
+          "title",
+          "category_slug",
+          "expense_date",
+          "foreign_currency",
+          "amount_foreign",
+          "home_paid",
+          "manual_rate",
+          "payer",
+          "note",
+          "evidence",
+          "expense_stage"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "propose_expense_batch",
+      "description": "Create at most10 actor-private cards, without committing any ledger entry.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "description": "Human-readable expense title from user facts",
+                  "maxLength": 120
+                },
+                "category_slug": {
+                  "type": "string",
+                  "description": "Existing category slug",
+                  "maxLength": 200
+                },
+                "expense_date": {
+                  "type": "string",
+                  "description": "Explicit date or visible trusted-context default",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "foreign_currency": {
+                  "type": "string",
+                  "description": "Selectable ISO4217 original currency; home is always valid and other catalog currencies are usage-recorded atomically.",
+                  "pattern": "^[A-Z]{3}$"
+                },
+                "amount_foreign": {
+                  "type": "string",
+                  "description": "MAJOR units, canonical decimal string; never minor units",
+                  "pattern": "^\\d+(?:\\.\\d+)?$",
+                  "maxLength": 40
+                },
+                "home_paid": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "MAJOR units actually debited in trusted home currency, or null",
+                  "pattern": "^\\d+(?:\\.\\d+)?$",
+                  "maxLength": 40
+                },
+                "manual_rate": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "HOME major units per one FOREIGN major unit, or null",
+                  "pattern": "^\\d+(?:\\.\\d+)?$",
+                  "maxLength": 40
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Optional user-provided plain-text shared expense note; null when absent on create or explicitly cleared. Preserve existing note on edit unless user requests a change.",
+                  "maxLength": 2000
+                },
+                "evidence": {
+                  "type": "string",
+                  "description": "Exact supporting excerpt from current user message",
+                  "maxLength": 1000
+                },
+                "payer": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "description": "Member or external-name payer; null defaults to actor on create. Preserve current payer on edits unless explicitly changed. Server enforces exclusive mode.",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "member",
+                        "external"
+                      ]
+                    },
+                    "member_user_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Same-space active member UUID for member mode; null for external mode.",
+                      "maxLength": 100
+                    },
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "User-supplied external payer label, never a membership or permission. Null for member mode.",
+                      "minLength": 1,
+                      "maxLength": 80
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "member_user_id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "expense_stage": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "preparation",
+                    "during_trip",
+                    "after_trip",
+                    null
+                  ],
+                  "description": "Expense stage; null means unresolved and requires draft review. Independent of actual payment date."
+                }
+              },
+              "required": [
+                "title",
+                "category_slug",
+                "expense_date",
+                "foreign_currency",
+                "amount_foreign",
+                "home_paid",
+                "manual_rate",
+                "payer",
+                "note",
+                "evidence",
+                "expense_stage"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 10
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "get_draft",
+      "description": "Read only a draft owned by current actor in current space.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "draft_id": {
+            "type": "string",
+            "description": "Actor-private draft ID",
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "draft_id"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "update_draft",
+      "description": "Replace normalized proposed fields on one existing draft. Does not edit ledger.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "draft_id": {
+            "type": "string",
+            "description": "Draft ID",
+            "maxLength": 100
+          },
+          "expected_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "expense": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string",
+                "description": "Human-readable expense title from user facts",
+                "maxLength": 120
+              },
+              "category_slug": {
+                "type": "string",
+                "description": "Existing category slug",
+                "maxLength": 200
+              },
+              "expense_date": {
+                "type": "string",
+                "description": "Explicit date or visible trusted-context default",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "foreign_currency": {
+                "type": "string",
+                "description": "Selectable ISO4217 original currency; home is always valid and other catalog currencies are usage-recorded atomically.",
+                "pattern": "^[A-Z]{3}$"
+              },
+              "amount_foreign": {
+                "type": "string",
+                "description": "MAJOR units, canonical decimal string; never minor units",
+                "pattern": "^\\d+(?:\\.\\d+)?$",
+                "maxLength": 40
+              },
+              "home_paid": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "MAJOR units actually debited in trusted home currency, or null",
+                "pattern": "^\\d+(?:\\.\\d+)?$",
+                "maxLength": 40
+              },
+              "manual_rate": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "HOME major units per one FOREIGN major unit, or null",
+                "pattern": "^\\d+(?:\\.\\d+)?$",
+                "maxLength": 40
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Optional user-provided plain-text shared expense note; null when absent on create or explicitly cleared. Preserve existing note on edit unless user requests a change.",
+                "maxLength": 2000
+              },
+              "evidence": {
+                "type": "string",
+                "description": "Exact supporting excerpt from current user message",
+                "maxLength": 1000
+              },
+              "payer": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "Member or external-name payer; null defaults to actor on create. Preserve current payer on edits unless explicitly changed. Server enforces exclusive mode.",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "member",
+                      "external"
+                    ]
+                  },
+                  "member_user_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Same-space active member UUID for member mode; null for external mode.",
+                    "maxLength": 100
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "User-supplied external payer label, never a membership or permission. Null for member mode.",
+                    "minLength": 1,
+                    "maxLength": 80
+                  }
+                },
+                "required": [
+                  "kind",
+                  "member_user_id",
+                  "name"
+                ],
+                "additionalProperties": false
+              },
+              "expense_stage": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "preparation",
+                  "during_trip",
+                  "after_trip",
+                  null
+                ],
+                "description": "Expense stage; null means unresolved and requires draft review. Independent of actual payment date."
+              }
+            },
+            "required": [
+              "title",
+              "category_slug",
+              "expense_date",
+              "foreign_currency",
+              "amount_foreign",
+              "home_paid",
+              "manual_rate",
+              "payer",
+              "note",
+              "evidence",
+              "expense_stage"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "draft_id",
+          "expected_version",
+          "expense"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "propose_expense_update",
+      "description": "Prepare a human-review update for an editable expense, preserving version checks.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "expense_id": {
+            "type": "string",
+            "description": "Editable scoped expense ID",
+            "maxLength": 100
+          },
+          "expected_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "replacement": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string",
+                "description": "Human-readable expense title from user facts",
+                "maxLength": 120
+              },
+              "category_slug": {
+                "type": "string",
+                "description": "Existing category slug",
+                "maxLength": 200
+              },
+              "expense_date": {
+                "type": "string",
+                "description": "Explicit date or visible trusted-context default",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "foreign_currency": {
+                "type": "string",
+                "description": "Selectable ISO4217 original currency; home is always valid and other catalog currencies are usage-recorded atomically.",
+                "pattern": "^[A-Z]{3}$"
+              },
+              "amount_foreign": {
+                "type": "string",
+                "description": "MAJOR units, canonical decimal string; never minor units",
+                "pattern": "^\\d+(?:\\.\\d+)?$",
+                "maxLength": 40
+              },
+              "home_paid": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "MAJOR units actually debited in trusted home currency, or null",
+                "pattern": "^\\d+(?:\\.\\d+)?$",
+                "maxLength": 40
+              },
+              "manual_rate": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "HOME major units per one FOREIGN major unit, or null",
+                "pattern": "^\\d+(?:\\.\\d+)?$",
+                "maxLength": 40
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Optional user-provided plain-text shared expense note; null when absent on create or explicitly cleared. Preserve existing note on edit unless user requests a change.",
+                "maxLength": 2000
+              },
+              "evidence": {
+                "type": "string",
+                "description": "Exact supporting excerpt from current user message",
+                "maxLength": 1000
+              },
+              "payer": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "Member or external-name payer; null defaults to actor on create. Preserve current payer on edits unless explicitly changed. Server enforces exclusive mode.",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "member",
+                      "external"
+                    ]
+                  },
+                  "member_user_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Same-space active member UUID for member mode; null for external mode.",
+                    "maxLength": 100
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "User-supplied external payer label, never a membership or permission. Null for member mode.",
+                    "minLength": 1,
+                    "maxLength": 80
+                  }
+                },
+                "required": [
+                  "kind",
+                  "member_user_id",
+                  "name"
+                ],
+                "additionalProperties": false
+              },
+              "expense_stage": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "preparation",
+                  "during_trip",
+                  "after_trip",
+                  null
+                ],
+                "description": "Expense stage; null means unresolved and requires draft review. Independent of actual payment date."
+              }
+            },
+            "required": [
+              "title",
+              "category_slug",
+              "expense_date",
+              "foreign_currency",
+              "amount_foreign",
+              "home_paid",
+              "manual_rate",
+              "payer",
+              "note",
+              "evidence",
+              "expense_stage"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "expense_id",
+          "expected_version",
+          "replacement"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "propose_expense_delete",
+      "description": "Prepare a delete-review card only when the user explicitly requests deletion; cannot delete the expense.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "expense_id": {
+            "type": "string",
+            "description": "Editable scoped expense ID",
+            "maxLength": 100
+          },
+          "expected_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "evidence": {
+            "type": "string",
+            "description": "Exact user deletion request excerpt",
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "expense_id",
+          "expected_version",
+          "evidence"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "discard_draft",
+      "description": "Discard only current actor draft; never delete a ledger expense.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "draft_id": {
+            "type": "string",
+            "description": "Actor-private draft ID",
+            "maxLength": 100
+          },
+          "expected_version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "draft_id",
+          "expected_version"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "list_available_images",
+      "description": "List only ready images explicitly selected by the current user for this conversation; no image contents, URLs or unrelated assets.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "attach_image_to_draft",
+      "description": "Attach one user-selected same-space ready memory image to an owned draft; no ledger mutation.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "draft_id": {
+            "type": "string",
+            "description": "Draft ID",
+            "maxLength": 100
+          },
+          "expected_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "attachment_id": {
+            "type": "string",
+            "description": "ID from list_available_images",
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "draft_id",
+          "expected_version",
+          "attachment_id"
+        ],
+        "additionalProperties": false
+      }
+    }
+  }
+]

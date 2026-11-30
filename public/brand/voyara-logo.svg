@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <mask id="v-cutout">
+      <rect width="512" height="512" fill="white" />
+      <path d="M 208 308 C 122 314, 102 246, 152 198 C 182 170, 218 158, 250 148 C 218 166, 188 186, 168 214 C 138 256, 156 296, 208 308 Z" fill="black" stroke="black" stroke-width="14" stroke-linejoin="round" />
+      <rect x="275" y="268" width="106" height="80" rx="18" fill="black" />
+      <path d="M 288 272 L 348 242 C 355 239 362 243 365 250 L 372 272 Z" fill="black" />
+    </mask>
+  </defs>
+  <path d="M 140 175 L 195 175 L 256 312 L 317 175 L 372 175 L 282 375 C 272 396 240 396 230 375 Z" fill="#093D50" mask="url(#v-cutout)" />
+  <path d="M 208 308 C 122 314, 102 246, 152 198 C 182 170, 218 158, 250 148 C 218 166, 188 186, 168 214 C 138 256, 156 296, 208 308 Z" fill="#093D50" />
+  <g transform="translate(282, 128) rotate(-33)">
+    <path d="M 38 0 C 38 -3, 28 -6, 16 -6 L -6 -32 L -16 -32 L -4 -6 L -22 -5 L -32 -15 L -38 -15 L -32 0 L -38 15 L -32 15 L -22 5 L -4 6 L -16 32 L -6 32 L 16 6 C 28 6, 38 3, 38 0 Z" fill="#093D50" />
+  </g>
+  <path d="M 295 269 L 346 247 C 351 245 356 248 358 253 L 360 257 L 318 269 Z" fill="#4CC355" />
+  <path d="M 318 269 L 360 257 L 365 269 Z" fill="#F58220" />
+  <rect x="284" y="276" width="88" height="64" rx="12" fill="#093D50" />
+  <rect x="342" y="297" width="36" height="22" rx="11" fill="#F58220" />
+  <circle cx="353" cy="308" r="4.5" fill="#093D50" />
+</svg>

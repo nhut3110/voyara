@@ -1,0 +1,165 @@
+{
+  "schema_version": "0.1.0",
+  "rounding": "HALF_UP to home currency minor units, once",
+  "cases": [
+    {
+      "id": "actual-cny-vnd",
+      "foreign": "CNY",
+      "home": "VND",
+      "foreign_minor": "80000",
+      "mode": "home_paid",
+      "input_home_minor": "3040000",
+      "expect_home_minor": "3040000",
+      "expect_rate": "3800"
+    },
+    {
+      "id": "manual-cny-vnd",
+      "foreign": "CNY",
+      "home": "VND",
+      "foreign_minor": "80000",
+      "mode": "manual_rate",
+      "input_rate": "3800",
+      "expect_home_minor": "3040000"
+    },
+    {
+      "id": "small-cny-vnd",
+      "foreign": "CNY",
+      "home": "VND",
+      "foreign_minor": "1",
+      "mode": "manual_rate",
+      "input_rate": "3500",
+      "expect_home_minor": "35"
+    },
+    {
+      "id": "half-up-vnd",
+      "foreign": "CNY",
+      "home": "VND",
+      "foreign_minor": "1",
+      "mode": "manual_rate",
+      "input_rate": "3550",
+      "expect_home_minor": "36"
+    },
+    {
+      "id": "jpy-usd",
+      "foreign": "JPY",
+      "home": "USD",
+      "foreign_minor": "1000",
+      "mode": "manual_rate",
+      "input_rate": "0.0067",
+      "expect_home_minor": "670"
+    },
+    {
+      "id": "kwd-usd",
+      "foreign": "KWD",
+      "home": "USD",
+      "foreign_minor": "12345",
+      "mode": "manual_rate",
+      "input_rate": "3.25",
+      "expect_home_minor": "4012"
+    },
+    {
+      "id": "identity",
+      "foreign": "VND",
+      "home": "VND",
+      "foreign_minor": "123456",
+      "mode": "identity",
+      "expect_home_minor": "123456",
+      "expect_rate": "1"
+    },
+    {
+      "id": "home-is-authoritative",
+      "foreign": "CNY",
+      "home": "VND",
+      "foreign_minor": "300",
+      "mode": "home_paid",
+      "input_home_minor": "10000",
+      "expect_home_minor": "10000",
+      "expect_rate_approx": "3333.333333333333333333"
+    },
+    {
+      "id": "api-snapshot",
+      "foreign": "CNY",
+      "home": "VND",
+      "foreign_minor": "80000",
+      "mode": "api_quote",
+      "fixture_rate": "3887.27",
+      "fixture_observed_date": "2026-11-30",
+      "expect_home_minor": "3109816"
+    },
+    {
+      "id": "conflicting-manual",
+      "mode": "conflicting",
+      "input_home_minor": "3040000",
+      "input_rate": "3900",
+      "expect_error": "FX_INPUT_CONFLICT"
+    },
+    {
+      "id": "zero-foreign",
+      "foreign": "CNY",
+      "home": "VND",
+      "foreign_minor": "0",
+      "mode": "manual_rate",
+      "input_rate": "3800",
+      "expect_error": "AMOUNT_OUT_OF_RANGE"
+    },
+    {
+      "id": "negative-rate",
+      "foreign": "CNY",
+      "home": "VND",
+      "foreign_minor": "100",
+      "mode": "manual_rate",
+      "input_rate": "-1",
+      "expect_error": "RATE_OUT_OF_RANGE"
+    },
+    {
+      "id": "invalid-minor-digits",
+      "foreign": "CNY",
+      "home": "VND",
+      "foreign_major_input": "1.001",
+      "mode": "manual_rate",
+      "input_rate": "3800",
+      "expect_error": "AMOUNT_PRECISION"
+    },
+    {
+      "id": "expired-quote",
+      "mode": "api_quote",
+      "fixture_age_minutes": 16,
+      "expect_error": "FX_QUOTE_EXPIRED"
+    },
+    {
+      "id": "stale-not-consented",
+      "mode": "api_quote",
+      "observed_lag_days": 4,
+      "accept_stale": false,
+      "expect_error": "FX_STALE_CONFIRMATION_REQUIRED"
+    },
+    {
+      "id": "too-old-quote",
+      "mode": "api_quote",
+      "observed_lag_days": 8,
+      "accept_stale": true,
+      "expect_error": "FX_MANUAL_REQUIRED"
+    },
+    {
+      "id": "no-reprice-on-title-edit",
+      "saved_home_minor": "3040000",
+      "old_rate": "3800",
+      "new_api_rate": "4000",
+      "edit": {
+        "title": "Dinner"
+      },
+      "expect_home_minor": "3040000"
+    },
+    {
+      "id": "home-input-foreign-edit",
+      "foreign": "CNY",
+      "home": "VND",
+      "mode": "home_paid",
+      "old_foreign_minor": "80000",
+      "new_foreign_minor": "100000",
+      "input_home_minor": "3040000",
+      "expect_home_minor": "3040000",
+      "expect_rate": "3040"
+    }
+  ]
+}

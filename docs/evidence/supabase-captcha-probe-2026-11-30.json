@@ -1,0 +1,21 @@
+{
+  "project_ref": "xpvdekrjktbhxjkmmbxv",
+  "tests": [
+    {
+      "case": "missing_token",
+      "http_status": 400,
+      "error_code": "captcha_failed",
+      "captcha_rejected": true,
+      "session_returned": false
+    },
+    {
+      "case": "forged_token",
+      "http_status": 400,
+      "error_code": "captcha_failed",
+      "captcha_rejected": true,
+      "session_returned": false
+    }
+  ],
+  "no_valid_credentials_submitted": true,
+  "passed": true
+}

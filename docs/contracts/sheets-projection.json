@@ -1,0 +1,216 @@
+{
+  "schema_version": "1.0.0",
+  "status": "specification-not-runtime",
+  "direction": "voyara_to_google_sheets",
+  "scope": "full_space_all_stages",
+  "oauth_scopes": [
+    "openid",
+    "email",
+    "https://www.googleapis.com/auth/drive.file"
+  ],
+  "columns": [
+    {
+      "key": "expense_id",
+      "cell_type": "stringValue",
+      "nullable": false,
+      "technical": true,
+      "opt_in": false
+    },
+    {
+      "key": "expense_version",
+      "cell_type": "stringValue",
+      "nullable": false,
+      "technical": true,
+      "opt_in": false
+    },
+    {
+      "key": "expense_stage",
+      "cell_type": "stringValue",
+      "nullable": false,
+      "technical": false,
+      "opt_in": false
+    },
+    {
+      "key": "payment_date",
+      "cell_type": "stringValue",
+      "nullable": false,
+      "technical": false,
+      "opt_in": false
+    },
+    {
+      "key": "title",
+      "cell_type": "stringValue",
+      "nullable": false,
+      "technical": false,
+      "opt_in": false
+    },
+    {
+      "key": "category_slug",
+      "cell_type": "stringValue",
+      "nullable": false,
+      "technical": false,
+      "opt_in": false
+    },
+    {
+      "key": "category_label",
+      "cell_type": "stringValue",
+      "nullable": false,
+      "technical": false,
+      "opt_in": false
+    },
+    {
+      "key": "payer_kind",
+      "cell_type": "stringValue",
+      "nullable": false,
+      "technical": false,
+      "opt_in": false
+    },
+    {
+      "key": "payer_name",
+      "cell_type": "stringValue",
+      "nullable": false,
+      "technical": false,
+      "opt_in": false
+    },
+    {
+      "key": "original_currency",
+      "cell_type": "stringValue",
+      "nullable": false,
+      "technical": false,
+      "opt_in": false
+    },
+    {
+      "key": "original_amount",
+      "cell_type": "stringValue",
+      "nullable": false,
+      "technical": false,
+      "opt_in": false
+    },
+    {
+      "key": "original_amount_minor",
+      "cell_type": "stringValue",
+      "nullable": false,
+      "technical": false,
+      "opt_in": false
+    },
+    {
+      "key": "home_currency",
+      "cell_type": "stringValue",
+      "nullable": false,
+      "technical": false,
+      "opt_in": false
+    },
+    {
+      "key": "home_amount",
+      "cell_type": "stringValue",
+      "nullable": false,
+      "technical": false,
+      "opt_in": false
+    },
+    {
+      "key": "home_amount_minor",
+      "cell_type": "stringValue",
+      "nullable": false,
+      "technical": false,
+      "opt_in": false
+    },
+    {
+      "key": "fx_mode",
+      "cell_type": "stringValue",
+      "nullable": false,
+      "technical": false,
+      "opt_in": false
+    },
+    {
+      "key": "rate_home_per_original",
+      "cell_type": "stringValue",
+      "nullable": false,
+      "technical": false,
+      "opt_in": false
+    },
+    {
+      "key": "fx_observed_date",
+      "cell_type": "stringValue",
+      "nullable": true,
+      "technical": false,
+      "opt_in": false
+    },
+    {
+      "key": "fx_provider",
+      "cell_type": "stringValue",
+      "nullable": true,
+      "technical": false,
+      "opt_in": false
+    },
+    {
+      "key": "note",
+      "cell_type": "stringValue",
+      "nullable": true,
+      "technical": false,
+      "opt_in": true
+    },
+    {
+      "key": "has_attachment",
+      "cell_type": "stringValue",
+      "nullable": false,
+      "technical": false,
+      "opt_in": false
+    },
+    {
+      "key": "created_at",
+      "cell_type": "stringValue",
+      "nullable": false,
+      "technical": false,
+      "opt_in": false
+    },
+    {
+      "key": "updated_at",
+      "cell_type": "stringValue",
+      "nullable": false,
+      "technical": false,
+      "opt_in": false
+    },
+    {
+      "key": "record_status",
+      "cell_type": "stringValue",
+      "nullable": false,
+      "technical": true,
+      "opt_in": false
+    },
+    {
+      "key": "source_sequence",
+      "cell_type": "stringValue",
+      "nullable": false,
+      "technical": true,
+      "opt_in": false
+    }
+  ],
+  "note_default": false,
+  "amount_encoding": "exact canonical decimal string, not JS/Sheets number",
+  "delete_policy": "clear all content except technical ID/version/sequence and record_status=deleted",
+  "delivery": "at_least_once_attempts_with_eventual_reconciliation",
+  "max_active_expenses": 50000,
+  "max_allocated_slots_per_generation": 50000,
+  "batch_rows": 200,
+  "batch_payload_bytes": 1048576,
+  "healthy_p95_target_seconds": 15,
+  "sweep_interval_seconds": 60,
+  "connection_states": [
+    "disabled",
+    "connecting",
+    "backfilling",
+    "syncing",
+    "up_to_date",
+    "retrying",
+    "needs_reauth",
+    "paused_structure_changed",
+    "capacity_reached",
+    "needs_attention",
+    "paused_archived",
+    "disconnected"
+  ],
+  "record_status": [
+    "active",
+    "deleted"
+  ]
+}

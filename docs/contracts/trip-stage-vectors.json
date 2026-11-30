@@ -1,0 +1,76 @@
+{
+  "schema_version": "1.0.0",
+  "status": "specification-not-runtime",
+  "cases": [
+    {
+      "id": "prep-home-visa",
+      "home": "VND",
+      "trip": [
+        "CNY"
+      ],
+      "expense_stage": "preparation",
+      "original": "VND",
+      "original_minor": "1500000",
+      "fx_mode": "identity",
+      "expected_home_minor": "1500000",
+      "expect_fx_provider_calls": 0
+    },
+    {
+      "id": "prep-third-currency",
+      "home": "VND",
+      "trip": [
+        "CNY"
+      ],
+      "expense_stage": "preparation",
+      "original": "USD",
+      "original_minor": "1000",
+      "fx_mode": "manual_rate",
+      "input_rate": "25000",
+      "expected_home_minor": "250000",
+      "expected_trip_default": "CNY",
+      "expected_usage_currency_added": "USD"
+    },
+    {
+      "id": "prep-actual-debit",
+      "home": "VND",
+      "trip": [
+        "CNY"
+      ],
+      "expense_stage": "preparation",
+      "original": "CNY",
+      "original_minor": "80000",
+      "fx_mode": "home_paid",
+      "input_home_minor": "3040000",
+      "expected_home_minor": "3040000",
+      "expected_rate": "3800"
+    },
+    {
+      "id": "all-stages-total",
+      "home": "VND",
+      "preparation_minor": "1500000",
+      "during_trip_minor": "3040000",
+      "after_trip_minor": "200000",
+      "expected_total_minor": "4740000"
+    },
+    {
+      "id": "stage-only-edit",
+      "before_stage": "preparation",
+      "after_stage": "during_trip",
+      "before_home_minor": "3040000",
+      "expected_home_minor": "3040000",
+      "expect_reprice": false
+    },
+    {
+      "id": "date-range-change",
+      "before_stage": "preparation",
+      "trip_dates_changed": true,
+      "expected_stage": "preparation"
+    },
+    {
+      "id": "prep-first-freezes-home",
+      "first_expense_stage": "preparation",
+      "first_expense_soft_deleted": true,
+      "expect_home_currency_change_allowed": false
+    }
+  ]
+}

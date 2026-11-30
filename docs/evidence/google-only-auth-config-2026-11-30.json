@@ -1,0 +1,19 @@
+{
+  "settings_http": 200,
+  "enabled_providers": [
+    "google"
+  ],
+  "google_enabled": true,
+  "email_enabled": false,
+  "phone_enabled": false,
+  "anonymous_enabled": false,
+  "authorize_http": 302,
+  "authorize_destination_host": "accounts.google.com",
+  "supabase_callback_matches": true,
+  "google_scopes": [
+    "email",
+    "profile"
+  ],
+  "has_google_client_id": true,
+  "passed": true
+}

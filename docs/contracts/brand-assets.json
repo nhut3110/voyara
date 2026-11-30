@@ -1,0 +1,38 @@
+{
+  "schema_version": "1.0.0",
+  "status": "assets-prepared-metadata-not-wired",
+  "source": "user-supplied",
+  "logo": {
+    "path": "/brand/voyara-logo.svg",
+    "mime_type": "image/svg+xml",
+    "width": 512,
+    "height": 512,
+    "alt": "Voyara",
+    "preserve_geometry_and_colors": true
+  },
+  "open_graph": {
+    "path": "/og/voyara-og.png",
+    "mime_type": "image/png",
+    "width": 1376,
+    "height": 768,
+    "alt": "Voyara — Quản lý chi tiêu du lịch",
+    "source_sha256": "61283ee0c819be85121820740fc05a57a852c792f6d5f501648c78a054dead61",
+    "preserve_original": true
+  },
+  "brand_colors": {
+    "ink": "#093D50",
+    "green": "#4CC355",
+    "orange": "#F58220"
+  },
+  "metadata_plan": {
+    "site_name": "Voyara",
+    "title_default": "Voyara — Quản lý chi tiêu du lịch",
+    "title_template": "%s | Voyara",
+    "description": "Ghi lại chi tiêu trước, trong và sau chuyến đi; theo dõi ngân sách và chia sẻ cùng bạn đồng hành.",
+    "locale": "vi_VN",
+    "og_type": "website",
+    "twitter_card": "summary_large_image",
+    "metadata_base_source": "validated APP_ORIGIN; public deployment uses real HTTPS origin",
+    "private_routes": "noindex,nofollow; no tenant details in social metadata"
+  }
+}

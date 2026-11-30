@@ -1,0 +1,46 @@
+{
+  "provider": "nvidia",
+  "model": "nvidia/nemotron-3.5-bolt-e4b",
+  "synthetic_only": true,
+  "checks": {
+    "models": {
+      "http_status": 200,
+      "latency_ms": 1266,
+      "model_present": true,
+      "model_count": 30
+    },
+    "vietnamese_chat": {
+      "http_status": 200,
+      "latency_ms": 1050,
+      "content_matches": true
+    },
+    "expense_tool_strict": {
+      "http_status": 200,
+      "latency_ms": 2722,
+      "tool_name_matches": true,
+      "required_keys_exact": true,
+      "facts_preserved": false,
+      "tool_call_count": 1
+    },
+    "expense_tool_strict_retest": {
+      "http_status": 200,
+      "latency_ms": 2330,
+      "tool_name_matches": true,
+      "required_keys_exact": true,
+      "field_checks": {
+        "currency": true,
+        "original_amount": true,
+        "actual_home_debit": true,
+        "during_trip": false,
+        "no_invented_rate": true,
+        "payment_date": true
+      },
+      "facts_preserved": false
+    }
+  },
+  "passed": false,
+  "initial_tool_facts_passed": false,
+  "configured_enabled": false,
+  "conclusion": "Credential and API connectivity verified; two expense-tool trials failed explicit stage preservation. Provider remains disabled pending behavioral validation.",
+  "full_internal_prompt_probe": "Not sent: automatic approval review rejected disclosure of internal instructions."
+}

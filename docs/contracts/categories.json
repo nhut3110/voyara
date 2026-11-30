@@ -1,0 +1,620 @@
+{
+  "version": "0.1.0",
+  "icon_library": "lucide-react",
+  "icon_license": "ISC (Lucide); inherited Feather icons MIT where applicable",
+  "source": "https://lucide.dev/license",
+  "categories": [
+    {
+      "slug": "restaurants",
+      "label_vi": "Nhà hàng / quán ăn",
+      "label_en": "Restaurants",
+      "icon": "utensils",
+      "group": "food",
+      "color_token": "terracotta",
+      "aliases": [
+        "ăn",
+        "lẩu",
+        "bữa tối",
+        "bữa trưa",
+        "cơm",
+        "hotpot"
+      ],
+      "sort_order": 1
+    },
+    {
+      "slug": "street-food",
+      "label_vi": "Ăn vặt / đường phố",
+      "label_en": "Street food",
+      "icon": "sandwich",
+      "group": "food",
+      "color_token": "terracotta",
+      "aliases": [
+        "ăn vặt",
+        "xiên",
+        "bánh",
+        "street food"
+      ],
+      "sort_order": 2
+    },
+    {
+      "slug": "cafes",
+      "label_vi": "Cà phê / trà",
+      "label_en": "Coffee and tea",
+      "icon": "coffee",
+      "group": "food",
+      "color_token": "terracotta",
+      "aliases": [
+        "cà phê",
+        "cafe",
+        "trà",
+        "trà sữa",
+        "coffee"
+      ],
+      "sort_order": 3
+    },
+    {
+      "slug": "drinks",
+      "label_vi": "Đồ uống",
+      "label_en": "Drinks",
+      "icon": "cup-soda",
+      "group": "food",
+      "color_token": "terracotta",
+      "aliases": [
+        "nước",
+        "nước ngọt",
+        "đồ uống"
+      ],
+      "sort_order": 4
+    },
+    {
+      "slug": "nightlife",
+      "label_vi": "Bar / giải trí đêm",
+      "label_en": "Nightlife",
+      "icon": "beer",
+      "group": "food",
+      "color_token": "terracotta",
+      "aliases": [
+        "bar",
+        "bia",
+        "cocktail"
+      ],
+      "sort_order": 5
+    },
+    {
+      "slug": "groceries",
+      "label_vi": "Siêu thị / thực phẩm",
+      "label_en": "Groceries",
+      "icon": "shopping-basket",
+      "group": "food",
+      "color_token": "terracotta",
+      "aliases": [
+        "siêu thị",
+        "thực phẩm",
+        "groceries"
+      ],
+      "sort_order": 6
+    },
+    {
+      "slug": "hotels",
+      "label_vi": "Khách sạn",
+      "label_en": "Hotels",
+      "icon": "hotel",
+      "group": "stay",
+      "color_token": "indigo",
+      "aliases": [
+        "khách sạn",
+        "hotel"
+      ],
+      "sort_order": 7
+    },
+    {
+      "slug": "hostels",
+      "label_vi": "Hostel / homestay",
+      "label_en": "Hostels and homestays",
+      "icon": "bed-double",
+      "group": "stay",
+      "color_token": "indigo",
+      "aliases": [
+        "hostel",
+        "homestay"
+      ],
+      "sort_order": 8
+    },
+    {
+      "slug": "rentals",
+      "label_vi": "Căn hộ / thuê chỗ ở",
+      "label_en": "Apartment rentals",
+      "icon": "house",
+      "group": "stay",
+      "color_token": "indigo",
+      "aliases": [
+        "airbnb",
+        "căn hộ",
+        "thuê nhà"
+      ],
+      "sort_order": 9
+    },
+    {
+      "slug": "flights",
+      "label_vi": "Máy bay",
+      "label_en": "Flights",
+      "icon": "plane",
+      "group": "transport",
+      "color_token": "teal",
+      "aliases": [
+        "vé máy bay",
+        "bay",
+        "flight"
+      ],
+      "sort_order": 10
+    },
+    {
+      "slug": "trains",
+      "label_vi": "Tàu hỏa / cao tốc",
+      "label_en": "Trains",
+      "icon": "train-front",
+      "group": "transport",
+      "color_token": "teal",
+      "aliases": [
+        "tàu cao tốc",
+        "tàu hỏa",
+        "high speed rail"
+      ],
+      "sort_order": 11
+    },
+    {
+      "slug": "metro",
+      "label_vi": "Metro / tàu điện",
+      "label_en": "Metro",
+      "icon": "tram-front",
+      "group": "transport",
+      "color_token": "teal",
+      "aliases": [
+        "metro",
+        "subway",
+        "tàu điện"
+      ],
+      "sort_order": 12
+    },
+    {
+      "slug": "buses",
+      "label_vi": "Xe buýt / xe khách",
+      "label_en": "Buses",
+      "icon": "bus-front",
+      "group": "transport",
+      "color_token": "teal",
+      "aliases": [
+        "bus",
+        "xe buýt",
+        "xe khách"
+      ],
+      "sort_order": 13
+    },
+    {
+      "slug": "taxis",
+      "label_vi": "Taxi / xe công nghệ",
+      "label_en": "Taxis and rideshare",
+      "icon": "car-taxi-front",
+      "group": "transport",
+      "color_token": "teal",
+      "aliases": [
+        "taxi",
+        "didi",
+        "grab",
+        "uber"
+      ],
+      "sort_order": 14
+    },
+    {
+      "slug": "vehicle-rental",
+      "label_vi": "Thuê xe",
+      "label_en": "Vehicle rental",
+      "icon": "car-front",
+      "group": "transport",
+      "color_token": "teal",
+      "aliases": [
+        "thuê xe",
+        "rental car"
+      ],
+      "sort_order": 15
+    },
+    {
+      "slug": "bikes",
+      "label_vi": "Xe đạp / xe máy",
+      "label_en": "Bikes and scooters",
+      "icon": "bike",
+      "group": "transport",
+      "color_token": "teal",
+      "aliases": [
+        "xe đạp",
+        "xe máy",
+        "scooter"
+      ],
+      "sort_order": 16
+    },
+    {
+      "slug": "fuel",
+      "label_vi": "Nhiên liệu / sạc xe",
+      "label_en": "Fuel and charging",
+      "icon": "fuel",
+      "group": "transport",
+      "color_token": "teal",
+      "aliases": [
+        "xăng",
+        "nhiên liệu",
+        "sạc xe"
+      ],
+      "sort_order": 17
+    },
+    {
+      "slug": "parking-tolls",
+      "label_vi": "Đỗ xe / cầu đường",
+      "label_en": "Parking and tolls",
+      "icon": "car-front",
+      "group": "transport",
+      "color_token": "teal",
+      "aliases": [
+        "đỗ xe",
+        "gửi xe",
+        "phí đường"
+      ],
+      "sort_order": 18
+    },
+    {
+      "slug": "boats",
+      "label_vi": "Tàu thuyền / phà",
+      "label_en": "Boats and ferries",
+      "icon": "sailboat",
+      "group": "transport",
+      "color_token": "teal",
+      "aliases": [
+        "phà",
+        "thuyền",
+        "ferry"
+      ],
+      "sort_order": 19
+    },
+    {
+      "slug": "cable-cars",
+      "label_vi": "Cáp treo",
+      "label_en": "Cable cars",
+      "icon": "cable-car",
+      "group": "transport",
+      "color_token": "teal",
+      "aliases": [
+        "cáp treo",
+        "cable car"
+      ],
+      "sort_order": 20
+    },
+    {
+      "slug": "attractions",
+      "label_vi": "Vé tham quan",
+      "label_en": "Attractions",
+      "icon": "ticket",
+      "group": "activities",
+      "color_token": "ochre",
+      "aliases": [
+        "vé tham quan",
+        "vé vào cửa",
+        "attraction"
+      ],
+      "sort_order": 21
+    },
+    {
+      "slug": "museums",
+      "label_vi": "Bảo tàng / di tích",
+      "label_en": "Museums and heritage",
+      "icon": "landmark",
+      "group": "activities",
+      "color_token": "ochre",
+      "aliases": [
+        "bảo tàng",
+        "di tích",
+        "museum"
+      ],
+      "sort_order": 22
+    },
+    {
+      "slug": "theme-parks",
+      "label_vi": "Công viên / trò chơi",
+      "label_en": "Theme parks",
+      "icon": "ferris-wheel",
+      "group": "activities",
+      "color_token": "ochre",
+      "aliases": [
+        "công viên",
+        "disney",
+        "trò chơi"
+      ],
+      "sort_order": 23
+    },
+    {
+      "slug": "tours",
+      "label_vi": "Tour / hướng dẫn viên",
+      "label_en": "Tours and guides",
+      "icon": "map",
+      "group": "activities",
+      "color_token": "ochre",
+      "aliases": [
+        "tour",
+        "hướng dẫn viên"
+      ],
+      "sort_order": 24
+    },
+    {
+      "slug": "outdoors",
+      "label_vi": "Thiên nhiên / dã ngoại",
+      "label_en": "Outdoors",
+      "icon": "mountain",
+      "group": "activities",
+      "color_token": "ochre",
+      "aliases": [
+        "leo núi",
+        "trekking",
+        "dã ngoại"
+      ],
+      "sort_order": 25
+    },
+    {
+      "slug": "shows",
+      "label_vi": "Biểu diễn / sự kiện",
+      "label_en": "Shows and events",
+      "icon": "drama",
+      "group": "activities",
+      "color_token": "ochre",
+      "aliases": [
+        "show",
+        "biểu diễn",
+        "concert"
+      ],
+      "sort_order": 26
+    },
+    {
+      "slug": "wellness",
+      "label_vi": "Spa / thư giãn",
+      "label_en": "Wellness",
+      "icon": "sparkles",
+      "group": "activities",
+      "color_token": "ochre",
+      "aliases": [
+        "spa",
+        "massage",
+        "tắm khoáng"
+      ],
+      "sort_order": 27
+    },
+    {
+      "slug": "shopping",
+      "label_vi": "Mua sắm",
+      "label_en": "Shopping",
+      "icon": "shopping-bag",
+      "group": "shopping",
+      "color_token": "rose",
+      "aliases": [
+        "mua sắm",
+        "shopping"
+      ],
+      "sort_order": 28
+    },
+    {
+      "slug": "souvenirs",
+      "label_vi": "Quà lưu niệm",
+      "label_en": "Souvenirs",
+      "icon": "gift",
+      "group": "shopping",
+      "color_token": "rose",
+      "aliases": [
+        "quà",
+        "lưu niệm",
+        "souvenir"
+      ],
+      "sort_order": 29
+    },
+    {
+      "slug": "clothing",
+      "label_vi": "Quần áo / phụ kiện",
+      "label_en": "Clothing",
+      "icon": "shirt",
+      "group": "shopping",
+      "color_token": "rose",
+      "aliases": [
+        "áo",
+        "quần",
+        "giày",
+        "phụ kiện"
+      ],
+      "sort_order": 30
+    },
+    {
+      "slug": "equipment",
+      "label_vi": "Đồ dùng du lịch",
+      "label_en": "Travel equipment",
+      "icon": "luggage",
+      "group": "shopping",
+      "color_token": "rose",
+      "aliases": [
+        "vali",
+        "đồ du lịch",
+        "thiết bị"
+      ],
+      "sort_order": 31
+    },
+    {
+      "slug": "sim-data",
+      "label_vi": "SIM / eSIM / data",
+      "label_en": "SIM and mobile data",
+      "icon": "smartphone",
+      "group": "connectivity",
+      "color_token": "sky",
+      "aliases": [
+        "sim",
+        "esim",
+        "data",
+        "4g",
+        "5g"
+      ],
+      "sort_order": 32
+    },
+    {
+      "slug": "internet",
+      "label_vi": "Wi-Fi / internet",
+      "label_en": "Internet",
+      "icon": "wifi",
+      "group": "connectivity",
+      "color_token": "sky",
+      "aliases": [
+        "wifi",
+        "internet"
+      ],
+      "sort_order": 33
+    },
+    {
+      "slug": "healthcare",
+      "label_vi": "Y tế / khám bệnh",
+      "label_en": "Healthcare",
+      "icon": "heart-pulse",
+      "group": "health",
+      "color_token": "emerald",
+      "aliases": [
+        "bệnh viện",
+        "khám",
+        "y tế"
+      ],
+      "sort_order": 34
+    },
+    {
+      "slug": "pharmacy",
+      "label_vi": "Thuốc / hiệu thuốc",
+      "label_en": "Pharmacy",
+      "icon": "pill",
+      "group": "health",
+      "color_token": "emerald",
+      "aliases": [
+        "thuốc",
+        "pharmacy"
+      ],
+      "sort_order": 35
+    },
+    {
+      "slug": "insurance",
+      "label_vi": "Bảo hiểm du lịch",
+      "label_en": "Travel insurance",
+      "icon": "shield-check",
+      "group": "health",
+      "color_token": "emerald",
+      "aliases": [
+        "bảo hiểm"
+      ],
+      "sort_order": 36
+    },
+    {
+      "slug": "visa-documents",
+      "label_vi": "Visa / giấy tờ",
+      "label_en": "Visa and documents",
+      "icon": "stamp",
+      "group": "admin",
+      "color_token": "slate",
+      "aliases": [
+        "visa",
+        "hộ chiếu",
+        "giấy tờ"
+      ],
+      "sort_order": 37
+    },
+    {
+      "slug": "bank-fees",
+      "label_vi": "Phí ngân hàng / đổi tiền",
+      "label_en": "Bank and exchange fees",
+      "icon": "banknote",
+      "group": "admin",
+      "color_token": "slate",
+      "aliases": [
+        "phí ngân hàng",
+        "phí đổi tiền",
+        "atm fee"
+      ],
+      "sort_order": 38
+    },
+    {
+      "slug": "tips",
+      "label_vi": "Tiền tip",
+      "label_en": "Tips",
+      "icon": "hand-coins",
+      "group": "admin",
+      "color_token": "slate",
+      "aliases": [
+        "tip",
+        "boa"
+      ],
+      "sort_order": 39
+    },
+    {
+      "slug": "laundry",
+      "label_vi": "Giặt ủi",
+      "label_en": "Laundry",
+      "icon": "washing-machine",
+      "group": "daily",
+      "color_token": "violet",
+      "aliases": [
+        "giặt",
+        "laundry"
+      ],
+      "sort_order": 40
+    },
+    {
+      "slug": "personal-care",
+      "label_vi": "Đồ cá nhân",
+      "label_en": "Personal care",
+      "icon": "soap-dispenser-droplet",
+      "group": "daily",
+      "color_token": "violet",
+      "aliases": [
+        "vệ sinh",
+        "đồ cá nhân"
+      ],
+      "sort_order": 41
+    },
+    {
+      "slug": "kids-pets",
+      "label_vi": "Trẻ nhỏ / thú cưng",
+      "label_en": "Children and pets",
+      "icon": "baby",
+      "group": "daily",
+      "color_token": "violet",
+      "aliases": [
+        "trẻ em",
+        "em bé",
+        "thú cưng"
+      ],
+      "sort_order": 42
+    },
+    {
+      "slug": "photography",
+      "label_vi": "Chụp ảnh / kỷ niệm",
+      "label_en": "Photography",
+      "icon": "camera",
+      "group": "activities",
+      "color_token": "ochre",
+      "aliases": [
+        "chụp ảnh",
+        "in ảnh",
+        "photography"
+      ],
+      "sort_order": 43
+    },
+    {
+      "slug": "other",
+      "label_vi": "Khác",
+      "label_en": "Other",
+      "icon": "circle-ellipsis",
+      "group": "other",
+      "color_token": "neutral",
+      "aliases": [
+        "khác",
+        "other"
+      ],
+      "sort_order": 44
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+schema: spec-driven
+
+context: |
+  Product: Voyara, a mobile-first responsive travel spending web app.
+  Documentation prose: Vietnamese. Requirement and scenario headings: English.
+  Stack: Next.js App Router, React, TypeScript, Supabase Auth/Postgres/RLS/Storage/Vault + Next.js Node.js runtime.
+  Deploy Next.js on Vercel. Use Node.js Route Handlers for BFF/AI/FX/media, Server Components for initial reads and explicit Client Components for interaction.
+  Auth v1 is Google-only. Other providers, username/email/password, OTP and account linking are deferred per docs/25-auth-extensibility-and-roadmap.md. Use extensible provider adapters and canonical Auth UUID without mandatory username or SMTP.
+  Initial work is documentation only; do not claim an implemented product.
+  Financial source: docs/03-money-and-fx.md and docs/contracts/money-vectors.json.
+  Security source: docs/04-security-and-permissions.md. Never enforce rights only in UI.
+  Max two owned non-deleted spaces per user, transactionally enforced.
+  AI only proposes drafts; browser human confirmation commits; user credentials are write-only in Vault.
+  Unconfigured spaces inherit server default AI. Free requests have an atomic 5000ms account cooldown across spaces.
+  Expenses accept member or external-name payers and optional notes; these never grant access.
+  UI source: docs/21-design-system.md and docs/contracts/design-tokens.json. Use shadcn/ui basic components, compose custom components with the same conventions and prefer shadcn-compatible external sources.
+  Expense stages and flexible original currencies: docs/22-trip-stages-and-preparation.md. Optional one-way Sheets integration: docs/23-google-sheets-sync.md; no two-way edits or instantaneous delivery guarantees.
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always include a "Non-goals" section
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing
