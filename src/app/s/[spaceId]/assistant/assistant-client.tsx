@@ -11,6 +11,11 @@ import {
   CheckCheck,
   Loader2,
   Settings,
+  History,
+  Check,
+  ChevronDown,
+  Wrench,
+  CircleAlert,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -18,10 +23,12 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent } from "@/components/ui/card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { AiDraftCard, type AiDraftItem } from "@/components/shared/ai-draft-card";
 import {
   apiFetch,
-  ClientApiError,
+  ensureCsrfToken,
   createClientIdempotencyKey,
 } from "@/lib/api-client";
 import type { ExpenseStage } from "@/lib/money";
@@ -33,6 +40,15 @@ interface AiMessageRow {
   draft_ids: string[];
   model_id: string | null;
   created_at: string;
+  tool_trace?: ToolStep[];
+}
+
+type ToolStep = { name: string; status: "running" | "completed" | "error" };
+const TOOL_LABELS: Record<string, string> = { get_space_context: "Đọc thông tin chuyến đi", list_categories: "Xem danh mục", list_expenses: "Tìm khoản chi", get_expense: "Xem khoản chi", summarize_spending: "Tổng hợp chi tiêu", get_daily_spending: "Thống kê theo ngày", get_budget_status: "Kiểm tra ngân sách", compare_periods: "So sánh chi tiêu", get_fx_quote: "Lấy tỷ giá", preview_conversion: "Tính quy đổi", propose_expense: "Tạo nháp khoản chi", propose_expense_batch: "Tạo các khoản chi nháp", propose_expense_update: "Chuẩn bị sửa khoản chi", propose_expense_delete: "Chuẩn bị xóa khoản chi", get_draft: "Kiểm tra bản nháp", list_available_images: "Xem ảnh đã chọn", attach_image_to_draft: "Gắn ảnh vào bản nháp" };
+
+function ToolSteps({ steps, running = false }: { steps: ToolStep[]; running?: boolean }) {
+  if (!steps.length) return null;
+  return <Collapsible defaultOpen={running} className="w-full min-w-0 rounded-xl border border-border bg-muted/40"><CollapsibleTrigger asChild><Button type="button" variant="ghost" className="group min-h-11 w-full justify-start gap-2 px-3 text-xs text-muted-foreground"><Wrench className="size-4" aria-hidden="true" /><span>{running ? "Đang xử lý" : `Đã thực hiện ${steps.length} bước`}</span><ChevronDown className="ml-auto size-4 transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" /></Button></CollapsibleTrigger><CollapsibleContent className="space-y-2 px-3 pb-3">{steps.map((step, index) => <div key={`${step.name}-${index}`} className="flex items-center gap-2 text-xs text-muted-foreground">{step.status === "running" ? <Loader2 className="size-4 animate-spin" /> : step.status === "error" ? <CircleAlert className="size-4" /> : <Check className="size-4" />}<span>{TOOL_LABELS[step.name] ?? "Xử lý yêu cầu"}{step.status === "error" ? " · Chưa hoàn tất" : ""}</span></div>)}</CollapsibleContent></Collapsible>;
 }
 
 interface AiConversationSummary {
@@ -76,6 +92,11 @@ export function AssistantClient({
 
   const [input, setInput] = React.useState("");
   const [sending, setSending] = React.useState(false);
+  const [historyOpen, setHistoryOpen] = React.useState(false);
+  const [liveText, setLiveText] = React.useState("");
+  const [liveSteps, setLiveSteps] = React.useState<ToolStep[]>([]);
+  const [pendingMessage, setPendingMessage] = React.useState("");
+  const [liveError, setLiveError] = React.useState("");
   const [committingId, setCommittingId] = React.useState<string | null>(null);
   const [cooldownSeconds, setCooldownSeconds] = React.useState(0);
 
@@ -147,50 +168,51 @@ export function AssistantClient({
     const trimmed = input.trim();
     if (!trimmed || sending || cooldownSeconds > 0) return;
 
-    setSending(true);
+    setSending(true); setLiveText(""); setLiveSteps([]); setPendingMessage(trimmed); setLiveError(""); setInput("");
+    let convId = activeConvId;
     try {
-      let convId = activeConvId;
       if (!convId) {
-        const created = await apiFetch<AiConversationSummary>(
-          `/api/v1/spaces/${encodeURIComponent(spaceId)}/ai/conversations`,
-          {
-            method: "POST",
-            body: { title: trimmed.slice(0, 60) },
-          }
-        );
-        convId = created.id;
-        setActiveConvId(convId);
-        setConversations((prev) => [created, ...prev]);
+        const created = await apiFetch<AiConversationSummary>(`/api/v1/spaces/${encodeURIComponent(spaceId)}/ai/conversations`, { method: "POST", body: { title: trimmed.slice(0, 60) } });
+        convId = created.id; setActiveConvId(convId); setConversations(prev => [created, ...prev]);
       }
-
-      const turn = await apiFetch<{
-        message: AiMessageRow;
-        drafts: AiDraftItem[];
-      }>(
-        `/api/v1/spaces/${encodeURIComponent(spaceId)}/ai/conversations/${encodeURIComponent(convId)}/messages`,
-        {
-          method: "POST",
-          idempotencyKey: createClientIdempotencyKey(),
-          body: { message: trimmed },
+      const csrf = await ensureCsrfToken();
+      const response = await fetch(`/api/v1/spaces/${encodeURIComponent(spaceId)}/ai/conversations/${encodeURIComponent(convId)}/messages`, {
+        method: "POST", credentials: "same-origin", cache: "no-store",
+        headers: { "Content-Type": "application/json", "Accept": "text/event-stream", "X-CSRF-Token": csrf, "Idempotency-Key": createClientIdempotencyKey() },
+        body: JSON.stringify({ message: trimmed }),
+      });
+      if (!response.ok || !response.body) {
+        const payload = await response.json().catch(() => null) as { error?: { message?: string; retry_after?: number } } | null;
+        if (response.status === 429) setCooldownSeconds(payload?.error?.retry_after ?? 5);
+        throw new Error(payload?.error?.message ?? "Không thể gửi tin nhắn.");
+      }
+      const reader = response.body.getReader(); const decoder = new TextDecoder(); let buffer = "", finished = false;
+      while (true) {
+        const { done, value } = await reader.read(); if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        if (buffer.length > 262144) throw new Error("Phản hồi quá lớn.");
+        let boundary: number;
+        while ((boundary = buffer.indexOf("\n\n")) >= 0) {
+          const frame = buffer.slice(0, boundary); buffer = buffer.slice(boundary + 2);
+          const line = frame.split("\n").find(item => item.startsWith("data: ")); if (!line) continue;
+          const event = JSON.parse(line.slice(6)) as { type: string; text?: string; name?: string; status?: ToolStep["status"]; message?: string; retry_after?: number };
+          if (event.type === "text_delta" && event.text) setLiveText(prev => prev + event.text);
+          if (event.type === "tool_start" && event.name) setLiveSteps(prev => [...prev, { name: event.name!, status: "running" }]);
+          if (event.type === "tool_end" && event.name) setLiveSteps(prev => { const next = [...prev]; const index = next.findIndex(step => step.name === event.name && step.status === "running"); if (index >= 0) next[index] = { ...next[index]!, status: event.status === "error" ? "error" : "completed" }; return next; });
+          if (event.type === "round_end") setLiveText("");
+          if (event.type === "error") { if (event.retry_after) setCooldownSeconds(event.retry_after); throw new Error(event.message ?? "Không thể hoàn tất lượt trả lời."); }
+          if (event.type === "done") finished = true;
         }
-      );
-
-      setInput("");
+      }
+      if (!finished) throw new Error("Kết nối đã gián đoạn. Hãy mở lại hội thoại để kiểm tra kết quả.");
       await loadConversation(convId);
-      if (status.source === "platform_default") {
-        setCooldownSeconds(5);
-      }
-      if (turn.drafts?.length > 0) {
-        toast.message("Trợ lý đã tạo thẻ nháp. Kiểm tra và bấm Lưu khoản chi nhé!");
-      }
+      if (status.source === "platform_default") setCooldownSeconds(5);
+      setPendingMessage(""); setLiveText(""); setLiveSteps([]);
     } catch (err) {
-      if (err instanceof ClientApiError && err.status === 429) {
-        setCooldownSeconds(err.retryAfter ?? 5);
-      }
-      toast.error(err instanceof Error ? err.message : "Không thể gửi tin nhắn.");
-    } finally {
-      setSending(false);
-    }
+      const message = err instanceof Error ? err.message : "Không thể gửi tin nhắn.";
+      setLiveError(message); toast.error(message);
+      if (convId) await loadConversation(convId);
+    } finally { setSending(false); }
   };
 
   const handleCommitSingle = async (
@@ -317,58 +339,16 @@ export function AssistantClient({
   const pendingDrafts = drafts.filter((d) => d.status === "pending");
 
   return (
-    <div className="grid gap-6 lg:grid-cols-12">
-      {/* Private Conversations Sidebar */}
-      <div className="flex flex-col gap-3 lg:col-span-4">
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-card p-3.5">
-          <div className="flex flex-col gap-0.5">
-            <span className="text-xs font-semibold text-foreground">
-              {status.source === "platform_default"
-                ? "AI Mặc định · Free (5s/lượt)"
-                : "Provider riêng của Space"}
-            </span>
-            <span className="truncate text-xs text-muted-foreground">
-              Model: {status.model_id}
-            </span>
-          </div>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              setActiveConvId(null);
-              setMessages([]);
-              setDrafts([]);
-            }}
-            className="min-h-11 gap-1"
-          >
-            <Plus className="size-4" aria-hidden="true" />
-            <span>Mới</span>
-          </Button>
-        </div>
-
-        <div className="flex flex-col gap-1.5">
-          {conversations.map((c) => (
-            <Button
-              key={c.id}
-              type="button"
-              variant={activeConvId === c.id ? "secondary" : "outline"}
-              onClick={() => setActiveConvId(c.id)}
-              className="min-h-12 w-full flex-col items-start justify-center gap-0.5 border-border px-3.5 py-2.5 text-left"
-            >
-              <span className="w-full truncate text-sm font-semibold text-foreground">
-                {c.title}
-              </span>
-              <span className="text-xs font-normal text-muted-foreground">
-                Hội thoại riêng của bạn
-              </span>
-            </Button>
-          ))}
+    <div className="flex min-w-0 w-full flex-col gap-3">
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        <div className="min-w-0"><p className="truncate text-sm font-semibold">Trợ lý Voyara</p><p className="truncate text-xs text-muted-foreground">{status.source === "platform_default" ? "AI mặc định · 5s/lượt" : "AI của chuyến đi"}</p></div>
+        <div className="flex shrink-0 items-center gap-1">
+          <Sheet open={historyOpen} onOpenChange={setHistoryOpen}><SheetTrigger asChild><Button variant="ghost" size="icon" aria-label="Lịch sử hội thoại"><History aria-hidden="true" /></Button></SheetTrigger>
+            <SheetContent side="left" className="w-[min(88vw,22rem)] max-w-none"><SheetHeader><SheetTitle>Hội thoại của bạn</SheetTitle></SheetHeader><div className="flex min-w-0 flex-col gap-2 overflow-y-auto">{conversations.length === 0 && <p className="text-sm text-muted-foreground">Chưa có hội thoại nào.</p>}{conversations.map(c => <Button key={c.id} variant={activeConvId === c.id ? "secondary" : "ghost"} disabled={sending} onClick={() => { setActiveConvId(c.id); setLiveError(""); setPendingMessage(""); setHistoryOpen(false); }} className="min-h-12 w-full min-w-0 justify-start px-3 text-left"><span className="min-w-0 flex-1 truncate">{c.title}</span></Button>)}</div></SheetContent></Sheet>
+          <Button type="button" variant="secondary" size="icon" aria-label="Hội thoại mới" disabled={sending} onClick={() => { setActiveConvId(null); setMessages([]); setDrafts([]); setLiveError(""); setPendingMessage(""); }}><Plus aria-hidden="true" /></Button>
         </div>
       </div>
-
-      {/* Chat & Draft Workspace */}
-      <div className="flex flex-col gap-4 lg:col-span-8">
+      <div className="flex min-w-0 flex-col gap-3">
         {!status.user_has_consent && status.provider_origin && (
           <Alert className="bg-info text-info-foreground">
             <ShieldAlert className="size-4" />
@@ -390,9 +370,9 @@ export function AssistantClient({
         )}
 
         {/* Messages Feed */}
-        <Card className="border-border bg-card shadow-none">
-          <CardContent className="flex min-h-80 flex-col gap-4 p-5">
-            {messages.length === 0 ? (
+        <Card className="min-w-0 overflow-hidden border-border bg-card shadow-none">
+          <CardContent className="flex min-h-[min(45dvh,22rem)] min-w-0 flex-col gap-4 p-4 sm:p-5">
+            {messages.length === 0 && !sending ? (
               <div className="flex flex-1 flex-col items-center justify-center gap-3 py-8 text-center">
                 <Sparkles className="size-7 text-primary" aria-hidden="true" />
                 <p className="text-base font-medium text-foreground">
@@ -427,10 +407,18 @@ export function AssistantClient({
                       : "mr-auto max-w-[92%] border border-border bg-background text-foreground"
                   }`}
                 >
-                  <p className="whitespace-pre-wrap">{m.safe_text}</p>
+                  {m.tool_trace && <ToolSteps steps={m.tool_trace} />}
+                  <p className="min-w-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{m.safe_text}</p>
                 </div>
               ))
             )}
+            {pendingMessage && sending && <div className="ml-auto max-w-[90%] rounded-2xl bg-primary p-3 text-sm text-primary-foreground [overflow-wrap:anywhere]">{pendingMessage}</div>}
+            {(sending || liveError) && <div className="flex min-w-0 flex-col gap-2 text-sm" aria-live="polite">
+              {sending && !liveText && <div className="flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 animate-spin" aria-hidden="true" />Đang xử lý…</div>}
+              <ToolSteps steps={liveSteps} running={sending} />
+              {liveText && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{liveText}</p>}
+              {liveError && <p role="alert" className="text-destructive">{liveError}</p>}
+            </div>}
           </CardContent>
         </Card>
 
@@ -486,7 +474,7 @@ export function AssistantClient({
             e.preventDefault();
             void handleSendMessage();
           }}
-          className="flex flex-col gap-2.5 rounded-2xl border border-border bg-card p-4"
+          className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] z-10 flex min-w-0 flex-col gap-2 rounded-2xl border border-border bg-card p-3 shadow-sm lg:bottom-4"
         >
           <Textarea
             aria-label="Nhập nội dung cho trợ lý chi tiêu"
@@ -505,7 +493,7 @@ export function AssistantClient({
               }
             }}
             placeholder="Ví dụ: Cà phê sáng 38 tệ, rate 3.550..."
-            className="min-h-24 text-base"
+            className="min-h-14 max-h-40 resize-y border-0 bg-transparent px-1 py-2 text-base shadow-none focus-visible:outline-none"
           />
           <div className="flex items-center justify-between gap-3">
             <span className="text-xs text-muted-foreground">
@@ -515,7 +503,7 @@ export function AssistantClient({
                   Vui lòng chờ {cooldownSeconds}s trước lượt miễn phí tiếp theo
                 </span>
               ) : (
-                "Nhấn Enter để gửi, Shift + Enter để xuống dòng"
+                "AI có thể mắc lỗi · hãy kiểm tra khoản chi"
               )}
             </span>
             <Button

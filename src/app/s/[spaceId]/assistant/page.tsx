@@ -40,16 +40,7 @@ export default async function SpaceAssistantPage({
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-[1.75rem] leading-9 font-semibold text-foreground">
-          Trợ lý chi tiêu AI
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Ghi nhanh bằng lời tự nhiên hoặc hỏi đáp về chi tiêu chuyến đi. Mọi khoản đề xuất đều chờ bạn bấm xác nhận lưu.
-        </p>
-      </div>
-
+    <div className="mx-auto flex w-full min-w-0 max-w-3xl flex-col">
       <AssistantClient
         spaceId={space.id}
         homeCurrencyCode={space.home_currency_code}

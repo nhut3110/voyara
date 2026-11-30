@@ -7,10 +7,9 @@ import { createUserSupabaseClient } from "@/server/db/supabase";
 import { getAuthorizedSpaceDetail } from "@/server/spaces/service";
 import { getTodayInTimezone, resolveScopedFxQuoteForSpace } from "@/server/fx/frankfurter";
 import { resolveSpaceAiStatus } from "@/server/ai/settings";
-import { AI_TOOL_DEFINITIONS, READ_ONLY_AI_TOOL_NAMES } from "@/server/ai/tool-validator";
+import { AI_TOOL_DEFINITIONS, ALLOWED_AI_TOOL_NAMES, READ_ONLY_AI_TOOL_NAMES } from "@/server/ai/tool-validator";
 import { dispatchBoundAiTool } from "@/server/ai/dispatcher";
-import { readProbeJson } from "@/server/ai/provider-probe";
-import { sanitizeProviderTextOutput } from "@/server/ai/proposal-normalizer";
+import { readProviderStream } from "@/server/ai/provider-stream";
 import {
   createExpenseInSpace,
   deleteExpenseInSpace,
@@ -112,7 +111,7 @@ export async function getActorAiConversationWithMessages(params: {
 
   const { data: messages } = await supabase
     .from("ai_messages")
-    .select("id, role, safe_text, draft_ids, model_id, created_at")
+    .select("id, role, safe_text, draft_ids, model_id, tool_trace, created_at")
     .eq("conversation_id", params.conversationId)
     .eq("space_id", params.spaceId)
     .eq("user_id", params.userId)
@@ -219,6 +218,7 @@ export async function runBoundedAiChatTurn(params: {
   rawPayloadForHash: string;
   userMessage: string;
   selectedAttachmentIds?: string[];
+  onEvent?: (event: { type: string; [key: string]: unknown }) => void;
 }) {
   const env = getServerEnv();
   const pool = getPrivatePgPool();
@@ -446,6 +446,8 @@ export async function runBoundedAiChatTurn(params: {
 
     let finalAssistantText = "";
     let totalToolsRun = 0;
+    const toolTrace: Array<{ name: string; status: "completed" | "error" }> = [];
+    params.onEvent?.({ type: "status", status: "thinking" });
 
     for (
       let round = 0;
@@ -496,7 +498,7 @@ export async function runBoundedAiChatTurn(params: {
         Math.min(env.aiLimits.providerTimeoutMs, remainingTurnMs)
       );
 
-      let completionJson: Record<string, unknown>;
+      let streamed: Awaited<ReturnType<typeof readProviderStream>>;
       try {
         const res = await fetch(`${aiStatus.baseUrl}/chat/completions`, {
           method: "POST",
@@ -509,6 +511,7 @@ export async function runBoundedAiChatTurn(params: {
             max_tokens: env.aiLimits.maxOutputTokens,
             messages: chatMessages,
             tools: AI_TOOL_DEFINITIONS,
+            stream: true,
           }),
           redirect: "error",
           signal: ctrl.signal,
@@ -538,52 +541,26 @@ export async function runBoundedAiChatTurn(params: {
             status: 502,
           });
         }
-        completionJson = (await readProbeJson(res)) as Record<string, unknown>;
+        streamed = await readProviderStream(res, activeSecret,
+          text => params.onEvent?.({ type: "text_delta", text }),
+          () => params.onEvent?.({ type: "status", status: "thinking" }));
         clearTimeout(timer);
       } catch (err) {
         clearTimeout(timer);
         if (err instanceof AppError) throw err;
         throw new AppError({
-          code: "AI_PROVIDER_TIMEOUT",
-          message: "Kết nối tới AI provider quá thời gian chờ.",
-          status: 504,
+          code: ctrl.signal.aborted ? "AI_PROVIDER_TIMEOUT" : "AI_PROVIDER_ERROR",
+          message: ctrl.signal.aborted
+            ? "Kết nối tới AI provider quá thời gian chờ."
+            : "Không thể kết nối hoặc đọc phản hồi từ AI provider. Vui lòng thử lại.",
+          status: ctrl.signal.aborted ? 504 : 502,
         });
       }
 
-      const usage = completionJson.usage as { total_tokens?: number } | undefined;
-      totalTokensObserved +=
-        typeof usage?.total_tokens === "number" && usage.total_tokens > 0
-          ? usage.total_tokens
-          : 2000;
-
-      const choices = Array.isArray(completionJson.choices)
-        ? (completionJson.choices as Array<{
-            message?: {
-              content?: string | null;
-              tool_calls?: Array<{
-                id?: string;
-                function?: { name?: string; arguments?: string };
-              }>;
-            };
-          }>)
-        : [];
-
-      const msg = choices[0]?.message;
-      if (!msg) {
-        throw new AppError({
-          code: "AI_MALFORMED_RESPONSE",
-          message: "Phản hồi từ AI provider không đúng định dạng.",
-          status: 502,
-        });
-      }
-
-      const rawText = typeof msg.content === "string" ? msg.content : "";
-      finalAssistantText = sanitizeProviderTextOutput(rawText, [activeSecret]);
-
-      const toolCalls = Array.isArray(msg.tool_calls) ? msg.tool_calls : [];
-      if (toolCalls.length === 0) {
-        break;
-      }
+      totalTokensObserved += streamed.usage > 0 ? streamed.usage : 2000;
+      finalAssistantText = streamed.content;
+      const toolCalls = streamed.toolCalls;
+      if (toolCalls.length === 0) break;
 
       const remainingToolSlots = env.aiLimits.maxToolCallsPerTurn - totalToolsRun;
       if (remainingToolSlots <= 0) {
@@ -594,7 +571,7 @@ export async function runBoundedAiChatTurn(params: {
 
       chatMessages.push({
         role: "assistant",
-        content: msg.content ?? null,
+        content: streamed.content || null,
         tool_calls: boundedCalls,
       });
 
@@ -602,10 +579,21 @@ export async function runBoundedAiChatTurn(params: {
       let i = 0;
       while (i < boundedCalls.length) {
         const first = boundedCalls[i]!;
-        const firstName = first.function?.name ?? "";
+        const rawFirstName = first.function?.name ?? "";
+        const firstName = ALLOWED_AI_TOOL_NAMES.has(rawFirstName) ? rawFirstName : "unknown";
         const second = boundedCalls[i + 1];
-        const secondName = second?.function?.name ?? "";
+        const rawSecondName = second?.function?.name ?? "";
+        const secondName = ALLOWED_AI_TOOL_NAMES.has(rawSecondName) ? rawSecondName : "unknown";
 
+        params.onEvent?.({ type: "tool_start", name: firstName });
+        if (second && READ_ONLY_AI_TOOL_NAMES.has(firstName) && READ_ONLY_AI_TOOL_NAMES.has(secondName)) params.onEvent?.({ type: "tool_start", name: secondName });
+        const recordTool = (name: string, result: { content: string }) => {
+          let ok = false;
+          try { ok = Boolean((JSON.parse(result.content) as { ok?: boolean }).ok); } catch { /* malformed results fail closed */ }
+          const entry = { name, status: ok ? "completed" as const : "error" as const };
+          toolTrace.push(entry);
+          params.onEvent?.({ type: "tool_end", ...entry });
+        };
         if (
           second &&
           READ_ONLY_AI_TOOL_NAMES.has(firstName) &&
@@ -615,14 +603,17 @@ export async function runBoundedAiChatTurn(params: {
             executeParsedToolCall(toolCtx, first),
             executeParsedToolCall(toolCtx, second),
           ]);
+          recordTool(firstName, res1); recordTool(secondName, res2);
           chatMessages.push(res1, res2);
           i += 2;
         } else {
           const res1 = await executeParsedToolCall(toolCtx, first);
+          recordTool(firstName, res1);
           chatMessages.push(res1);
           i += 1;
         }
       }
+      params.onEvent?.({ type: "round_end" });
       // A real review card is the result. Avoid another completion that may duplicate
       // proposals or claim a ledger write before the user confirms.
       if (toolCtx.createdDraftIds.length > 0) {
@@ -641,9 +632,9 @@ export async function runBoundedAiChatTurn(params: {
     const requestId = createRequestId();
     const savedMsg = await pool.query(
       `INSERT INTO public.ai_messages (
-         conversation_id, space_id, user_id, role, safe_text, draft_ids, model_id, request_id
-       ) VALUES ($1, $2, $3, 'assistant', $4, $5, $6, $7)
-       RETURNING id, role, safe_text, draft_ids, model_id, created_at`,
+         conversation_id, space_id, user_id, role, safe_text, draft_ids, model_id, request_id, tool_trace
+       ) VALUES ($1, $2, $3, 'assistant', $4, $5, $6, $7, $8::jsonb)
+       RETURNING id, role, safe_text, draft_ids, model_id, tool_trace, created_at`,
       [
         params.conversationId,
         params.spaceId,
@@ -652,6 +643,7 @@ export async function runBoundedAiChatTurn(params: {
         toolCtx.createdDraftIds,
         aiStatus.modelId,
         requestId,
+        JSON.stringify(toolTrace),
       ]
     );
 

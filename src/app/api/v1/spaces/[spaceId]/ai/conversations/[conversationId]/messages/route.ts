@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireAuthenticatedSession } from "@/server/auth/session";
 import { runBoundedAiChatTurn } from "@/server/ai/assistant";
 import {
+  AppError,
   jsonError,
   jsonSuccess,
   readBoundedJsonBody,
@@ -28,18 +29,33 @@ export async function POST(
     const { spaceId, conversationId } = await context.params;
     const { parsed, rawBody } = await readBoundedJsonBody(request, 8192);
     const body = messageSchema.parse(parsed);
-    const result = await runBoundedAiChatTurn({
-      accessToken: session.accessToken,
-      userId: session.userId,
-      spaceId,
-      conversationId,
-      idempotencyKey,
-      rawPayloadForHash: rawBody,
-      userMessage: body.message,
+    const turn = {
+      accessToken: session.accessToken, userId: session.userId, spaceId, conversationId,
+      idempotencyKey, rawPayloadForHash: rawBody, userMessage: body.message,
       selectedAttachmentIds: body.selected_attachment_ids,
+    };
+    if (!request.headers.get("accept")?.includes("text/event-stream")) {
+      return jsonSuccess(await runBoundedAiChatTurn(turn));
+    }
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        let open = true;
+        const send = (event: unknown) => {
+          if (!open) return;
+          try { controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`)); }
+          catch { open = false; }
+        };
+        void runBoundedAiChatTurn({ ...turn, onEvent: send })
+          .then(result => send({ type: "done", result }))
+          .catch(error => send({ type: "error", code: error instanceof AppError ? error.code : "AI_TURN_FAILED", message: error instanceof AppError ? error.message : "Không thể hoàn tất lượt trả lời. Vui lòng thử lại.", retry_after: error instanceof AppError ? error.retryAfterSeconds : undefined }))
+          .finally(() => { if (open) { try { controller.close(); } catch { /* disconnected */ } } });
+      },
     });
-    return jsonSuccess(result);
+    return new Response(stream, { headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "private, no-store, no-transform", "X-Accel-Buffering": "no" } });
   } catch (err) {
     return jsonError(err);
   }
 }
+
+export const maxDuration = 60;

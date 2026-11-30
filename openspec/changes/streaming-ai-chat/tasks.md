@@ -1,0 +1,4 @@
+- [ ] Add bounded provider streaming and safe status events.
+- [ ] Persist minimal owner-private tool history.
+- [ ] Rebuild mobile chat workspace and conversation drawer.
+- [ ] Verify incremental streaming, security, tool handling and build.
