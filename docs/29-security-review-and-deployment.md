@@ -58,7 +58,8 @@ Cloud preflight confirmed four foundation migrations already applied, zero space
 No fixture data is inserted into cloud. Deployment evidence should record the final Git SHA, URL,
 applied migration versions and actual HTTP checks without credentials.
 
-Public readiness also depends on completing a real Google login and confirming Google Cloud Audience
-is In production (not Testing). MFA/recovery, account deletion, image storage lifecycle/cleanup,
+A real Google login by the project owner has succeeded on production, landing at `/spaces`
+with no browser console errors. Public readiness still requires confirming Google Cloud Audience
+is In production (not Testing); its final Publish dialog is prepared and awaiting user confirmation. MFA/recovery, account deletion, image storage lifecycle/cleanup,
 provider billing limits and operational retention require additional live integration validation.
 Do not infer those flows work end-to-end solely from unit tests. Optional integrations stay disabled.

@@ -93,5 +93,19 @@
     "defaultAi": false,
     "googleSheets": false
   },
-  "googleAudience": "Testing; final Publish confirmation pending"
+  "googleAudience": "Testing; final Publish confirmation pending",
+  "googleOwnerLogin": {
+    "verified": true,
+    "result": "Google OAuth -> callback -> authenticated /spaces empty state",
+    "browserConsoleErrors": 0,
+    "testExpensesCreated": 0
+  },
+  "turnstile": {
+    "hostnames": [
+      "localhost",
+      "voyara-nhut3110.vercel.app"
+    ],
+    "mode": "managed",
+    "preClearance": false
+  }
 }
