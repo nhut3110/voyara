@@ -94,7 +94,6 @@ export const googleAuthAdapter: AuthProviderAdapter = {
     );
 
     const callbackUrl = new URL("/auth/callback", ctx.requestOrigin);
-    callbackUrl.searchParams.set("state", state);
 
     const authorizeUrl = new URL("/auth/v1/authorize", env.supabaseUrl);
     authorizeUrl.searchParams.set("provider", "google");
@@ -109,7 +108,9 @@ export const googleAuthAdapter: AuthProviderAdapter = {
 
     return {
       authorizeUrl: authorizeUrl.toString(),
-      browserNonce,
+      // Keep app correlation state in the HttpOnly cookie, so redirect_to remains
+      // an exact allowlisted callback with no query wildcard requirement.
+      browserNonce: `${state}.${browserNonce}`,
     };
   },
 

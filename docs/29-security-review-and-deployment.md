@@ -16,6 +16,8 @@ review with automated checks, not an independent penetration test.
 - OAuth nonce correlation is checked in the atomic state-consumption query. Redirect paths reject
   backslashes/control characters. Reauth verifies a newly created, different, live Auth session
   against the trusted OAuth context, rather than trusting a refreshed JWT's `iat`.
+  App state and browser nonce travel in the same HttpOnly correlation cookie; `redirect_to`
+  is the exact callback URL, so no wildcard query allowlist is needed.
 - BFF session checks include revoked Auth sessions, live session existence and current verified MFA factors.
   MFA verification checks returned subject and AAL2. Pending MFA login can reach the challenge screen
   without trying a tenant/profile bootstrap that RLS correctly denies at AAL1.

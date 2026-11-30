@@ -243,6 +243,7 @@ export default async function HomePage() {
       <footer className="border-t border-border bg-background py-8">
         <div className="mx-auto flex max-w-[1440px] flex-col items-start justify-between gap-4 px-4 text-xs text-muted-foreground sm:flex-row sm:items-center sm:px-6 lg:px-8">
           <VoyaraLogo size="sm" />
+          <Link href="/privacy" className="inline-flex min-h-11 items-center text-primary underline underline-offset-4">Quyền riêng tư</Link>
           <p>
             Voyara v1 · Phông chữ Be Vietnam Pro (SIL Open Font License 1.1) · Dữ liệu tỉ giá tham khảo từ ECB/Frankfurter.
           </p>

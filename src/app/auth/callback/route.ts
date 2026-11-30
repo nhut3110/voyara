@@ -25,12 +25,12 @@ export async function GET(request: NextRequest) {
   }
 
   const code = url.searchParams.get("code") ?? "";
-  const state = url.searchParams.get("state") ?? "";
-  const browserNonce =
+  const correlationCookie =
     request.cookies.get(names.oauthNonce)?.value ||
     request.cookies.get("__Host-voyara_oauth")?.value ||
     request.cookies.get("voyara_oauth")?.value ||
     "";
+  const [state = "", browserNonce = ""] = correlationCookie.split(".");
 
   try {
     const adapter = getServerAuthProviderRegistry().getEnabledOrThrow("google");
