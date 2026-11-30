@@ -45,10 +45,10 @@ export default async function CreateSpacePage() {
       >
         <div>
           <h1 className="text-[1.75rem] leading-9 font-semibold text-foreground">
-            Tạo chuyến đi mới
+            Chuyến đi mới
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Thiết lập hành trình theo 3 bước rõ ràng. Tiền tệ gốc sẽ cố định sau khi bạn ghi khoản chi đầu tiên.
+            Một nơi nhỏ cho mọi khoản chi trên đường.
           </p>
         </div>
 

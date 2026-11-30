@@ -26,6 +26,15 @@ import {
 } from "@/lib/catalogs";
 import { cn } from "@/lib/utils";
 
+const QUICK_LABELS: Record<string, string> = {
+  restaurants: "Ăn uống",
+  cafes: "Cà phê",
+  taxis: "Taxi",
+  metro: "Tàu điện",
+  hotels: "Lưu trú",
+  attractions: "Tham quan",
+};
+
 interface CategoryPickerProps {
   id: string;
   value: string;
@@ -47,7 +56,7 @@ export function CategoryPicker({
   const selected = getCategoryBySlug(value);
 
   const grouped = React.useMemo(() => {
-    const map = new Map<string, typeof CATEGORIES[number][]>();
+    const map = new Map<string, (typeof CATEGORIES)[number][]>();
     for (const cat of CATEGORIES) {
       const arr = map.get(cat.group) ?? [];
       arr.push(cat);
@@ -71,7 +80,7 @@ export function CategoryPicker({
       <div
         role="group"
         aria-label="Danh mục phổ biến"
-        className="grid grid-cols-2 gap-2 sm:grid-cols-3"
+        className="grid grid-cols-3 gap-2"
       >
         {PRIORITY_CATEGORY_SLUGS.map((slug) => {
           const cat = getCategoryBySlug(slug);
@@ -86,19 +95,22 @@ export function CategoryPicker({
               aria-pressed={active}
               onClick={() => handleSelect(slug)}
               className={cn(
-                "min-h-11 justify-start gap-2 px-3 text-left text-sm",
-                !active && "border-input bg-card text-foreground"
+                "h-auto min-h-20 min-w-0 flex-col justify-center gap-2 rounded-xl px-2 py-3 text-xs",
+                !active &&
+                  "border-border bg-card text-foreground hover:border-primary/40 hover:bg-secondary",
               )}
             >
               <CategoryIcon
                 categorySlug={slug}
                 size="sm"
                 className={cn(
-                  "size-6",
-                  active && "bg-primary-foreground/20 text-primary-foreground"
+                  "size-7",
+                  active && "bg-primary-foreground/20 text-primary-foreground",
                 )}
               />
-              <span className="truncate">{cat.label_vi}</span>
+              <span className="max-w-full whitespace-normal text-center">
+                {QUICK_LABELS[slug] || cat.label_vi}
+              </span>
             </Button>
           );
         })}
@@ -116,9 +128,11 @@ export function CategoryPicker({
             className="min-h-11 w-full justify-between border-input bg-card px-3.5 text-base font-normal text-foreground"
           >
             <span className="flex items-center gap-2.5 truncate">
-              {selected && <CategoryIcon categorySlug={selected.slug} size="sm" />}
+              {selected && (
+                <CategoryIcon categorySlug={selected.slug} size="sm" />
+              )}
               <span className="truncate font-medium">
-                {selected ? selected.label_vi : "Chọn từ tất cả 44 danh mục..."}
+                {selected ? selected.label_vi : "Tất cả danh mục"}
               </span>
             </span>
             <ChevronsUpDown
@@ -155,7 +169,7 @@ export function CategoryPicker({
                         <Check
                           className={cn(
                             "size-4 shrink-0 text-primary",
-                            isSelected ? "opacity-100" : "opacity-0"
+                            isSelected ? "opacity-100" : "opacity-0",
                           )}
                           aria-hidden="true"
                         />

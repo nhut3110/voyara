@@ -115,3 +115,11 @@ Thay token phải sửa nguồn JSON + theme mapping + doc đồng thời, revie
 ## Brand assets do user cung cấp
 
 Logo SVG chính thức ở public/brand/voyara-logo.svg và OG PNG gốc ở public/og/voyara-og.png; usage/metadata contract trong [docs27](27-brand-assets-and-metadata.md). Brand ink#093D50/green#4CC355/orange#F58220 nằm trong token namespace brand, dành cho artwork/identity. UI component tiếp tục dùng semantic tokens với contrast checks, typography Be Vietnam Pro và shadcn conventions. Dùng đúng supplied geometry/mask/colors và giữ nguyên OG master; derivative icon/social variants cần file riêng và review.
+
+### Composed entrances and option fields
+
+The implemented `Reveal` composition uses the existing 240ms duration for a one-time opacity /
+8px entrance (45ms child stagger), with scoped GSAP React cleanup. Primitive button/popover/
+collapsible feedback continues to use CSS at the existing durations. Reduced-motion users see
+static content immediately. Searchable country, city and timezone fields compose the existing
+shadcn primitives; see [component sources](component-sources.md). No palette/type token changes.

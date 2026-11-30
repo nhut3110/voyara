@@ -102,9 +102,6 @@ export function PayerPicker({
             }
             className="min-h-11 text-base"
           />
-          <p className="text-sm text-muted-foreground">
-            Tên tự do cho người không có tài khoản hoặc không tham gia space.
-          </p>
         </div>
       )}
     </div>

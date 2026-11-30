@@ -18,9 +18,11 @@
     "test:watch": "vitest",
     "test:db": "vitest run tests/db",
     "db:migrate": "node scripts/run-migrations.mjs",
-    "verify:bundle": "node scripts/verify-no-secrets.mjs"
+    "verify:bundle": "node scripts/verify-no-secrets.mjs",
+    "catalog:travel-options": "node scripts/generate-travel-options.mjs"
   },
   "dependencies": {
+    "@gsap/react": "^2.1.2",
     "@hookform/resolvers": "^7.0.10",
     "@supabase/supabase-js": "^2.119.2",
     "ajv": "^8.20.0",
@@ -29,6 +31,7 @@
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
     "decimal.js": "^10.6.0",
+    "gsap": "^3.15.1",
     "jose": "^6.2.18",
     "lucide-react": "^1.84.0",
     "next": "16.4.6",
@@ -56,6 +59,8 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "countries-and-timezones": "^3.11.0",
+    "countries-list": "^3.4.1",
     "eslint": "^10.16.0",
     "eslint-config-next": "16.4.6",
     "jsdom": "^31.0.1",

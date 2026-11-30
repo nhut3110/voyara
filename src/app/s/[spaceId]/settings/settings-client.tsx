@@ -21,12 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Select,
   SelectContent,
@@ -54,6 +49,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { CurrencyCombobox } from "@/components/shared/currency-combobox";
+import { TimezonePicker } from "@/components/shared/timezone-picker";
 import { MoneyInput } from "@/components/shared/money-input";
 import { ShareSpaceSheet } from "@/components/shared/share-space-sheet";
 import { minorToMajorDecimalString } from "@/lib/money";
@@ -137,46 +133,47 @@ export function SpaceSettingsClient({
   const [name, setName] = React.useState(space.name);
   const [startDate, setStartDate] = React.useState(space.start_date);
   const [endDate, setEndDate] = React.useState(space.end_date);
+  const [timezone, setTimezone] = React.useState(space.timezone);
   const [homeCurrency, setHomeCurrency] = React.useState(
-    space.home_currency_code
+    space.home_currency_code,
   );
   const [defaultTripCurrency, setDefaultTripCurrency] = React.useState(
-    space.default_currency_code
+    space.default_currency_code,
   );
   const [budgetRaw, setBudgetRaw] = React.useState(() =>
     space.budget_home_minor
       ? minorToMajorDecimalString(
           space.budget_home_minor,
-          space.home_currency_scale
+          space.home_currency_scale,
         )
-      : ""
+      : "",
   );
   const [budgetMinor, setBudgetMinor] = React.useState<string | null>(
-    space.budget_home_minor
+    space.budget_home_minor,
   );
   const [savingGeneral, setSavingGeneral] = React.useState(false);
 
   // AI Settings form state (write-only API key, cleared after save!)
   const [aiMode, setAiMode] = React.useState<"inherit" | "custom" | "disabled">(
-    initialAiSettings?.mode ?? "inherit"
+    initialAiSettings?.mode ?? "inherit",
   );
   const [aiBaseUrl, setAiBaseUrl] = React.useState(
     initialAiSettings?.base_url ??
       initialAiSettings?.approved_providers[0]?.base_url ??
-      "https://api.openai.com/v1"
+      "https://api.openai.com/v1",
   );
   const [aiApiKey, setAiApiKey] = React.useState("");
   const [availableModels, setAvailableModels] = React.useState<string[]>(
     initialAiSettings?.selected_model_id
       ? [initialAiSettings.selected_model_id]
-      : []
+      : [],
   );
   const [selectedModel, setSelectedModel] = React.useState(
-    initialAiSettings?.selected_model_id ?? ""
+    initialAiSettings?.selected_model_id ?? "",
   );
   const [proofId, setProofId] = React.useState<string | null>(null);
   const [allowEditors, setAllowEditors] = React.useState(
-    Boolean(initialAiSettings?.allow_editors)
+    Boolean(initialAiSettings?.allow_editors),
   );
   const [aiBusy, setAiBusy] = React.useState(false);
 
@@ -187,8 +184,8 @@ export function SpaceSettingsClient({
       "/api/v1/auth/reauth",
       {
         method: "POST",
-        body: { next_path: `/s/${space.id}/settings` },
-      }
+        body: { return_path: `/s/${space.id}/settings` },
+      },
     );
     window.location.assign(res.authorize_url);
   };
@@ -202,7 +199,7 @@ export function SpaceSettingsClient({
           ...space.trip_currencies,
           defaultTripCurrency.toUpperCase(),
           homeCurrency.toUpperCase(),
-        ])
+        ]),
       );
       await apiFetch(`/api/v1/spaces/${encodeURIComponent(space.id)}`, {
         method: "PATCH",
@@ -215,7 +212,7 @@ export function SpaceSettingsClient({
           trip_currency_codes: tripCodes,
           default_currency_code: defaultTripCurrency,
           budget_home_minor: budgetMinor,
-          clear_budget: !budgetRaw.trim(),
+          timezone,
         },
       });
       toast.success("Đã cập nhật thông tin chuyến đi.");
@@ -249,11 +246,11 @@ export function SpaceSettingsClient({
       toast.success(
         res.proof_id
           ? "Đã xác minh kết nối & hỗ trợ tool-calling!"
-          : `Đã tải ${res.models.length} model. Hãy chọn 1 model và bấm Kiểm tra lại để nhận chứng thực.`
+          : `Đã tải ${res.models.length} model. Hãy chọn 1 model và bấm Kiểm tra lại để nhận chứng thực.`,
       );
     } catch (err) {
       toast.error(
-        err instanceof Error ? err.message : "Kiểm tra kết nối AI thất bại."
+        err instanceof Error ? err.message : "Kiểm tra kết nối AI thất bại.",
       );
     } finally {
       setAiBusy(false);
@@ -283,7 +280,7 @@ export function SpaceSettingsClient({
               allow_editors: allowEditors,
               expected_version: initialAiSettings.version,
             },
-          }
+          },
         );
         // Immediately scrub plaintext API key from component state/DOM!
         setAiApiKey("");
@@ -298,14 +295,14 @@ export function SpaceSettingsClient({
               allow_editors: allowEditors,
               expected_version: initialAiSettings.version,
             },
-          }
+          },
         );
       }
       toast.success("Đã lưu cấu hình AI an toàn vào Vault.");
       router.refresh();
     } catch (err) {
       toast.error(
-        err instanceof Error ? err.message : "Không thể lưu cấu hình AI."
+        err instanceof Error ? err.message : "Không thể lưu cấu hình AI.",
       );
     } finally {
       setAiBusy(false);
@@ -316,12 +313,14 @@ export function SpaceSettingsClient({
     try {
       await apiFetch(
         `/api/v1/spaces/${encodeURIComponent(space.id)}/members/${encodeURIComponent(memberUserId)}`,
-        { method: "DELETE" }
+        { method: "DELETE" },
       );
       toast.success("Đã gỡ thành viên khỏi chuyến đi.");
       router.refresh();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Không thể gỡ thành viên.");
+      toast.error(
+        err instanceof Error ? err.message : "Không thể gỡ thành viên.",
+      );
     }
   };
 
@@ -342,23 +341,24 @@ export function SpaceSettingsClient({
   const handleArchiveToggle = async () => {
     setLifecycleBusy(true);
     try {
-      const endpoint =
-        space.status === "active" ? "archive" : "unarchive";
+      const endpoint = space.status === "active" ? "archive" : "unarchive";
       await apiFetch(
         `/api/v1/spaces/${encodeURIComponent(space.id)}/${endpoint}`,
         {
           method: "POST",
           body: { expected_version: space.version },
-        }
+        },
       );
       toast.success(
         space.status === "active"
           ? "Đã chuyển chuyến đi sang Lưu trữ (chỉ đọc)."
-          : "Đã mở lại chuyến đi."
+          : "Đã mở lại chuyến đi.",
       );
       router.refresh();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Không thể cập nhật trạng thái.");
+      toast.error(
+        err instanceof Error ? err.message : "Không thể cập nhật trạng thái.",
+      );
     } finally {
       setLifecycleBusy(false);
     }
@@ -377,7 +377,7 @@ export function SpaceSettingsClient({
       toast.error(
         err instanceof Error
           ? err.message
-          : "Cần xác thực lại với Google trong 5 phút gần nhất để xóa space."
+          : "Cần xác thực lại với Google trong 5 phút gần nhất để xóa space.",
       );
       setLifecycleBusy(false);
     }
@@ -456,6 +456,14 @@ export function SpaceSettingsClient({
                 </div>
               </div>
 
+              <TimezonePicker
+                id="set-timezone"
+                value={timezone}
+                onChange={setTimezone}
+                date={startDate}
+                disabled={!isOwner || space.status === "archived"}
+              />
+
               <div className="flex flex-col gap-2">
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-medium text-foreground">
@@ -472,7 +480,9 @@ export function SpaceSettingsClient({
                   id="set-home-currency"
                   label="Mã tiền tệ gốc"
                   value={homeCurrency}
-                  disabled={!isOwner || homeFrozen || space.status === "archived"}
+                  disabled={
+                    !isOwner || homeFrozen || space.status === "archived"
+                  }
                   onChange={setHomeCurrency}
                 />
               </div>
@@ -534,11 +544,11 @@ export function SpaceSettingsClient({
                 >
                   <div className="flex flex-col gap-0.5">
                     <span className="font-semibold text-foreground">
-                      {m.display_name}{" "}
-                      {m.user_id === actorUserId && "(Bạn)"}
+                      {m.display_name} {m.user_id === actorUserId && "(Bạn)"}
                     </span>
                     <span className="text-xs text-muted-foreground">
-                      Tham gia: {new Date(m.joined_at).toLocaleDateString("vi-VN")}
+                      Tham gia:{" "}
+                      {new Date(m.joined_at).toLocaleDateString("vi-VN")}
                     </span>
                   </div>
 
@@ -603,17 +613,21 @@ export function SpaceSettingsClient({
                 )}
               </div>
               <CardDescription>
-                Khóa API được lưu mã hóa một chiều trong Vault máy chủ và không bao giờ trả ngược lại trình duyệt.
+                Khóa API được lưu mã hóa một chiều trong Vault máy chủ và không
+                bao giờ trả ngược lại trình duyệt.
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-5">
               {!isRecentReauth && (
                 <Alert className="bg-info text-info-foreground">
                   <ShieldCheck className="size-4" />
-                  <AlertTitle>Cần xác thực lại 5 phút trước khi lưu khóa</AlertTitle>
+                  <AlertTitle>
+                    Cần xác thực lại 5 phút trước khi lưu khóa
+                  </AlertTitle>
                   <AlertDescription className="mt-2 flex flex-col gap-2">
                     <span>
-                      Để bảo vệ khóa API của bạn, máy chủ yêu cầu xác thực lại với Google trước khi kiểm tra hoặc đổi cài đặt AI.
+                      Để bảo vệ khóa API của bạn, máy chủ yêu cầu xác thực lại
+                      với Google trước khi kiểm tra hoặc đổi cài đặt AI.
                     </span>
                     <Button
                       type="button"
@@ -636,15 +650,26 @@ export function SpaceSettingsClient({
                     setAiMode(v as "inherit" | "custom" | "disabled")
                   }
                 >
-                  <SelectTrigger id="ai-mode-select" className="min-h-11 text-base">
+                  <SelectTrigger
+                    id="ai-mode-select"
+                    className="min-h-11 text-base"
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="inherit">
-                      Dùng AI mặc định ({initialAiSettings.platform_default_enabled ? "Free · 5s/lượt" : "Hiện đang tắt trên server"})
+                      Dùng AI mặc định (
+                      {initialAiSettings.platform_default_enabled
+                        ? "Free · 5s/lượt"
+                        : "Hiện đang tắt trên server"}
+                      )
                     </SelectItem>
-                    <SelectItem value="custom">Provider riêng (Vault BYOK)</SelectItem>
-                    <SelectItem value="disabled">Tắt hoàn toàn Trợ lý AI</SelectItem>
+                    <SelectItem value="custom">
+                      Provider riêng (Vault BYOK)
+                    </SelectItem>
+                    <SelectItem value="disabled">
+                      Tắt hoàn toàn Trợ lý AI
+                    </SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -652,7 +677,9 @@ export function SpaceSettingsClient({
               {aiMode === "custom" && (
                 <div className="flex flex-col gap-4 rounded-xl border border-border bg-muted/40 p-4">
                   <div className="flex flex-col gap-2">
-                    <Label htmlFor="ai-base-url">Approved Provider Endpoint</Label>
+                    <Label htmlFor="ai-base-url">
+                      Approved Provider Endpoint
+                    </Label>
                     <Select
                       value={aiBaseUrl}
                       onValueChange={(val) => {
@@ -660,7 +687,10 @@ export function SpaceSettingsClient({
                         setProofId(null);
                       }}
                     >
-                      <SelectTrigger id="ai-base-url" className="min-h-11 text-sm">
+                      <SelectTrigger
+                        id="ai-base-url"
+                        className="min-h-11 text-sm"
+                      >
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -701,7 +731,10 @@ export function SpaceSettingsClient({
                           setProofId(null);
                         }}
                       >
-                        <SelectTrigger id="ai-model-select" className="min-h-11 text-sm">
+                        <SelectTrigger
+                          id="ai-model-select"
+                          className="min-h-11 text-sm"
+                        >
                           <SelectValue placeholder="Chọn model..." />
                         </SelectTrigger>
                         <SelectContent>
@@ -723,7 +756,10 @@ export function SpaceSettingsClient({
                     className="min-h-11 w-fit gap-2"
                   >
                     {aiBusy ? (
-                      <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                      <Loader2
+                        className="size-4 animate-spin"
+                        aria-hidden="true"
+                      />
                     ) : (
                       <Sparkles className="size-4" aria-hidden="true" />
                     )}
@@ -734,11 +770,15 @@ export function SpaceSettingsClient({
 
               <div className="flex items-center justify-between gap-4 rounded-xl border border-border p-4">
                 <div>
-                  <Label htmlFor="allow-editors-switch" className="text-sm font-medium">
+                  <Label
+                    htmlFor="allow-editors-switch"
+                    className="text-sm font-medium"
+                  >
                     Cho phép thành viên Chỉnh sửa (Editor) dùng chung AI
                   </Label>
                   <p className="text-xs text-muted-foreground">
-                    Mỗi thành viên vẫn giữ hội thoại riêng tư; chỉ chia sẻ hạn mức lượt gọi của space.
+                    Mỗi thành viên vẫn giữ hội thoại riêng tư; chỉ chia sẻ hạn
+                    mức lượt gọi của space.
                   </p>
                 </div>
                 <Switch
@@ -768,7 +808,10 @@ export function SpaceSettingsClient({
             <CardHeader>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <CardTitle className="flex items-center gap-2">
-                  <FileSpreadsheet className="size-5 text-primary" aria-hidden="true" />
+                  <FileSpreadsheet
+                    className="size-5 text-primary"
+                    aria-hidden="true"
+                  />
                   <span>Đồng bộ một chiều Google Sheets</span>
                 </CardTitle>
                 <Badge
@@ -792,7 +835,10 @@ export function SpaceSettingsClient({
 
               {!initialSheetsStatus.feature_enabled ? (
                 <p className="text-sm text-muted-foreground">
-                  Tính năng xuất tự động sang Google Sheets đang đặt <code>GOOGLE_SHEETS_ENABLED=false</code> theo cấu hình an toàn mặc định. Bạn vẫn có thể xuất tệp CSV đầy đủ bất kỳ lúc nào tại mục Thống kê.
+                  Tính năng xuất tự động sang Google Sheets đang đặt{" "}
+                  <code>GOOGLE_SHEETS_ENABLED=false</code> theo cấu hình an toàn
+                  mặc định. Bạn vẫn có thể xuất tệp CSV đầy đủ bất kỳ lúc nào
+                  tại mục Thống kê.
                 </p>
               ) : initialSheetsStatus.connection ? (
                 <div className="flex flex-col gap-3 rounded-xl border border-border p-4">
@@ -806,7 +852,8 @@ export function SpaceSettingsClient({
                     </Badge>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    Hàng đợi đang chờ: {initialSheetsStatus.connection.pending_count}
+                    Hàng đợi đang chờ:{" "}
+                    {initialSheetsStatus.connection.pending_count}
                   </p>
                 </div>
               ) : (
@@ -816,14 +863,14 @@ export function SpaceSettingsClient({
                     try {
                       const out = await apiFetch<{ authorize_url: string }>(
                         `/api/v1/spaces/${encodeURIComponent(space.id)}/integrations/google-sheets/authorize`,
-                        { method: "POST", body: { intent: "connect" } }
+                        { method: "POST", body: { intent: "connect" } },
                       );
                       window.location.assign(out.authorize_url);
                     } catch (err) {
                       toast.error(
                         err instanceof Error
                           ? err.message
-                          : "Không thể khởi tạo kết nối Google Sheets."
+                          : "Không thể khởi tạo kết nối Google Sheets.",
                       );
                     }
                   }}
@@ -839,7 +886,8 @@ export function SpaceSettingsClient({
             <CardHeader>
               <CardTitle>Lưu trữ &amp; xóa chuyến đi</CardTitle>
               <CardDescription>
-                Chuyến đi lưu trữ chuyển sang chế độ chỉ đọc và vẫn tính vào hạn mức 2 space sở hữu.
+                Chuyến đi lưu trữ chuyển sang chế độ chỉ đọc và vẫn tính vào hạn
+                mức 2 space sở hữu.
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-wrap items-center gap-3">
@@ -876,11 +924,15 @@ export function SpaceSettingsClient({
                       Xóa chuyến đi {space.name}?
                     </AlertDialogTitle>
                     <AlertDialogDescription>
-                      Chuyến đi sẽ bị ẩn ngay lập tức, thu hồi mọi liên kết mời, xóa khóa AI trong Vault và ngắt kết nối Google Sheets. Bạn có 30 ngày để khôi phục nếu còn suất sở hữu.
+                      Chuyến đi sẽ bị ẩn ngay lập tức, thu hồi mọi liên kết mời,
+                      xóa khóa AI trong Vault và ngắt kết nối Google Sheets. Bạn
+                      có 30 ngày để khôi phục nếu còn suất sở hữu.
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
-                    <AlertDialogCancel className="min-h-11">Hủy</AlertDialogCancel>
+                    <AlertDialogCancel className="min-h-11">
+                      Hủy
+                    </AlertDialogCancel>
                     <AlertDialogAction
                       onClick={() => void handleDeleteSpace()}
                       className="min-h-11 bg-destructive text-destructive-foreground hover:bg-destructive/90"

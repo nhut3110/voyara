@@ -17,11 +17,11 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-import {
-  getCurrencyByCode,
-  SELECTABLE_CURRENCIES,
-} from "@/lib/catalogs";
+import { getCurrencyByCode, SELECTABLE_CURRENCIES } from "@/lib/catalogs";
 import { cn } from "@/lib/utils";
+import { normalizeSearch } from "@/lib/travel-options";
+
+const currencyNames = new Intl.DisplayNames(["vi"], { type: "currency" });
 
 interface CurrencyComboboxProps {
   id: string;
@@ -47,7 +47,7 @@ export function CurrencyCombobox({
   const [open, setOpen] = React.useState(false);
   const selected = getCurrencyByCode(value);
   const uniqueQuick = Array.from(
-    new Set(quickCodes.map((c) => c.trim().toUpperCase()).filter(Boolean))
+    new Set(quickCodes.map((c) => c.trim().toUpperCase()).filter(Boolean)),
   );
 
   return (
@@ -55,32 +55,6 @@ export function CurrencyCombobox({
       <Label htmlFor={id} className="text-sm font-medium text-foreground">
         {label}
       </Label>
-
-      {uniqueQuick.length > 0 && !disabled && (
-        <div
-          className="flex flex-wrap gap-2"
-          role="group"
-          aria-label="Tiền tệ thường dùng trong chuyến đi"
-        >
-          {uniqueQuick.map((code) => {
-            const active = code === value.toUpperCase();
-            return (
-              <Button
-                key={code}
-                type="button"
-                variant={active ? "default" : "secondary"}
-                size="sm"
-                className="min-h-11 px-3.5"
-                onClick={() => onChange(code)}
-                aria-pressed={active}
-              >
-                {active && <Check className="mr-1 size-4" aria-hidden="true" />}
-                <span>{code}</span>
-              </Button>
-            );
-          })}
-        </div>
-      )}
 
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
@@ -91,15 +65,15 @@ export function CurrencyCombobox({
             role="combobox"
             aria-expanded={open}
             disabled={disabled}
-            className="min-h-11 w-full justify-between border-input bg-card px-3.5 text-base font-normal text-foreground"
+            className="min-h-12 w-full min-w-0 justify-between gap-2 border-input bg-card px-3.5 text-base font-normal text-foreground"
           >
-            <span className="truncate text-left">
+            <span className="min-w-0 truncate text-left">
               {selected ? (
                 <>
                   <strong className="font-semibold">{selected.code}</strong>
                   <span className="text-muted-foreground">
                     {" "}
-                    — {selected.name}
+                    · {currencyNames.of(selected.code) || selected.name}
                   </span>
                 </>
               ) : (
@@ -114,19 +88,30 @@ export function CurrencyCombobox({
         </PopoverTrigger>
         <PopoverContent
           align="start"
-          className="w-[min(22rem,calc(100vw-2rem))] p-0"
+          className="w-[var(--radix-popover-trigger-width)] min-w-64 p-0"
         >
-          <Command>
-            <CommandInput placeholder="Tìm mã ISO 4217 (VND, CNY, JPY, EUR...)" />
+          <Command
+            filter={(text, query) =>
+              normalizeSearch(text).includes(normalizeSearch(query)) ? 1 : 0
+            }
+          >
+            <CommandInput placeholder="Tìm tiền tệ…" aria-label="Tìm tiền tệ" />
             <CommandList>
               <CommandEmpty>Không tìm thấy mã tiền tệ phù hợp.</CommandEmpty>
-              <CommandGroup heading="Danh mục tiền tệ ISO 4217">
-                {SELECTABLE_CURRENCIES.map((cur) => {
+              <CommandGroup heading="Chọn tiền tệ">
+                {[
+                  ...SELECTABLE_CURRENCIES.filter((c) =>
+                    uniqueQuick.includes(c.code),
+                  ),
+                  ...SELECTABLE_CURRENCIES.filter(
+                    (c) => !uniqueQuick.includes(c.code),
+                  ),
+                ].map((cur) => {
                   const isSelected = cur.code === value.toUpperCase();
                   return (
                     <CommandItem
                       key={cur.code}
-                      value={`${cur.code} ${cur.name} ${cur.territories.join(" ")}`}
+                      value={`${cur.code} ${currencyNames.of(cur.code)} ${cur.name} ${cur.territories.join(" ")}`}
                       onSelect={() => {
                         onChange(cur.code);
                         setOpen(false);
@@ -135,7 +120,7 @@ export function CurrencyCombobox({
                       <Check
                         className={cn(
                           "size-4 shrink-0 text-primary",
-                          isSelected ? "opacity-100" : "opacity-0"
+                          isSelected ? "opacity-100" : "opacity-0",
                         )}
                         aria-hidden="true"
                       />
@@ -143,7 +128,7 @@ export function CurrencyCombobox({
                         {cur.code}
                       </span>
                       <span className="truncate text-muted-foreground">
-                        {cur.name}
+                        {currencyNames.of(cur.code) || cur.name}
                       </span>
                     </CommandItem>
                   );

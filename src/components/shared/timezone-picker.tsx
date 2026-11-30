@@ -1,0 +1,78 @@
+"use client";
+
+import { useMemo } from "react";
+import { SearchPicker } from "@/components/shared/search-picker";
+import { COUNTRIES, TIMEZONES } from "@/lib/travel-options";
+
+export function TimezonePicker({
+  id,
+  value,
+  onChange,
+  preferred = [],
+  date,
+  disabled,
+}: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  preferred?: string[];
+  date?: string;
+  disabled?: boolean;
+}) {
+  const options = useMemo(
+    () =>
+      TIMEZONES.map((tz) => {
+        let offset = `UTC${tz.offset}`;
+        try {
+          const reference = date ? new Date(`${date}T12:00:00Z`) : new Date();
+          offset =
+            new Intl.DateTimeFormat("en", {
+              timeZone: tz.id,
+              timeZoneName: "shortOffset",
+            })
+              .formatToParts(reference)
+              .find((p) => p.type === "timeZoneName")
+              ?.value.replace("GMT", "UTC") || offset;
+        } catch {
+          /* Keep the catalog fallback for browsers without shortOffset. */
+        }
+        return {
+          value: tz.id,
+          label:
+            tz.id.split("/").slice(1).join(" / ").replaceAll("_", " ") || tz.id,
+          description: `${tz.id} · ${offset}`,
+          keywords: tz.countries
+            .map((code) => COUNTRIES.find((c) => c.code === code)?.name || code)
+            .join(" "),
+        };
+      }),
+    [date],
+  );
+  return (
+    <SearchPicker
+      id={id}
+      label="Múi giờ điểm đến"
+      icon="clock"
+      value={value}
+      options={
+        options.some((o) => o.value === value)
+          ? options
+          : [
+              {
+                value,
+                label:
+                  value.split("/").slice(1).join(" / ").replaceAll("_", " ") ||
+                  value,
+                description: value,
+                keywords: "",
+              },
+              ...options,
+            ]
+      }
+      onChange={onChange}
+      suggestions={[value, ...preferred]}
+      disabled={disabled}
+      searchPlaceholder="Tìm thành phố hoặc múi giờ…"
+    />
+  );
+}

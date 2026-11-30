@@ -8,7 +8,8 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { apiFetch } from "@/lib/api-client";
 
 const ERROR_MESSAGES: Record<string, string> = {
-  oauth_cancelled: "Bạn đã hủy đăng nhập Google. Bấm nút bên dưới khi muốn thử lại.",
+  oauth_cancelled:
+    "Bạn đã hủy đăng nhập Google. Bấm nút bên dưới khi muốn thử lại.",
   oauth_state_mismatch:
     "Phiên xác thực đã hết hạn hoặc mở từ tab khác. Vui lòng thử lại.",
   oauth_exchange_failed:
@@ -37,15 +38,15 @@ export function SignInCardClient({
         "/api/v1/auth/google/start",
         {
           method: "POST",
-          body: { next_path: nextPath },
-        }
+          body: { return_path: nextPath },
+        },
       );
       window.location.assign(res.authorize_url);
     } catch (err) {
       setLocalError(
         err instanceof Error
           ? err.message
-          : "Không thể khởi tạo đăng nhập Google."
+          : "Không thể khởi tạo đăng nhập Google.",
       );
       setLoading(false);
     }
@@ -59,14 +60,15 @@ export function SignInCardClient({
       : null);
 
   return (
-    <Card className="border-border bg-card shadow-card">
+    <Card className="border-border bg-card shadow-none">
       <CardContent className="flex flex-col gap-5 p-6">
         {sessionExpired && (
           <Alert className="bg-info text-info-foreground">
             <Clock className="size-4" />
             <AlertTitle>Phiên đăng nhập đã hết hạn</AlertTitle>
             <AlertDescription>
-              Vui lòng đăng nhập lại bằng Google để tiếp tục vào chuyến đi của bạn.
+              Vui lòng đăng nhập lại bằng Google để tiếp tục vào chuyến đi của
+              bạn.
             </AlertDescription>
           </Alert>
         )}
@@ -117,7 +119,7 @@ export function SignInCardClient({
         </Button>
 
         <p className="text-center text-xs leading-relaxed text-muted-foreground">
-          Phiên bản v1 sử dụng duy nhất xác thực Google OAuth bảo mật (PKCE). Tự động tạo hồ sơ cho người mới hoặc đăng nhập lại vào tài khoản hiện có.
+          Không cần tạo mật khẩu. Chỉ cần tài khoản Google.
         </p>
       </CardContent>
     </Card>

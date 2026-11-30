@@ -211,6 +211,11 @@
 }
 
 /* Respect prefers-reduced-motion per docs/21 section 8 */
+.collapsible-content[data-state="open"] { animation: fields-open 180ms ease-out; }
+.collapsible-content[data-state="closed"] { animation: fields-close 180ms ease-out; }
+@keyframes fields-open { from { height: 0; opacity: 0; } to { height: var(--radix-collapsible-content-height); opacity: 1; } }
+@keyframes fields-close { from { height: var(--radix-collapsible-content-height); opacity: 1; } to { height: 0; opacity: 0; } }
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -219,6 +224,5 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
-    transform: none !important;
   }
 }

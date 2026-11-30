@@ -1,0 +1,175 @@
+"use client";
+
+import * as React from "react";
+import { Check, ChevronsUpDown, MapPin, Clock3, Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  Command,
+  CommandInput,
+  CommandList,
+  CommandEmpty,
+  CommandGroup,
+  CommandItem,
+} from "@/components/ui/command";
+import { normalizeSearch } from "@/lib/travel-options";
+import { cn } from "@/lib/utils";
+
+export interface PickerOption {
+  value: string;
+  label: string;
+  description?: string;
+  keywords?: string;
+}
+
+export function SearchPicker({
+  id,
+  label,
+  value,
+  options,
+  onChange,
+  placeholder = "Chọn…",
+  searchPlaceholder = "Tìm kiếm…",
+  suggestions = [],
+  allowCustom = false,
+  icon = "location",
+  disabled = false,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  options: PickerOption[];
+  onChange: (value: string) => void;
+  placeholder?: string;
+  searchPlaceholder?: string;
+  suggestions?: string[];
+  allowCustom?: boolean;
+  icon?: "location" | "clock";
+  disabled?: boolean;
+}) {
+  const [open, setOpen] = React.useState(false);
+  const [search, setSearch] = React.useState("");
+  const selected = options.find((o) => o.value === value);
+  const Icon = icon === "clock" ? Clock3 : MapPin;
+  const pick = (next: string) => {
+    onChange(next);
+    setOpen(false);
+  };
+  const ordered = [
+    ...options.filter((o) => suggestions.includes(o.value)),
+    ...options.filter((o) => !suggestions.includes(o.value)),
+  ];
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      <Label htmlFor={id}>{label}</Label>
+      <Popover
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (next) setSearch("");
+        }}
+      >
+        <PopoverTrigger asChild>
+          <Button
+            id={id}
+            type="button"
+            variant="outline"
+            role="combobox"
+            aria-expanded={open}
+            disabled={disabled}
+            className="min-h-12 w-full min-w-0 justify-between gap-3 border-input bg-card px-3.5 text-base font-normal"
+          >
+            <Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />
+            <span
+              className={cn(
+                "min-w-0 flex-1 truncate text-left",
+                !value && "text-muted-foreground",
+              )}
+            >
+              {selected?.label || value || placeholder}
+            </span>
+            <ChevronsUpDown
+              className="size-4 shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent
+          align="start"
+          collisionPadding={16}
+          className="w-[var(--radix-popover-trigger-width)] min-w-64 p-0"
+        >
+          <Command
+            filter={(text, query) =>
+              normalizeSearch(text).includes(normalizeSearch(query)) ? 1 : 0
+            }
+          >
+            <CommandInput
+              value={search}
+              onValueChange={setSearch}
+              placeholder={searchPlaceholder}
+              aria-label={searchPlaceholder}
+            />
+            <CommandList className="max-h-[min(20rem,var(--radix-popover-content-available-height))]">
+              <CommandEmpty>Không tìm thấy lựa chọn phù hợp.</CommandEmpty>
+              {allowCustom &&
+                search.trim() &&
+                !options.some(
+                  (o) =>
+                    normalizeSearch(o.label) === normalizeSearch(search.trim()),
+                ) && (
+                  <CommandItem
+                    value={search}
+                    onSelect={() => pick(search.trim())}
+                  >
+                    <Plus className="size-4 text-primary" />
+                    <span>Dùng “{search.trim()}”</span>
+                  </CommandItem>
+                )}
+              <CommandGroup
+                heading={
+                  search
+                    ? "Kết quả"
+                    : suggestions.length
+                      ? "Gợi ý & tất cả lựa chọn"
+                      : "Chọn từ danh sách"
+                }
+              >
+                {ordered.map((option) => (
+                  <CommandItem
+                    key={option.value}
+                    value={`${option.value} ${option.label} ${option.description || ""} ${option.keywords || ""}`}
+                    onSelect={() => pick(option.value)}
+                    aria-selected={value === option.value}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-medium">
+                        {option.label}
+                      </span>
+                      {option.description && (
+                        <span className="block text-xs leading-5 text-muted-foreground">
+                          {option.description}
+                        </span>
+                      )}
+                    </span>
+                    {value === option.value && (
+                      <Check
+                        className="size-4 shrink-0 text-primary"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            </CommandList>
+          </Command>
+        </PopoverContent>
+      </Popover>
+    </div>
+  );
+}

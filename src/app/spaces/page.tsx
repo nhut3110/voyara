@@ -70,7 +70,7 @@ export default async function SpacesListPage() {
               Chuyến đi của bạn
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Mỗi tài khoản sở hữu tối đa {ownedLimit} chuyến đi chưa xóa và tham gia không giới hạn chuyến đi được chia sẻ.
+              Những nơi đã đến, và cả những nơi đang chờ.
             </p>
           </div>
 
@@ -89,10 +89,10 @@ export default async function SpacesListPage() {
             </div>
             <div className="max-w-md">
               <h2 className="text-xl font-semibold text-foreground">
-                Bắt đầu cuốn sổ hành trình đầu tiên
+                Đi đâu tiếp theo?
               </h2>
               <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-                Thiết lập tiền tệ gốc, ngoại tệ điểm đến và ngân sách dự kiến chỉ trong 3 bước ngắn.
+                Tạo chuyến đi để bắt đầu ghi lại những khoản chi.
               </p>
             </div>
             <Button asChild size="lg" className="mt-2 min-h-12 gap-2 px-6">
@@ -104,7 +104,10 @@ export default async function SpacesListPage() {
           </section>
         ) : (
           <div className="flex flex-col gap-10">
-            <section aria-labelledby="owned-spaces-heading" className="flex flex-col gap-4">
+            <section
+              aria-labelledby="owned-spaces-heading"
+              className="flex flex-col gap-4"
+            >
               <div className="flex items-center justify-between gap-2">
                 <h2
                   id="owned-spaces-heading"
@@ -113,7 +116,10 @@ export default async function SpacesListPage() {
                   Của bạn ({ownedCount}/{ownedLimit})
                 </h2>
                 {ownedCount >= ownedLimit && (
-                  <Badge variant="outline" className="bg-warning text-warning-foreground">
+                  <Badge
+                    variant="outline"
+                    className="bg-warning text-warning-foreground"
+                  >
                     Đã dùng đủ {ownedLimit}/{ownedLimit} suất sở hữu
                   </Badge>
                 )}
@@ -132,7 +138,10 @@ export default async function SpacesListPage() {
               )}
             </section>
 
-            <section aria-labelledby="shared-spaces-heading" className="flex flex-col gap-4">
+            <section
+              aria-labelledby="shared-spaces-heading"
+              className="flex flex-col gap-4"
+            >
               <h2
                 id="shared-spaces-heading"
                 className="text-[1.375rem] leading-[1.875rem] font-semibold text-foreground"
