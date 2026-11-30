@@ -10,6 +10,7 @@ const ajv = new Ajv({
 });
 addFormats(ajv);
 
+// Preserve field descriptions: providers need filter and currency semantics.
 export const AI_TOOL_DEFINITIONS = aiToolsContract;
 
 const VALIDATORS = new Map<string, ValidateFunction>();

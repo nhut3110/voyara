@@ -513,16 +513,16 @@ export function loadServerEnv(
       ),
       providerTimeoutMs: parsePosInt(
         raw.AI_PROVIDER_TIMEOUT_MS,
-        30_000,
+        60_000,
         2000,
-        55_000,
+        120_000,
         "AI_PROVIDER_TIMEOUT_MS"
       ),
       turnTimeoutMs: parsePosInt(
         raw.AI_TURN_TIMEOUT_MS,
-        60_000,
+        150_000,
         5000,
-        90_000,
+        240_000,
         "AI_TURN_TIMEOUT_MS"
       ),
     },

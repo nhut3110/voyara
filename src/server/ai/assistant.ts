@@ -10,6 +10,8 @@ import { resolveSpaceAiStatus } from "@/server/ai/settings";
 import { AI_TOOL_DEFINITIONS, ALLOWED_AI_TOOL_NAMES, READ_ONLY_AI_TOOL_NAMES } from "@/server/ai/tool-validator";
 import { dispatchBoundAiTool } from "@/server/ai/dispatcher";
 import { readProviderStream } from "@/server/ai/provider-stream";
+import { proposalMatchesUserEvidence } from "@/server/ai/evidence-check";
+import { scheduleSheetsSync } from "@/server/integrations/google-sheets/schedule";
 import {
   createExpenseInSpace,
   deleteExpenseInSpace,
@@ -299,6 +301,12 @@ export async function runBoundedAiChatTurn(params: {
     }
   }
 
+  const quotaResult = await pool.query(`SELECT quota_enabled, daily_turn_limit, quota_daily_tokens FROM public.space_ai_settings WHERE space_id = $1`, [params.spaceId]);
+  const configuredQuota = quotaResult.rows[0];
+  const applyQuota = aiStatus.source !== "platform_default" || configuredQuota?.quota_enabled === true;
+  const turnLimit = Number(configuredQuota?.daily_turn_limit ?? env.aiLimits.dailyTurnLimitPerSpace);
+  const tokenLimit = Number(configuredQuota?.quota_daily_tokens ?? env.aiLimits.dailyTokenLimitPerSpace);
+
   // 4. Atomic daily turn & concurrency reservation
   const usageDay = new Date().toISOString().slice(0, 10);
   const userSpaceBucket = `us:${params.userId}:${params.spaceId}:${usageDay}`;
@@ -315,7 +323,7 @@ export async function runBoundedAiChatTurn(params: {
       [
         spaceBucket,
         "space",
-        Math.min(aiStatus.dailyTurnLimit, env.aiLimits.dailyTurnLimitPerSpace),
+        aiStatus.source === "platform_default" ? turnLimit : Math.min(aiStatus.dailyTurnLimit, env.aiLimits.dailyTurnLimitPerSpace),
         env.aiLimits.maxConcurrentTurnsPerSpace,
       ],
     ] as const) {
@@ -343,7 +351,7 @@ export async function runBoundedAiChatTurn(params: {
           retryAfterSeconds: 5,
         });
       }
-      if (Number(b.turns_used) >= limit) {
+      if (applyQuota && (aiStatus.source !== "platform_default" || scope === "space") && Number(b.turns_used) >= limit) {
         throw new AppError({
           code: "AI_DAILY_QUOTA_EXCEEDED",
           message: "Đã hết hạn mức lượt gọi trợ lý AI trong ngày (reset lúc 00:00 UTC).",
@@ -351,8 +359,8 @@ export async function runBoundedAiChatTurn(params: {
         });
       }
       if (
-        scope === "space" &&
-        Number(b.tokens_used) + 4000 > env.aiLimits.dailyTokenLimitPerSpace
+        applyQuota && scope === "space" &&
+        Number(b.tokens_used) + 4000 > (aiStatus.source === "platform_default" ? tokenLimit : env.aiLimits.dailyTokenLimitPerSpace)
       ) {
         throw new AppError({
           code: "AI_TOKEN_QUOTA_EXCEEDED",
@@ -444,6 +452,9 @@ export async function runBoundedAiChatTurn(params: {
       createdDraftIds: [] as string[],
     };
 
+    const autoSetting = await pool.query(`SELECT auto_execute FROM public.space_ai_settings WHERE space_id = $1`, [params.spaceId]);
+    const autoExecute = autoSetting.rows[0]?.auto_execute === true;
+    let autoCommitted = 0;
     let finalAssistantText = "";
     let totalToolsRun = 0;
     const toolTrace: Array<{ name: string; status: "completed" | "error" }> = [];
@@ -460,14 +471,17 @@ export async function runBoundedAiChatTurn(params: {
         break;
       }
 
-      // Enforce per-completion 5000ms dispatch gate on platform_default (including follow-ups!)
+      // Retry provider I/O only. No tool executes until a complete stream arrives.
+      let streamed: Awaited<ReturnType<typeof readProviderStream>> | undefined;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        // Enforce per-completion 5000ms dispatch gate on platform_default (including follow-ups!)
       if (aiStatus.source === "platform_default") {
         const disp = await pool.query(
           `SELECT * FROM private.rpc_reserve_free_ai_dispatch($1, $2, $3)`,
           [
             params.userId,
             env.aiLimits.freeMinIntervalMs,
-            Math.max(0, remainingTurnMs - 2000),
+            Math.max(0, env.aiLimits.turnTimeoutMs - (Date.now() - turnStartedMs) - 2000),
           ]
         );
         if (!disp.rows[0]?.allowed) {
@@ -495,10 +509,9 @@ export async function runBoundedAiChatTurn(params: {
       const ctrl = new AbortController();
       const timer = setTimeout(
         () => ctrl.abort(),
-        Math.min(env.aiLimits.providerTimeoutMs, remainingTurnMs)
+        Math.min(env.aiLimits.providerTimeoutMs, Math.max(1, env.aiLimits.turnTimeoutMs - (Date.now() - turnStartedMs)))
       );
 
-      let streamed: Awaited<ReturnType<typeof readProviderStream>>;
       try {
         const res = await fetch(`${aiStatus.baseUrl}/chat/completions`, {
           method: "POST",
@@ -536,8 +549,8 @@ export async function runBoundedAiChatTurn(params: {
         }
         if (!res.ok) {
           throw new AppError({
-            code: "AI_PROVIDER_ERROR",
-            message: "AI provider phản hồi lỗi tạm thời. Các thẻ nháp hiện có vẫn được giữ nguyên.",
+            code: res.status >= 500 ? "AI_PROVIDER_ERROR" : "AI_PROVIDER_REQUEST_REJECTED",
+            message: "AI provider từ chối hoặc gặp lỗi khi xử lý yêu cầu. Các thẻ nháp hiện có vẫn được giữ nguyên.",
             status: 502,
           });
         }
@@ -545,8 +558,16 @@ export async function runBoundedAiChatTurn(params: {
           text => params.onEvent?.({ type: "text_delta", text }),
           () => params.onEvent?.({ type: "status", status: "thinking" }));
         clearTimeout(timer);
+        break;
       } catch (err) {
         clearTimeout(timer);
+        if (attempt === 0 && Date.now() - turnStartedMs < env.aiLimits.turnTimeoutMs - 7000 &&
+            (!(err instanceof AppError) || err.code === "AI_PROVIDER_RATE_LIMITED" || err.code === "AI_PROVIDER_ERROR")) {
+          params.onEvent?.({ type: "round_end" });
+          params.onEvent?.({ type: "status", status: "retrying" });
+          await new Promise(resolve => setTimeout(resolve, 750));
+          continue;
+        }
         if (err instanceof AppError) throw err;
         throw new AppError({
           code: ctrl.signal.aborted ? "AI_PROVIDER_TIMEOUT" : "AI_PROVIDER_ERROR",
@@ -556,6 +577,9 @@ export async function runBoundedAiChatTurn(params: {
           status: ctrl.signal.aborted ? 504 : 502,
         });
       }
+
+      }
+      if (!streamed) throw new AppError({ code: "AI_PROVIDER_ERROR", message: "AI provider chưa phản hồi. Vui lòng thử lại.", status: 502 });
 
       totalTokensObserved += streamed.usage > 0 ? streamed.usage : 2000;
       finalAssistantText = streamed.content;
@@ -617,6 +641,25 @@ export async function runBoundedAiChatTurn(params: {
       // A real review card is the result. Avoid another completion that may duplicate
       // proposals or claim a ledger write before the user confirms.
       if (toolCtx.createdDraftIds.length > 0) {
+        if (autoExecute) {
+          for (const draftId of toolCtx.createdDraftIds) {
+            const setting = await pool.query(`SELECT auto_execute FROM public.space_ai_settings WHERE space_id = $1`, [params.spaceId]);
+            if (setting.rows[0]?.auto_execute === false) break;
+            const draft = await pool.query(`SELECT version, missing_fields, status, draft_kind, proposal_json FROM private.ai_drafts WHERE id = $1 AND space_id = $2 AND actor_user_id = $3`, [draftId, params.spaceId, params.userId]);
+            if (!draft.rowCount || draft.rows[0].status !== "pending" || (draft.rows[0].missing_fields as string[]).length || draft.rows[0].draft_kind !== "create" || !proposalMatchesUserEvidence(params.userMessage, draft.rows[0].proposal_json, space.home_currency_scale)) continue;
+            params.onEvent?.({ type: "tool_start", name: "commit_expense" });
+            try {
+              await commitSingleAiDraft({ accessToken: params.accessToken, userId: params.userId, spaceId: params.spaceId, draftId, expectedDraftVersion: Number(draft.rows[0].version), idempotencyKey: `ai-auto-${draftId}` });
+              autoCommitted++;
+              try { scheduleSheetsSync(); } catch { /* the durable outbox will retry */ }
+              toolTrace.push({ name: "commit_expense", status: "completed" });
+              params.onEvent?.({ type: "tool_end", name: "commit_expense", status: "completed" });
+            } catch {
+              toolTrace.push({ name: "commit_expense", status: "error" });
+              params.onEvent?.({ type: "tool_end", name: "commit_expense", status: "error" });
+            }
+          }
+        }
         finalAssistantText = "";
         break;
       }
@@ -624,9 +667,11 @@ export async function runBoundedAiChatTurn(params: {
 
     if (!finalAssistantText.trim()) {
       finalAssistantText =
-        toolCtx.createdDraftIds.length > 0
+        autoCommitted > 0
+          ? (autoCommitted === toolCtx.createdDraftIds.length ? `Mình đã thực hiện ${autoCommitted} thay đổi trong sổ chi tiêu.` : `Mình đã thực hiện ${autoCommitted} thay đổi. Những mục còn lại cần bạn kiểm tra thông tin bên dưới.`)
+          : toolCtx.createdDraftIds.length > 0
           ? "Mình đã chuẩn bị thẻ nháp khoản chi bên dưới. Bạn kiểm tra lại thông tin rồi bấm Xác nhận lưu nhé!"
-          : "Chưa tạo được bản nháp trong lượt này. Bạn thử nêu rõ tên khoản chi, số tiền và tiền tệ, hoặc dùng form nhập khoản chi.";
+          : "Mình chưa hoàn tất được yêu cầu này. Vui lòng thử lại hoặc diễn đạt cụ thể hơn.";
     }
 
     const requestId = createRequestId();

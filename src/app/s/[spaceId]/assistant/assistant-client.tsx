@@ -44,7 +44,7 @@ interface AiMessageRow {
 }
 
 type ToolStep = { name: string; status: "running" | "completed" | "error" };
-const TOOL_LABELS: Record<string, string> = { get_space_context: "Đọc thông tin chuyến đi", list_categories: "Xem danh mục", list_expenses: "Tìm khoản chi", get_expense: "Xem khoản chi", summarize_spending: "Tổng hợp chi tiêu", get_daily_spending: "Thống kê theo ngày", get_budget_status: "Kiểm tra ngân sách", compare_periods: "So sánh chi tiêu", get_fx_quote: "Lấy tỷ giá", preview_conversion: "Tính quy đổi", propose_expense: "Tạo nháp khoản chi", propose_expense_batch: "Tạo các khoản chi nháp", propose_expense_update: "Chuẩn bị sửa khoản chi", propose_expense_delete: "Chuẩn bị xóa khoản chi", get_draft: "Kiểm tra bản nháp", list_available_images: "Xem ảnh đã chọn", attach_image_to_draft: "Gắn ảnh vào bản nháp" };
+const TOOL_LABELS: Record<string, string> = { commit_expense: "Lưu thay đổi vào sổ", get_space_context: "Đọc thông tin chuyến đi", list_categories: "Xem danh mục", list_expenses: "Tìm khoản chi", get_expense: "Xem khoản chi", summarize_spending: "Tổng hợp chi tiêu", get_daily_spending: "Thống kê theo ngày", get_budget_status: "Kiểm tra ngân sách", compare_periods: "So sánh chi tiêu", get_fx_quote: "Lấy tỷ giá", preview_conversion: "Tính quy đổi", propose_expense: "Tạo nháp khoản chi", propose_expense_batch: "Tạo các khoản chi nháp", propose_expense_update: "Chuẩn bị sửa khoản chi", propose_expense_delete: "Chuẩn bị xóa khoản chi", get_draft: "Kiểm tra bản nháp", list_available_images: "Xem ảnh đã chọn", attach_image_to_draft: "Gắn ảnh vào bản nháp" };
 
 function ToolSteps({ steps, running = false }: { steps: ToolStep[]; running?: boolean }) {
   if (!steps.length) return null;
@@ -94,6 +94,7 @@ export function AssistantClient({
   const [sending, setSending] = React.useState(false);
   const [historyOpen, setHistoryOpen] = React.useState(false);
   const [liveText, setLiveText] = React.useState("");
+  const [retrying, setRetrying] = React.useState(false);
   const [liveSteps, setLiveSteps] = React.useState<ToolStep[]>([]);
   const [pendingMessage, setPendingMessage] = React.useState("");
   const [liveError, setLiveError] = React.useState("");
@@ -168,7 +169,7 @@ export function AssistantClient({
     const trimmed = input.trim();
     if (!trimmed || sending || cooldownSeconds > 0) return;
 
-    setSending(true); setLiveText(""); setLiveSteps([]); setPendingMessage(trimmed); setLiveError(""); setInput("");
+    setSending(true); setRetrying(false); setLiveText(""); setLiveSteps([]); setPendingMessage(trimmed); setLiveError(""); setInput("");
     let convId = activeConvId;
     try {
       if (!convId) {
@@ -195,8 +196,10 @@ export function AssistantClient({
         while ((boundary = buffer.indexOf("\n\n")) >= 0) {
           const frame = buffer.slice(0, boundary); buffer = buffer.slice(boundary + 2);
           const line = frame.split("\n").find(item => item.startsWith("data: ")); if (!line) continue;
-          const event = JSON.parse(line.slice(6)) as { type: string; text?: string; name?: string; status?: ToolStep["status"]; message?: string; retry_after?: number };
-          if (event.type === "text_delta" && event.text) setLiveText(prev => prev + event.text);
+          const event = JSON.parse(line.slice(6)) as { type: string; text?: string; name?: string; status?: string; message?: string; retry_after?: number };
+          if (event.type === "status" && event.status === "retrying") setRetrying(true);
+          if (event.type === "text_delta" && event.text) { setRetrying(false); setLiveText(prev => prev + event.text); }
+          if (event.type === "tool_start") setRetrying(false);
           if (event.type === "tool_start" && event.name) setLiveSteps(prev => [...prev, { name: event.name!, status: "running" }]);
           if (event.type === "tool_end" && event.name) setLiveSteps(prev => { const next = [...prev]; const index = next.findIndex(step => step.name === event.name && step.status === "running"); if (index >= 0) next[index] = { ...next[index]!, status: event.status === "error" ? "error" : "completed" }; return next; });
           if (event.type === "round_end") setLiveText("");
@@ -414,7 +417,7 @@ export function AssistantClient({
             )}
             {pendingMessage && sending && <div className="ml-auto max-w-[90%] rounded-2xl bg-primary p-3 text-sm text-primary-foreground [overflow-wrap:anywhere]">{pendingMessage}</div>}
             {(sending || liveError) && <div className="flex min-w-0 flex-col gap-2 text-sm" aria-live="polite">
-              {sending && !liveText && <div className="flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 animate-spin" aria-hidden="true" />Đang xử lý…</div>}
+              {sending && !liveText && <div className="flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 animate-spin" aria-hidden="true" />{retrying ? "Đang kết nối lại…" : "Đang xử lý…"}</div>}
               <ToolSteps steps={liveSteps} running={sending} />
               {liveText && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{liveText}</p>}
               {liveError && <p role="alert" className="text-destructive">{liveError}</p>}

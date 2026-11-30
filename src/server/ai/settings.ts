@@ -676,6 +676,9 @@ export async function getOwnerSpaceAiSettings(params: {
        base_url,
        selected_model_id,
        allow_editors,
+       auto_execute,
+       quota_enabled,
+       quota_daily_tokens,
        daily_turn_limit,
        last_tested_at,
        key_present,
@@ -692,6 +695,9 @@ export async function getOwnerSpaceAiSettings(params: {
     base_url: (row?.base_url as string | null) ?? null,
     selected_model_id: (row?.selected_model_id as string | null) ?? null,
     allow_editors: Boolean(row?.allow_editors),
+    auto_execute: row?.auto_execute === true,
+    quota_enabled: row?.quota_enabled === true,
+    quota_daily_tokens: Number(row?.quota_daily_tokens ?? env.aiLimits.dailyTokenLimitPerSpace),
     daily_turn_limit: Number(row?.daily_turn_limit ?? 100),
     last_tested_at: row?.last_tested_at
       ? new Date(row.last_tested_at as Date).toISOString()

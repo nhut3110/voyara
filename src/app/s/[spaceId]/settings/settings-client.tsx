@@ -94,6 +94,9 @@ interface OwnerAiSettingsPayload {
   base_url: string | null;
   selected_model_id: string | null;
   allow_editors: boolean;
+  auto_execute: boolean;
+  quota_enabled: boolean;
+  quota_daily_tokens: number;
   daily_turn_limit: number;
   key_present: boolean;
   version: number;
@@ -195,6 +198,12 @@ export function SpaceSettingsClient({
   const [allowEditors, setAllowEditors] = React.useState(
     Boolean(initialAiSettings?.allow_editors),
   );
+  const [autoExecute, setAutoExecute] = React.useState(initialAiSettings?.auto_execute ?? false);
+  const [autoBusy, setAutoBusy] = React.useState(false);
+  const [quotaEnabled, setQuotaEnabled] = React.useState(initialAiSettings?.quota_enabled ?? false);
+  const [quotaTurns, setQuotaTurns] = React.useState(String(initialAiSettings?.daily_turn_limit ?? 100));
+  const [quotaTokens, setQuotaTokens] = React.useState(String(initialAiSettings?.quota_daily_tokens ?? 100000));
+  const [quotaBusy, setQuotaBusy] = React.useState(false);
   const [aiBusy, setAiBusy] = React.useState(false);
 
   const [lifecycleBusy, setLifecycleBusy] = React.useState(false);
@@ -687,6 +696,20 @@ export function SpaceSettingsClient({
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-5">
+              <div className="flex items-start justify-between gap-4 rounded-xl border p-4">
+                <div className="space-y-1"><Label htmlFor="ai-auto-execute">Tự thực hiện yêu cầu</Label><p className="text-sm text-muted-foreground">Trợ lý tự lưu thay đổi đủ thông tin theo yêu cầu của thành viên có quyền. Nếu tắt, bạn cần xác nhận bản nháp.</p></div>
+                <Switch id="ai-auto-execute" checked={autoExecute} disabled={autoBusy || space.status !== "active"} onCheckedChange={async enabled => {
+                  setAutoBusy(true);
+                  try { await apiFetch(`/api/v1/spaces/${encodeURIComponent(space.id)}/ai/auto-execute`, { method: "PUT", body: { enabled } }); setAutoExecute(enabled); toast.success("Đã cập nhật chế độ trợ lý."); router.refresh(); }
+                  catch (error) { toast.error(error instanceof Error ? error.message : "Không thể cập nhật chế độ trợ lý."); }
+                  finally { setAutoBusy(false); }
+                }} />
+              </div>
+              <div className="space-y-3 rounded-xl border p-4">
+                <div className="flex items-start justify-between gap-4"><div><Label htmlFor="ai-quota">Giới hạn AI mặc định</Label><p className="text-sm text-muted-foreground">Tùy chọn giới hạn mỗi ngày cho chuyến đi; không ảnh hưởng giới hạn của nhà cung cấp.</p></div><Switch id="ai-quota" checked={quotaEnabled} onCheckedChange={setQuotaEnabled} disabled={quotaBusy || space.status !== "active"} /></div>
+                {quotaEnabled && <div className="grid grid-cols-2 gap-3"><div><Label htmlFor="quota-turns">Lượt / ngày</Label><Input id="quota-turns" type="number" min={1} max={100} value={quotaTurns} onChange={e=>setQuotaTurns(e.target.value)} /></div><div><Label htmlFor="quota-tokens">Token / ngày</Label><Input id="quota-tokens" type="number" min={4000} max={5000000} value={quotaTokens} onChange={e=>setQuotaTokens(e.target.value)} /></div></div>}
+                <Button type="button" variant="outline" disabled={quotaBusy || space.status !== "active"} onClick={async () => { setQuotaBusy(true); try { await apiFetch(`/api/v1/spaces/${encodeURIComponent(space.id)}/ai/quota`, { method: "PUT", body: { enabled: quotaEnabled, daily_turn_limit: Number(quotaTurns), daily_tokens: Number(quotaTokens) } }); toast.success("Đã lưu hạn mức AI."); router.refresh(); } catch (error) { toast.error(error instanceof Error ? error.message : "Không lưu được hạn mức AI."); } finally { setQuotaBusy(false); } }}>Lưu hạn mức</Button>
+              </div>
               {!isRecentReauth && (
                 <Alert className="bg-info text-info-foreground">
                   <ShieldCheck className="size-4" />
