@@ -35,3 +35,7 @@
 - Các kiểm tra UI/ledger/AI trước release được ghi trong docs35/36. Release có thêm lint, TypeScript, Worker build/dry-run, queue boundary regression và production build/secret scan.
 - Worker/Queue đã tạo; cấp secret, kiểm tra live và bật background web chỉ thực hiện sau readiness gate. Bằng chứng phát hành cuối cùng được ghi riêng sau khi hoàn tất.
 - Google Sheets import với file của người dùng chưa được kiểm thử lại đầy đủ trong lượt phát hành này.
+
+## Kết quả phát hành
+
+Web production READY tại https://voyara-nhut3110.vercel.app (release c14b342); source main25948db bổ sung cron dormant. Worker `voyara-ai` và Queue đã deploy, không đổi gói thanh toán. Seven new web env values provisioned; background=false. Worker secrets chưa được cấp do chờ xác nhận payload tối thiểu; chưa kiểm tra lượt AI live trên Cloudflare. Workflow đã qua install/test/build/dry-run; bước deploy fail vì thiếu CLOUDFLARE_VOYARA_AI_TOKEN đang chờ xác nhận tạo. Bằng chứng: docs/evidence/production-deployment-2026-12-01.json. Không mô tả AI nền hoặc CI deploy là đã hoạt động đầy đủ.

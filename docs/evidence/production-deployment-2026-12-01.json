@@ -1,0 +1,49 @@
+{
+  "date": "2026-12-01",
+  "web": {
+    "release_commit": "c14b342cd41949eebed01fe5cdd87e606e43f551",
+    "deployment_id": "dpl_6NdR4VZUAVpAuyWdchinSaCFMheS",
+    "state": "READY",
+    "url": "https://voyara-nhut3110.vercel.app",
+    "http_checks": {
+      "/": 200,
+      "/sign-in": 200,
+      "/spaces": 200
+    },
+    "csp_present": true,
+    "ai_background_enabled": false
+  },
+  "source_main": "25948db",
+  "cloudflare": {
+    "worker": "voyara-ai",
+    "queue": "voyara-ai-jobs",
+    "version_id": "471560cf-fd22-4d90-9a87-9dd27c4e8811",
+    "secrets_provisioned": false,
+    "live_ai_turn_verified": false,
+    "unauthenticated_health_status": 404,
+    "cron_dormant_without_secrets": true
+  },
+  "checks": {
+    "lint": "passed",
+    "typescript": "passed",
+    "focused_unit_tests": 34,
+    "database_fixture_tests": 10,
+    "cloud_migrations_newly_applied": 0,
+    "cloud_migration_files": 16,
+    "production_build": "passed",
+    "client_prerender_assets_scanned": 155,
+    "secret_leaks": 0
+  },
+  "github_actions": {
+    "run_id": 46642596756,
+    "install_tests_build_dry_run": "passed",
+    "deployment": "pending repository token; first run failed at deploy step"
+  },
+  "pending": [
+    "Explicit approval to provision minimal Worker secret set",
+    "Explicit approval to create account-scoped Cloudflare CI token and store in repository secrets",
+    "Authenticated Worker health + queued AI runtime check",
+    "Enable background mode only after live readiness"
+  ],
+  "identity": "Vo Minh Nhut <nhut3110@users.noreply.github.com>; existing personal helper verified nhut3110; no global Git changes"
+}
