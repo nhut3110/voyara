@@ -51,5 +51,10 @@ export default {
       }
     }
   },
-  async scheduled(_event, env, ctx) {ctx.waitUntil(sweep(env));},
+  async scheduled(_event, env, ctx) {
+    // Provisioning may intentionally stop before secrets are approved. Stay
+    // dormant instead of creating one scheduled error every minute.
+    if (!env.AI_WORKER_DISPATCH_SECRET || !env.AI_JOB_KEYS_JSON || !env.DATABASE_URL) return;
+    ctx.waitUntil(sweep(env));
+  },
 };
