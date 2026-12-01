@@ -1,5 +1,6 @@
 import "server-only";
 import crypto from "node:crypto";
+import { Agent, fetch as undiciFetch } from "undici";
 import { getServerEnv } from "@/server/env";
 import { withPrivateTransaction, getPrivatePgPool } from "@/server/db/private-pg";
 import { createPrivilegedSupabaseClient } from "@/server/db/supabase";
@@ -17,6 +18,19 @@ import {
   type AuthenticatedWebSession,
 } from "@/server/auth/session";
 import { AppError } from "@/server/http/api-response";
+
+/** Read only the current authenticated user's verified TOTP factors. Never expose secrets. */
+export async function getVerifiedTotpFactorId(session: AuthenticatedWebSession): Promise<string | null> {
+  const env = getServerEnv();
+  const response = await fetch(`${env.supabaseUrl}/auth/v1/user`, {
+    headers: { Authorization: `Bearer ${session.accessToken}`, apikey: env.supabasePublishableKey },
+    cache: "no-store",
+  });
+  if (!response.ok) throw new AppError({ code: "MFA_FACTORS_UNAVAILABLE", message: "Không thể tải phương thức xác thực. Vui lòng thử lại.", status: 503 });
+  const user = await response.json() as { id: string; factors?: { id: string; factor_type: string; status: string }[] };
+  if (user.id !== session.userId) throw new AppError({ code: "MFA_IDENTITY_MISMATCH", message: "Không thể xác minh tài khoản.", status: 403 });
+  return user.factors?.find((factor) => factor.factor_type === "totp" && factor.status === "verified")?.id ?? null;
+}
 
 export async function enrollTotpFactor(
   session: AuthenticatedWebSession,
@@ -74,63 +88,81 @@ export async function challengeAndVerifyTotpFactor(params: {
     });
   }
 
-  const challengeRes = await fetch(
-    `${env.supabaseUrl}/auth/v1/factors/${encodeURIComponent(params.factorId)}/challenge`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${params.session.accessToken}`,
-        apikey: env.supabasePublishableKey,
-      },
-      cache: "no-store",
+  // Supabase binds a challenge to its source IP. Reuse one connection for the pair.
+  const dispatcher = new Agent({ connections: 1, pipelining: 1 });
+  const authFetch = (url: string, init: Parameters<typeof undiciFetch>[1]) => undiciFetch(url, { ...init, dispatcher, signal: AbortSignal.timeout(15_000) });
+  let verifyJson: { access_token?: string; refresh_token?: string; expires_at?: number; expires_in?: number };
+  try {
+    const challengeRes = await authFetch(
+      `${env.supabaseUrl}/auth/v1/factors/${encodeURIComponent(params.factorId)}/challenge`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${params.session.accessToken}`,
+          apikey: env.supabasePublishableKey,
+        },
+        cache: "no-store",
+      }
+    );
+    if (!challengeRes.ok) {
+      await challengeRes.body?.cancel();
+      throw new AppError({
+        code: "MFA_CHALLENGE_FAILED",
+        message: "Không thể tạo phiên thử thách TOTP.",
+        status: 422,
+      });
     }
-  );
-  if (!challengeRes.ok) {
-    throw new AppError({
-      code: "MFA_CHALLENGE_FAILED",
-      message: "Không thể tạo phiên thử thách TOTP.",
-      status: 422,
-    });
-  }
-  const challengeData = (await challengeRes.json()) as { id: string };
+    const challengeData = (await challengeRes.json()) as { id: string };
 
-  const verifyRes = await fetch(
-    `${env.supabaseUrl}/auth/v1/factors/${encodeURIComponent(params.factorId)}/verify`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${params.session.accessToken}`,
-        apikey: env.supabasePublishableKey,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        challenge_id: challengeData.id,
-        code: cleanCode,
-      }),
-      cache: "no-store",
+    const verifyRes = await authFetch(
+      `${env.supabaseUrl}/auth/v1/factors/${encodeURIComponent(params.factorId)}/verify`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${params.session.accessToken}`,
+          apikey: env.supabasePublishableKey,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          challenge_id: challengeData.id,
+          code: cleanCode,
+        }),
+        cache: "no-store",
+      }
+    );
+
+    if (!verifyRes.ok) {
+      if (verifyRes.status === 429) {
+        await verifyRes.body?.cancel();
+        throw new AppError({ code: "MFA_RATE_LIMITED", message: "Bạn vừa thử mã xác thực. Vui lòng chờ vài giây rồi thử lại.", status: 429, retryAfterSeconds: Number(verifyRes.headers.get("Retry-After")) || 10 });
+      }
+      const upstream = await verifyRes.json().catch(() => ({})) as { error_code?: string };
+      if (upstream.error_code === "mfa_ip_address_mismatch") {
+        throw new AppError({ code: "MFA_NETWORK_CHANGED", message: "Kết nối xác thực vừa thay đổi. Vui lòng thử lại.", status: 503 });
+      }
+      throw new AppError({
+        code: "MFA_INVALID_CODE",
+        message: "Mã xác thực 6 chữ số không chính xác hoặc đã hết hạn.",
+        status: 422,
+      });
     }
-  );
 
-  if (!verifyRes.ok) {
-    throw new AppError({
-      code: "MFA_INVALID_CODE",
-      message: "Mã xác thực 6 chữ số không chính xác hoặc đã hết hạn.",
-      status: 422,
-    });
-  }
+    verifyJson = (await verifyRes.json()) as {
+      access_token?: string;
+      refresh_token?: string;
+      expires_at?: number;
+      expires_in?: number;
+    };
+    if (!verifyJson.access_token || !verifyJson.refresh_token) {
+      throw new AppError({
+        code: "MFA_VERIFY_INVALID_RESPONSE",
+        message: "Phản hồi nâng cấp phiên AAL2 không hợp lệ.",
+        status: 502,
+      });
+    }
 
-  const verifyJson = (await verifyRes.json()) as {
-    access_token?: string;
-    refresh_token?: string;
-    expires_at?: number;
-    expires_in?: number;
-  };
-  if (!verifyJson.access_token || !verifyJson.refresh_token) {
-    throw new AppError({
-      code: "MFA_VERIFY_INVALID_RESPONSE",
-      message: "Phản hồi nâng cấp phiên AAL2 không hợp lệ.",
-      status: 502,
-    });
+  } finally {
+    await dispatcher.close();
   }
 
   const claims = await verifyAccessJwt(verifyJson.access_token);
@@ -201,7 +233,7 @@ export async function challengeAndVerifyTotpFactor(params: {
     authSessionId: claims.sessionId,
     aal: "aal2",
     tokens: newTokens,
-    markReauthVerified: params.session.isRecentReauth,
+    preserveReauthFromSessionHash: params.session.sessionHash,
     recoveryScoped: false,
     previousSessionHashToRevoke: params.session.sessionHash,
     userAgent: params.userAgent,
@@ -281,17 +313,18 @@ export async function unenrollTotpFactor(params: {
     });
   }
 
+  const remainingFactorId = await getVerifiedTotpFactorId(params.session);
   await withPrivateTransaction(async (client) => {
     await client.query(
       `UPDATE private.account_security
-         SET mfa_required = false,
+         SET mfa_required = $2,
              recovery_in_progress = false,
              factor_state_version = factor_state_version + 1,
              updated_at = now()
        WHERE user_id = $1`,
-      [params.session.userId]
+      [params.session.userId, Boolean(remainingFactorId)]
     );
-    await client.query(
+    if (!remainingFactorId) await client.query(
       `DELETE FROM private.mfa_recovery_codes WHERE user_id = $1`,
       [params.session.userId]
     );

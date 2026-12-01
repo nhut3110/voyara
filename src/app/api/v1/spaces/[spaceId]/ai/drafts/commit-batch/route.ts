@@ -1,3 +1,4 @@
+import { requirePinForAiDrafts } from "@/server/auth/confirmation-pin";
 import { scheduleSheetsSync } from "@/server/integrations/google-sheets/schedule";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
@@ -39,6 +40,7 @@ export async function POST(
     const { spaceId } = await context.params;
     const { parsed } = await readBoundedJsonBody(request, 16_384);
     const body = batchSchema.parse(parsed);
+    await requirePinForAiDrafts(session, request.headers.get("X-Voyara-PIN"), spaceId, body.items.map((item) => item.draft_id));
     const result = await commitBatchAiDrafts({
       accessToken: session.accessToken,
       userId: session.userId,

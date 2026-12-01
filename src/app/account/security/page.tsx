@@ -1,3 +1,5 @@
+import { getConfirmationPinStatus } from "@/server/auth/confirmation-pin";
+import { PinSettings } from "./pin-settings";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -11,6 +13,7 @@ import {
   ThemeToggle,
 } from "@/components/shared/theme-locale-controls";
 import { SecuritySettingsClient } from "@/app/account/security/security-client";
+import { getVerifiedTotpFactorId } from "@/server/auth/mfa";
 import { getServerI18n } from "@/i18n/server";
 
 export const metadata: Metadata = {
@@ -24,7 +27,7 @@ export default async function AccountSecurityPage() {
     redirect("/sign-in?next=/account/security");
   }
 
-  const [profile, { t }] = await Promise.all([
+  const [profile, { t }, verifiedFactorId, pinStatus] = await Promise.all([
     (session.mfaRequired && session.aal !== "aal2") ||
     session.recoveryScoped ||
     session.recoveryInProgress
@@ -34,6 +37,8 @@ export default async function AccountSecurityPage() {
           fallbackDisplayName: "Thành viên Voyara",
         }),
     getServerI18n("security"),
+    session.mfaRequired ? getVerifiedTotpFactorId(session) : Promise.resolve(null),
+    getConfirmationPinStatus(session.userId),
   ]);
 
   return (
@@ -63,10 +68,13 @@ export default async function AccountSecurityPage() {
           {t("title")}
         </h1>
 
+        {!session.recoveryScoped && !session.recoveryInProgress && (!session.mfaRequired || session.aal === "aal2") && <PinSettings configured={pinStatus.configured} recentReauth={session.isRecentReauth} />}
+
         <SecuritySettingsClient
           initialDisplayName={profile.display_name}
           mfaRequired={session.mfaRequired}
           currentAal={session.aal}
+          verifiedFactorId={verifiedFactorId}
         />
       </main>
     </div>

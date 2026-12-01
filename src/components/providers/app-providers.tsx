@@ -1,5 +1,6 @@
 "use client";
 
+import { PinConfirmationProvider } from "@/components/providers/pin-confirmation-provider";
 import { QueryProvider } from "@/components/providers/query-provider";
 import * as React from "react";
 import { ThemeProvider as NextThemesProvider, useTheme } from "next-themes";
@@ -89,6 +90,7 @@ export function AppProviders({
             shallowRouting
           >
             <RuntimeBrowserEnhancers />
+            <PinConfirmationProvider />
             {children}
           </ProgressProvider></QueryProvider>
         </AppI18nProvider>

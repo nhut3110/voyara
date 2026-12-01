@@ -33,10 +33,12 @@ export function SecuritySettingsClient({
   initialDisplayName,
   mfaRequired,
   currentAal,
+  verifiedFactorId,
 }: {
   initialDisplayName: string;
   mfaRequired: boolean;
   currentAal: "aal1" | "aal2";
+  verifiedFactorId: string | null;
 }) {
   const router = useRouter();
   const tSec = useAppTranslations("security");
@@ -52,7 +54,7 @@ export function SecuritySettingsClient({
     qrDataUrl: string;
   } | null>(null);
   const [totpCode, setTotpCode] = React.useState("");
-  const [factorIdInput, setFactorIdInput] = React.useState("");
+  const [factorIdInput, setFactorIdInput] = React.useState(verifiedFactorId ?? "");
   const [recoveryCodes, setRecoveryCodes] = React.useState<string[] | null>(
     null
   );
@@ -80,17 +82,18 @@ export function SecuritySettingsClient({
     try {
       const res = await apiFetch<{
         factor_id: string;
-        totp?: { uri?: string; secret?: string };
+        uri: string | null;
+        secret: string | null;
       }>("/api/v1/auth/mfa/enroll", {
         method: "POST",
         body: { friendly_name: "Voyara Authenticator" },
       });
-      const uri = res.totp?.uri || "";
+      const uri = res.uri || "";
       const qrDataUrl = uri ? await QRCode.toDataURL(uri, { width: 220 }) : "";
       setEnrollData({
         factor_id: res.factor_id,
         totp_uri: uri,
-        secret: res.totp?.secret || "",
+        secret: res.secret || "",
         qrDataUrl,
       });
       setFactorIdInput(res.factor_id);
@@ -109,13 +112,14 @@ export function SecuritySettingsClient({
     e.preventDefault();
     setBusyAction(true);
     try {
-      await apiFetch("/api/v1/auth/mfa/challenge", {
+      const verified = await apiFetch<{ recovery_codes: string[] | null }>("/api/v1/auth/mfa/challenge", {
         method: "POST",
         body: {
           factor_id: enrollData?.factor_id || factorIdInput,
           code: totpCode.trim(),
         },
       });
+      setRecoveryCodes(verified.recovery_codes);
       toast.success("Xác thực mã TOTP thành công!");
       setEnrollData(null);
       setTotpCode("");
@@ -125,6 +129,18 @@ export function SecuritySettingsClient({
     } finally {
       setBusyAction(false);
     }
+  };
+
+  const handleDisableMfa = async () => {
+    if (!verifiedFactorId) return;
+    setBusyAction(true);
+    try {
+      await apiFetch("/api/v1/auth/mfa/unenroll", { method: "POST", body: { factor_id: verifiedFactorId } });
+      setRecoveryCodes(null);
+      toast.success("Đã gỡ phương thức xác thực.");
+      router.refresh();
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Không thể tắt 2FA."); }
+    finally { setBusyAction(false); }
   };
 
   const handleGenerateRecoveryCodes = async () => {
@@ -167,7 +183,7 @@ export function SecuritySettingsClient({
   const handleDeleteAccount = async () => {
     setBusyAction(true);
     try {
-      await apiFetch("/api/v1/account", { method: "DELETE" });
+      await apiFetch("/api/v1/account", { method: "DELETE", body: { confirm: "DELETE_MY_ACCOUNT" } });
       router.replace("/?account_deleted=1");
       router.refresh();
     } catch (err) {
@@ -262,18 +278,6 @@ export function SecuritySettingsClient({
                 </div>
               )}
 
-              {!enrollData && (
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="mfa-factor-id">Factor ID</Label>
-                  <Input
-                    id="mfa-factor-id"
-                    value={factorIdInput}
-                    onChange={(e) => setFactorIdInput(e.target.value)}
-                    placeholder="Factor ID"
-                  />
-                </div>
-              )}
-
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="totp-code">{tSec("sixDigitCode")}</Label>
                 <Input
@@ -282,7 +286,7 @@ export function SecuritySettingsClient({
                   autoComplete="one-time-code"
                   maxLength={6}
                   value={totpCode}
-                  onChange={(e) => setTotpCode(e.target.value)}
+                  onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ""))}
                   placeholder="123456"
                   className="font-code"
                 />
@@ -290,7 +294,7 @@ export function SecuritySettingsClient({
 
               <Button
                 type="submit"
-                disabled={busyAction || totpCode.trim().length < 6}
+                disabled={busyAction || !/^\d{6}$/.test(totpCode) || !(enrollData?.factor_id || factorIdInput)}
                 className="w-fit rounded-full"
               >
                 {tSec("verifyCode")}
@@ -298,18 +302,23 @@ export function SecuritySettingsClient({
             </form>
           )}
 
-          {mfaRequired && (
+          {(mfaRequired || recoveryCodes) && (
             <div className="flex flex-col gap-3">
               <Button
                 type="button"
                 variant="outline"
-                disabled={busyAction}
+                disabled={busyAction || currentAal !== "aal2"}
                 onClick={() => void handleGenerateRecoveryCodes()}
                 className="w-fit gap-2 rounded-full"
               >
                 <KeyRound className="size-4" aria-hidden="true" />
                 <span>{tSec("generateRecovery")}</span>
               </Button>
+
+              {mfaRequired && currentAal === "aal2" && verifiedFactorId && <AlertDialog>
+                <AlertDialogTrigger asChild><Button type="button" variant="outline" disabled={busyAction} className="w-fit rounded-full">Tắt 2FA</Button></AlertDialogTrigger>
+                <AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Tắt xác thực hai lớp?</AlertDialogTitle><AlertDialogDescription>Bạn sẽ cần bật lại để tiếp tục bảo vệ tài khoản bằng Authenticator.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>{tCommon("cancel")}</AlertDialogCancel><AlertDialogAction onClick={() => void handleDisableMfa()}>Tắt 2FA</AlertDialogAction></AlertDialogFooter></AlertDialogContent>
+              </AlertDialog>}
 
               {recoveryCodes && (
                 <div className="rounded-2xl border border-warning-foreground/30 bg-warning p-4 text-sm text-warning-foreground">

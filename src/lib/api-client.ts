@@ -120,6 +120,20 @@ export async function apiFetch<T = unknown>(
       };
     })?.error;
 
+    if (method !== "GET" && ["PIN_REQUIRED", "PIN_INVALID", "PIN_SETUP_REQUIRED"].includes(errObj?.code ?? "") && typeof window !== "undefined") {
+      const { requestConfirmationPin } = await import("@/lib/pin-prompt");
+      const pin = await requestConfirmationPin({
+        message: errObj?.message ?? "Nhập mã PIN 6 số để xác nhận.",
+        setupRequired: errObj?.code === "PIN_SETUP_REQUIRED",
+        signal: options?.signal,
+      });
+      if (pin && !options?.signal?.aborted) {
+        // Only PIN errors raised BEFORE mutation are retried, never network/unknown failures.
+        return apiFetch<T>(path, { ...options, headers: { ...options?.headers, "X-Voyara-PIN": pin } });
+      }
+      throw new ClientApiError({ code: "CONFIRMATION_CANCELLED", message: "Đã hủy thao tác.", status: 403 });
+    }
+
     throw new ClientApiError({
       code: errObj?.code || "HTTP_ERROR",
       message:

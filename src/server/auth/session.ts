@@ -1,3 +1,4 @@
+import { requiresConfirmationPin } from "@/server/security/confirmation-policy";
 import "server-only";
 import { cookies } from "next/headers";
 import type { NextRequest, NextResponse } from "next/server";
@@ -69,6 +70,7 @@ export async function createOrRotateWebSession(params: {
   aal: "aal1" | "aal2";
   tokens: AuthTokenPair;
   markReauthVerified?: boolean;
+  preserveReauthFromSessionHash?: string | null;
   recoveryScoped?: boolean;
   previousSessionHashToRevoke?: string | null;
   userAgent?: string | null;
@@ -115,7 +117,7 @@ export async function createOrRotateWebSession(params: {
         user_agent_label
       ) VALUES (
         $1, $2, $3, $4, $5, $6, now(),
-        CASE WHEN $7::boolean THEN now() ELSE NULL END,
+        CASE WHEN $7::boolean THEN now() ELSE (SELECT reauth_verified_at FROM private.web_sessions WHERE session_hash = $13 AND user_id = $2) END,
         $8,
         $9,
         now() + ($10 || ' seconds')::interval,
@@ -135,6 +137,7 @@ export async function createOrRotateWebSession(params: {
         SESSION_IDLE_SECONDS,
         SESSION_ABSOLUTE_SECONDS,
         params.userAgent ? params.userAgent.slice(0, 180) : null,
+        params.preserveReauthFromSessionHash ?? null,
       ]
     );
   });
@@ -543,6 +546,11 @@ export async function requireAuthenticatedSession(
         "Thao tác nhạy cảm yêu cầu xác thực lại với Google trong vòng 5 phút gần nhất.",
       status: 403,
     });
+  }
+
+  if (request && requiresConfirmationPin(request.method, new URL(request.url).pathname)) {
+    const { requireConfirmationPin } = await import("@/server/auth/confirmation-pin");
+    await requireConfirmationPin(session, request.headers.get("X-Voyara-PIN"));
   }
 
   return session;
