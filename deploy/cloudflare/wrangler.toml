@@ -29,3 +29,8 @@ max_batch_size = 1
 max_batch_timeout = 1
 max_concurrency = 1
 max_retries = 3
+
+# Origin credentials stay encrypted in Hyperdrive; TLS verify-full and cache disabled.
+[[hyperdrive]]
+binding = "AI_DATABASE"
+id = "5eefe603271a4bcf9075ff1e1e970e40"

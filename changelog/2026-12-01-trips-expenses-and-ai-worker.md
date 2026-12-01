@@ -36,6 +36,10 @@
 - Worker/Queue đã tạo; cấp secret, kiểm tra live và bật background web chỉ thực hiện sau readiness gate. Bằng chứng phát hành cuối cùng được ghi riêng sau khi hoàn tất.
 - Google Sheets import với file của người dùng chưa được kiểm thử lại đầy đủ trong lượt phát hành này.
 
-## Kết quả phát hành
+## Production AI background rollout
 
-Web production READY tại https://voyara-nhut3110.vercel.app (release c14b342); source main25948db bổ sung cron dormant. Worker `voyara-ai` và Queue đã deploy, không đổi gói thanh toán. Seven new web env values provisioned; background=false. Worker secrets chưa được cấp do chờ xác nhận payload tối thiểu; chưa kiểm tra lượt AI live trên Cloudflare. Workflow đã qua install/test/build/dry-run; bước deploy fail vì thiếu CLOUDFLARE_VOYARA_AI_TOKEN đang chờ xác nhận tạo. Bằng chứng: docs/evidence/production-deployment-2026-12-01.json. Không mô tả AI nền hoặc CI deploy là đã hoạt động đầy đủ.
+Cloudflare Worker and Queue now use Hyperdrive Free, query caching disabled and verify-full TLS with the verified public Supabase CA. Origin connection limit is the platform minimum5. DATABASE_URL was removed from Worker Secrets; origin credentials stay encrypted in Hyperdrive. Login/invite/MFA roots and Supabase service keys are not provisioned to compute.
+
+Live local-to-cloud checks completed: 17+25 returned42; one expense was created as2CNY with8000VND paid and derived rate4000, survived page reload, displayed readable tool steps without raw payloads, then was soft-deleted using the normal UI. Both jobs completed and scrubbed delegated tokens. Authenticated health200; public health404.
+
+The repository deploy token is installed and GitHub Actions has completed successfully. The final Hyperdrive binding release is checked again by CI. AI_BACKGROUND_JOBS_ENABLED is true in Vercel Production; the final web deployment and production UI check are recorded in docs/evidence/production-deployment-2026-12-01.json after verification.

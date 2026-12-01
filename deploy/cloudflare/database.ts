@@ -1,12 +1,12 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import pg from "pg";
-import { getServerEnv } from "../../src/server/env";
-import { postgresConfig } from "../../scripts/postgres-config.mjs";
 const context = new AsyncLocalStorage<pg.Pool>();
-export async function withWorkerDatabase<T>(fn: () => Promise<T>): Promise<T> {
-  const env = getServerEnv();
-  if (!env.databaseUrl) throw new Error("DATABASE_URL_NOT_CONFIGURED");
-  const pool = new pg.Pool({ ...postgresConfig(env.databaseUrl, process.env.DATABASE_SSL_CA), max: 3, connectionTimeoutMillis: 10000 });
+export async function withWorkerDatabase<T>(fn: () => Promise<T>, binding?: {connectionString: string}): Promise<T> {
+  if (!binding?.connectionString) throw new Error("AI_HYPERDRIVE_NOT_CONFIGURED");
+  // This connection is to the in-runtime Hyperdrive binding, not a public DB.
+  // Hyperdrive's origin uses verify-full + the verified Supabase CA and no cache.
+  // Do not apply the external Node postgresConfig SSL options to this binding.
+  const pool = new pg.Pool({connectionString: binding.connectionString, max: 3, connectionTimeoutMillis: 10000});
   try { return await context.run(pool, fn); }
   finally { await pool.end(); }
 }

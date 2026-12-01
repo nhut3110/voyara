@@ -28,9 +28,9 @@ Hiển thị các bước thực tế: queued, đang chờ model, đang gọi to
 
 ## Vì sao tách worker
 
-Khi AI_BACKGROUND_JOBS_ENABLED=true, endpoint messages chỉ xác thực, kiểm tra quyền/consent/concurrency/idempotency và enqueue, trả HTTP 202. Không giữ request Vercel chờ model. Worker Node độc lập chạy logic ledger/AI hiện hữu ngoài Vercel; queue và event log nằm trong private schema Supabase. Chọn Node worker vì engine dùng pg/Node và các kiểm tra hiện hữu; không giả định chuyển sang Supabase Edge Functions là hết giới hạn thời gian.
+When AI_BACKGROUND_JOBS_ENABLED=true, the messages endpoint validates and durably enqueues, returning HTTP202. Production compute is Cloudflare Workers + Queues Free with a Hyperdrive binding to Supabase. Queue UUIDs invoke the shared AI/ledger engine outside Vercel. The standalone Node entry remains a local development alternative.
 
-Worker có LISTEN/NOTIFY để nhận việc nhanh, fallback sweep DB mỗi 5 giây ở server; đây không phải client HTTP polling. Heartbeat mỗi 15 giây, lease 60 giây, claim FOR UPDATE SKIP LOCKED. Một actor chỉ có một queued/running job. Worker concurrency một lượt/process, có thể chạy thêm process và vẫn chịu quota/concurrency account/space.
+Production queue delivery owns the invocation until the turn ends; a minute cron only recovers leases and wakes queued IDs. The optional local Node worker uses LISTEN/NOTIFY, a five-second server DB fallback sweep and a fifteen-second heartbeat. Neither mode uses client HTTP polling. Claims use FOR UPDATE SKIP LOCKED and a sixty-second lease.
 
 Delegated user JWT cùng payload được mã hóa trong job bằng keyring AI_JOB riêng (không chia sẻ khóa login/session), AAD gắn job/user/space; không lưu refresh token vào queue. Token bị xóa ngay khi job terminal; queued job hết hạn sau 30 phút. Worker tiếp tục dùng user JWT/RLS, re-authorize tool và xác nhận settings/lease trước các bước; không biến tool ledger thành service-role bypass. Provider đổi hoặc tắt giữa lượt sẽ chặn bước tiếp theo.
 
@@ -50,10 +50,10 @@ Job/event terminal được dọn sau 24 giờ bởi worker; lịch sử hội t
 2. `node scripts/run-migrations.mjs`: gồm profiles và durable jobs.
 3. `npm run ai:worker:build` rồi `npm run ai:worker` trong terminal riêng.
 4. Bật AI_BACKGROUND_JOBS_ENABLED=true cho web sau khi worker khỏe. Local đã chuẩn bị worker timeout 180s/lần gọi, 900s/lượt. Budget chỉ là an toàn tài nguyên, không phải giới hạn Vercel.
-5. Production: build từ root bằng `docker build -f deploy/ai-worker/Dockerfile .`, chạy trên host worker luôn bật (container/VPS/Render/Railway/Fly tùy tài khoản). Cấp server env qua secret manager; tuyệt đối không COPY .env vào image. Vercel và worker phải cùng project, session keyring và AI credential keyring. Database URL phải hỗ trợ session connection cho LISTEN (direct/session pooler, không transaction pooler cho listener).
+5. Production: build/deploy with deploy/cloudflare/wrangler.toml. AI_DATABASE is Hyperdrive Free, query cache disabled, origin verify-full against the verified Supabase CA, origin connection limit5 (platform minimum). Application secrets stay in Cloudflare Secrets; origin DB credentials stay encrypted inside Hyperdrive. Do not copy .env into a bundle/image. Docker/Node remains optional for local or separately hosted deployments.
 6. Không deploy worker local hay localhost endpoint lên production. Trên production NODE_ENV=production và AI_DEV_PROVIDER_BASE_URL trống. Bật background flag trên Vercel chỉ khi host worker đã được cấu hình/kiểm tra. Không có worker production tự xuất hiện chỉ nhờ deploy Next.js.
 
-Supabase free cung cấp database/realtime; host Node worker riêng có hạn mức/chi phí riêng. Bản này đã code và chạy worker local với Supabase cloud, chưa tạo hosting/deploy production mới. Nếu muốn chuyển compute hoàn toàn sang Supabase Edge cần adapter cho PostgREST/RPC và kiểm tra lại giới hạn wall-clock/CPU của gói đang dùng; không chuyển một đoạn Node/pg sang Edge rồi tuyên bố hết timeout.
+Supabase provides database/realtime; production AI compute is Cloudflare Workers + Queues + Hyperdrive within their Free allowances. This deployment uses neither a VPS nor paid Containers. It retains platform CPU, operation and fifteen-minute queue invocation ceilings.
 
 
 ## Cloudflare Workers + Queues (2026-12-01)
@@ -71,3 +71,9 @@ Prepare an owner-only minimal file with `npm run env:prepare-ai-worker`; review 
 Workflow `.github/workflows/deploy-cloudflare-ai.yml` watches worker adapters, shared server/lib code, prompts/contracts, CA/build scripts and dependencies on main, plus workflow_dispatch. It installs locked dependencies, runs focused contracts, builds/static-validates and deploys using `CLOUDFLARE_VOYARA_AI_TOKEN`. Deploys serialize without cancelling an active release. `--keep-vars` retains runtime configuration; changing keyrings is an explicit operator operation, never an automatic random generation in CI. UI-only changes outside those paths do not deploy the worker.
 
 References verified 2026-12-01: https://developers.cloudflare.com/workers/platform/limits/ ; https://developers.cloudflare.com/queues/platform/pricing/ . The earlier statement that paid Containers are required applies only to the unmodified always-on Node process, not this queue runtime.
+
+### Hyperdrive origin TLS
+
+Live socket checks found that the Supabase pooler uses its dedicated Supabase Root 2021 CA. Do not disable certificate validation to work around STARTTLS failures. The Cloudflare adapter uses a per-invocation AI_DATABASE Hyperdrive binding, with verify-full origin TLS, the independently verified public Supabase CA, caching disabled and origin connection limit 5. Hyperdrive origin credentials are encrypted by Cloudflare and never returned in plaintext to the Worker/browser. Remove DATABASE_URL from Worker Secrets after the binding is provisioned. Node local/Vercel DSNs remain separate.
+
+Uploading the public CA requires ssl_certs:write for the provisioning Wrangler session. Do not add this permission to the CI token. CI only deploys Workers/Queues. Background mode stays false until authenticated health and a real queued turn pass.

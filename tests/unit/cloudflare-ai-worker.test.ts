@@ -19,9 +19,21 @@ describe("Cloudflare queue boundary",()=>{
   });
   it("awaits durable processing before ack and retries infrastructure failure only",async()=>{
     const message={body:{job_id:'11111111-1111-4111-8111-111111111111'},ack:vi.fn(),retry:vi.fn()};
-    mocks.process.mockResolvedValueOnce(false); await worker.queue({messages:[message]});
+    mocks.process.mockResolvedValueOnce(false); await worker.queue({messages:[message]}, {});
     expect(message.ack).toHaveBeenCalledOnce(); expect(message.retry).not.toHaveBeenCalled();
-    mocks.process.mockRejectedValueOnce(new Error('unreachable'));await worker.queue({messages:[message]});
+    mocks.process.mockRejectedValueOnce(new Error('unreachable'));await worker.queue({messages:[message]}, {});
     expect(message.retry).toHaveBeenCalledWith({delaySeconds:30});
+  });
+});
+
+ describe("Worker request size boundary",()=>{
+  it("rejects null JSON and oversized body without dispatching a queue message",async()=>{
+    const queue={send:vi.fn()};
+    const env={AI_QUEUE:queue,AI_WORKER_DISPATCH_SECRET:'a'.repeat(48)};
+    for(const [body,status] of [['null',400],['x'.repeat(257),413]]){
+      const response=await worker.fetch(new Request('https://example.workers.dev/wake',{method:'POST',headers:{Authorization:'Bearer '+'a'.repeat(48)},body}),env);
+      expect(response.status).toBe(status);
+    }
+    expect(queue.send).not.toHaveBeenCalled();
   });
 });
