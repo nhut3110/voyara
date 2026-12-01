@@ -99,12 +99,12 @@ describe("Environment validation (ENV-01..04)", () => {
     expect(env.googleSheets.enabled).toBe(false);
   });
 
-  it("rejects free cooldown interval below 5000ms (fail closed)", () => {
+  it("does not enforce the obsolete free cooldown environment setting", () => {
     const raw = {
       ...makeValidRawServerEnv(),
       AI_FREE_MIN_INTERVAL_MS: "4999",
     };
-    expect(() => loadServerEnv(raw)).toThrow(/5000/);
+    expect(() => loadServerEnv(raw)).not.toThrow();
   });
 
   it("rejects missing or non-32-byte encryption key ring", () => {

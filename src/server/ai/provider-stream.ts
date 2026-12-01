@@ -39,7 +39,7 @@ export async function readProviderStream(response: Response, secret: string, onT
     if (typeof delta.content === "string") { raw += delta.content; if (raw.length > 32000) throw new Error("AI_STREAM_TOO_LARGE"); emitSafe(false); }
     for (const part of delta.tool_calls ?? []) {
       const index = part.index ?? 0;
-      if (!Number.isInteger(index) || index < 0 || index >= 8) throw new Error("AI_STREAM_INVALID_TOOL");
+      if (!Number.isInteger(index) || index < 0 || index >= 1024) throw new Error("AI_STREAM_INVALID_TOOL");
       const call = calls.get(index) ?? { id: "", type: "function" as const, function: { name: "", arguments: "" } };
       if (part.id) call.id += part.id;
       if (part.function?.name) call.function.name += part.function.name;

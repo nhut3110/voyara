@@ -3,11 +3,9 @@
 import * as React from "react";
 import Link from "next/link";
 import {
-  Send,
   Sparkles,
   Plus,
   ShieldAlert,
-  Clock,
   CheckCheck,
   Loader2,
   Settings,
@@ -16,6 +14,7 @@ import {
   ChevronDown,
   Wrench,
   CircleAlert,
+  ArrowUp,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -49,6 +48,11 @@ const TOOL_LABELS: Record<string, string> = { commit_expense: "Lưu thay đổi 
 function ToolSteps({ steps, running = false }: { steps: ToolStep[]; running?: boolean }) {
   if (!steps.length) return null;
   return <Collapsible defaultOpen={running} className="w-full min-w-0 rounded-xl border border-border bg-muted/40"><CollapsibleTrigger asChild><Button type="button" variant="ghost" className="group min-h-11 w-full justify-start gap-2 px-3 text-xs text-muted-foreground"><Wrench className="size-4" aria-hidden="true" /><span>{running ? "Đang xử lý" : `Đã thực hiện ${steps.length} bước`}</span><ChevronDown className="ml-auto size-4 transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" /></Button></CollapsibleTrigger><CollapsibleContent className="space-y-2 px-3 pb-3">{steps.map((step, index) => <div key={`${step.name}-${index}`} className="flex items-center gap-2 text-xs text-muted-foreground">{step.status === "running" ? <Loader2 className="size-4 animate-spin" /> : step.status === "error" ? <CircleAlert className="size-4" /> : <Check className="size-4" />}<span>{TOOL_LABELS[step.name] ?? "Xử lý yêu cầu"}{step.status === "error" ? " · Chưa hoàn tất" : ""}</span></div>)}</CollapsibleContent></Collapsible>;
+}
+
+/** Render common model formatting as text nodes; never interpret provider HTML. */
+function ChatText({ text }: { text: string }) {
+  return <div className="min-w-0 space-y-2 break-words [overflow-wrap:anywhere]">{text.split("\n").map((line, index) => <p key={index} className={line ? "min-h-1" : "h-1"}>{line.split(/(\*\*[^*]+\*\*)/g).map((part, partIndex) => part.startsWith("**") && part.endsWith("**") ? <strong key={partIndex}>{part.slice(2, -2)}</strong> : part)}</p>)}</div>;
 }
 
 interface AiConversationSummary {
@@ -99,16 +103,6 @@ export function AssistantClient({
   const [pendingMessage, setPendingMessage] = React.useState("");
   const [liveError, setLiveError] = React.useState("");
   const [committingId, setCommittingId] = React.useState<string | null>(null);
-  const [cooldownSeconds, setCooldownSeconds] = React.useState(0);
-
-  // Countdown timer for 5s free tier admission cooldown
-  React.useEffect(() => {
-    if (cooldownSeconds <= 0) return;
-    const t = setInterval(() => {
-      setCooldownSeconds((s) => Math.max(0, s - 1));
-    }, 1000);
-    return () => clearInterval(t);
-  }, [cooldownSeconds]);
 
   // Load selected conversation messages & drafts
   const loadConversation = React.useCallback(
@@ -167,7 +161,7 @@ export function AssistantClient({
 
   const handleSendMessage = async () => {
     const trimmed = input.trim();
-    if (!trimmed || sending || cooldownSeconds > 0) return;
+    if (!trimmed || sending) return;
 
     setSending(true); setRetrying(false); setLiveText(""); setLiveSteps([]); setPendingMessage(trimmed); setLiveError(""); setInput("");
     let convId = activeConvId;
@@ -184,7 +178,6 @@ export function AssistantClient({
       });
       if (!response.ok || !response.body) {
         const payload = await response.json().catch(() => null) as { error?: { message?: string; retry_after?: number } } | null;
-        if (response.status === 429) setCooldownSeconds(payload?.error?.retry_after ?? 5);
         throw new Error(payload?.error?.message ?? "Không thể gửi tin nhắn.");
       }
       const reader = response.body.getReader(); const decoder = new TextDecoder(); let buffer = "", finished = false;
@@ -203,13 +196,12 @@ export function AssistantClient({
           if (event.type === "tool_start" && event.name) setLiveSteps(prev => [...prev, { name: event.name!, status: "running" }]);
           if (event.type === "tool_end" && event.name) setLiveSteps(prev => { const next = [...prev]; const index = next.findIndex(step => step.name === event.name && step.status === "running"); if (index >= 0) next[index] = { ...next[index]!, status: event.status === "error" ? "error" : "completed" }; return next; });
           if (event.type === "round_end") setLiveText("");
-          if (event.type === "error") { if (event.retry_after) setCooldownSeconds(event.retry_after); throw new Error(event.message ?? "Không thể hoàn tất lượt trả lời."); }
+          if (event.type === "error") { throw new Error(event.message ?? "Không thể hoàn tất lượt trả lời."); }
           if (event.type === "done") finished = true;
         }
       }
       if (!finished) throw new Error("Kết nối đã gián đoạn. Hãy mở lại hội thoại để kiểm tra kết quả.");
       await loadConversation(convId);
-      if (status.source === "platform_default") setCooldownSeconds(5);
       setPendingMessage(""); setLiveText(""); setLiveSteps([]);
     } catch (err) {
       const message = err instanceof Error ? err.message : "Không thể gửi tin nhắn.";
@@ -342,9 +334,9 @@ export function AssistantClient({
   const pendingDrafts = drafts.filter((d) => d.status === "pending");
 
   return (
-    <div className="flex min-w-0 w-full flex-col gap-3">
+    <div className="flex w-full min-w-0 flex-col gap-4 sm:gap-5">
       <div className="flex min-w-0 items-center justify-between gap-2">
-        <div className="min-w-0"><p className="truncate text-sm font-semibold">Trợ lý Voyara</p><p className="truncate text-xs text-muted-foreground">{status.source === "platform_default" ? "AI mặc định · 5s/lượt" : "AI của chuyến đi"}</p></div>
+        <div className="flex min-w-0 items-center gap-3"><div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground"><Sparkles className="size-5" aria-hidden="true" /></div><div className="min-w-0"><p className="truncate text-base font-semibold">Trợ lý Voyara</p><p className="truncate text-xs text-muted-foreground">Đồng hành cùng chuyến đi của bạn</p></div></div>
         <div className="flex shrink-0 items-center gap-1">
           <Sheet open={historyOpen} onOpenChange={setHistoryOpen}><SheetTrigger asChild><Button variant="ghost" size="icon" aria-label="Lịch sử hội thoại"><History aria-hidden="true" /></Button></SheetTrigger>
             <SheetContent side="left" className="w-[min(88vw,22rem)] max-w-none"><SheetHeader><SheetTitle>Hội thoại của bạn</SheetTitle></SheetHeader><div className="flex min-w-0 flex-col gap-2 overflow-y-auto">{conversations.length === 0 && <p className="text-sm text-muted-foreground">Chưa có hội thoại nào.</p>}{conversations.map(c => <Button key={c.id} variant={activeConvId === c.id ? "secondary" : "ghost"} disabled={sending} onClick={() => { setActiveConvId(c.id); setLiveError(""); setPendingMessage(""); setHistoryOpen(false); }} className="min-h-12 w-full min-w-0 justify-start px-3 text-left"><span className="min-w-0 flex-1 truncate">{c.title}</span></Button>)}</div></SheetContent></Sheet>
@@ -373,15 +365,13 @@ export function AssistantClient({
         )}
 
         {/* Messages Feed */}
-        <Card className="min-w-0 overflow-hidden border-border bg-card shadow-none">
-          <CardContent className="flex min-h-[min(45dvh,22rem)] min-w-0 flex-col gap-4 p-4 sm:p-5">
+        <div className="min-w-0">
+          <div className="flex min-h-[min(42dvh,22rem)] min-w-0 flex-col gap-6 px-1 py-4 sm:px-2 sm:py-6">
             {messages.length === 0 && !sending ? (
-              <div className="flex flex-1 flex-col items-center justify-center gap-3 py-8 text-center">
-                <Sparkles className="size-7 text-primary" aria-hidden="true" />
-                <p className="text-base font-medium text-foreground">
-                  Thử nhập nhanh bằng tiếng Việt tự nhiên
-                </p>
-                <div className="flex flex-wrap justify-center gap-2">
+              <div className="flex flex-1 flex-col items-center justify-center gap-3 px-2 py-10 text-center">
+                <div className="flex size-16 items-center justify-center rounded-3xl bg-primary/10 text-primary"><Sparkles className="size-8" aria-hidden="true" /></div>
+                <div className="space-y-1"><p className="text-xl font-semibold tracking-tight">Hôm nay bạn cần gì?</p><p className="text-sm text-muted-foreground">Ghi chi tiêu hoặc khám phá chuyến đi của bạn.</p></div>
+                <div className="mt-3 flex max-w-lg flex-wrap justify-center gap-2">
                   {[
                     "Cà phê 38 tệ, rate 3.550",
                     "Ăn tối lẩu 420 CNY, thẻ trừ 1.490.000 VND",
@@ -393,7 +383,7 @@ export function AssistantClient({
                       variant="secondary"
                       size="sm"
                       onClick={() => setInput(sample)}
-                      className="min-h-11 text-xs"
+                      className="h-auto min-h-11 max-w-full whitespace-normal rounded-2xl border border-border bg-card px-4 py-2 text-left text-xs shadow-none"
                     >
                       {sample}
                     </Button>
@@ -402,16 +392,12 @@ export function AssistantClient({
               </div>
             ) : (
               messages.map((m) => (
-                <div
-                  key={m.id}
-                  className={`flex flex-col gap-1 rounded-2xl p-4 text-sm leading-relaxed ${
-                    m.role === "user"
-                      ? "ml-auto max-w-[85%] bg-primary text-primary-foreground"
-                      : "mr-auto max-w-[92%] border border-border bg-background text-foreground"
-                  }`}
-                >
-                  {m.tool_trace && <ToolSteps steps={m.tool_trace} />}
-                  <p className="min-w-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{m.safe_text}</p>
+                <div key={m.id} className={`flex min-w-0 gap-3 ${m.role === "user" ? "justify-end" : "justify-start"}`}>
+                  {m.role !== "user" && <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Sparkles className="size-4" aria-hidden="true" /></div>}
+                  <div className={`flex min-w-0 flex-col gap-3 text-sm leading-7 ${m.role === "user" ? "max-w-[85%] rounded-2xl rounded-br-md bg-primary px-4 py-3 text-primary-foreground" : "w-full max-w-[92%] pt-1 text-foreground"}`}>
+                    {m.tool_trace && <ToolSteps steps={m.tool_trace} />}
+                    <ChatText text={m.safe_text} />
+                  </div>
                 </div>
               ))
             )}
@@ -419,11 +405,11 @@ export function AssistantClient({
             {(sending || liveError) && <div className="flex min-w-0 flex-col gap-2 text-sm" aria-live="polite">
               {sending && !liveText && <div className="flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 animate-spin" aria-hidden="true" />{retrying ? "Đang kết nối lại…" : "Đang xử lý…"}</div>}
               <ToolSteps steps={liveSteps} running={sending} />
-              {liveText && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{liveText}</p>}
+              {liveText && <ChatText text={liveText} />}
               {liveError && <p role="alert" className="text-destructive">{liveError}</p>}
             </div>}
-          </CardContent>
-        </Card>
+          </div>
+        </div>
 
         {/* Pending Human-Confirmed Drafts */}
         {pendingDrafts.length > 0 && (
@@ -477,7 +463,7 @@ export function AssistantClient({
             e.preventDefault();
             void handleSendMessage();
           }}
-          className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] z-10 flex min-w-0 flex-col gap-2 rounded-2xl border border-border bg-card p-3 shadow-sm lg:bottom-4"
+          className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] z-10 flex min-w-0 flex-col gap-1 rounded-3xl border border-border bg-card p-3 shadow-md lg:bottom-4"
         >
           <Textarea
             aria-label="Nhập nội dung cho trợ lý chi tiêu"
@@ -500,31 +486,24 @@ export function AssistantClient({
           />
           <div className="flex items-center justify-between gap-3">
             <span className="text-xs text-muted-foreground">
-              {cooldownSeconds > 0 ? (
-                <span className="inline-flex items-center gap-1 font-medium text-warning-foreground">
-                  <Clock className="size-3.5" aria-hidden="true" />
-                  Vui lòng chờ {cooldownSeconds}s trước lượt miễn phí tiếp theo
-                </span>
-              ) : (
-                "AI có thể mắc lỗi · hãy kiểm tra khoản chi"
-              )}
+              AI có thể mắc lỗi · hãy kiểm tra khoản chi
             </span>
             <Button
               type="submit"
               disabled={
                 !status.user_has_consent ||
                 sending ||
-                cooldownSeconds > 0 ||
                 !input.trim()
               }
-              className="min-h-11 gap-2 px-5"
+              size="icon"
+              aria-label="Gửi tin nhắn"
+              className="size-11 shrink-0 rounded-2xl"
             >
               {sending ? (
                 <Loader2 className="size-4 animate-spin" aria-hidden="true" />
               ) : (
-                <Send className="size-4" aria-hidden="true" />
+                <ArrowUp className="size-5" aria-hidden="true" />
               )}
-              <span>Gửi</span>
             </Button>
           </div>
         </form>

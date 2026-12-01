@@ -37,7 +37,7 @@ Default AI key là application secret ở Vercel server environment. Key riêng 
 - Thiếu session/invite-context/pepper/cursor key hoặc sai length/version → server không khởi động tính năng phụ thuộc; không tự sinh random replacement mỗi boot.
 - `AI_DEFAULT_ENABLED=true` đòi đủ provider ID/base URL/key/model/version và endpoint trong registry. Probe model/tool capability trước bật; thiếu thì AI mặc định unavailable, không hạ cấp sang provider khác hoặc lấy một space key bất kỳ.
 - `AI_DEFAULT_ENABLED=false` cho phép app chạy không AI mặc định. Space `custom` vẫn dùng được nếu đã cấu hình và có quyền; space `inherit` thấy thông báo AI tạm chưa có và dùng form thủ công.
-- `AI_FREE_MIN_INTERVAL_MS` là integer≥5000; production config nhỏ hơn hoặc invalid bị từ chối, không tự coi0 là unlimited. Các caps khác là số dương trong ceiling tài liệu; defaults không thay requirement quyền/quota.
+- `AI_FREE_MIN_INTERVAL_MS`, `AI_MAX_MODEL_CALLS_PER_TURN` và `AI_MAX_TOOL_CALLS_PER_TURN` không còn được áp dụng; thông tin cũ ở các tài liệu V1 chỉ có giá trị lịch sử. Thời hạn provider/lượt, giới hạn đồng thời, quota tùy chọn của owner và các ràng buộc quyền vẫn được áp dụng.
 - FX URL cố định approved; không cho user đổi thông qua request. Storage buckets private và grants đúng phải provision riêng; env tên bucket không tạo policy.
 - Google/MFA/disabled-provider/redirect controls cần cấu hình Supabase thật; password/leaked/SMTP chỉ áp dụng roadmap credential. Token Turnstile của Auth được forward cho Auth verify một lần; không verify trước ở BFF rồi reuse cùng token vào Auth.
 

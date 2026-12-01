@@ -10,6 +10,7 @@ import { resolveSpaceAiStatus } from "@/server/ai/settings";
 import { AI_TOOL_DEFINITIONS, ALLOWED_AI_TOOL_NAMES, READ_ONLY_AI_TOOL_NAMES } from "@/server/ai/tool-validator";
 import { dispatchBoundAiTool } from "@/server/ai/dispatcher";
 import { readProviderStream } from "@/server/ai/provider-stream";
+import { normalizeToolArgs } from "@/server/ai/normalize-tool-args";
 import { proposalMatchesUserEvidence } from "@/server/ai/evidence-check";
 import { scheduleSheetsSync } from "@/server/integrations/google-sheets/schedule";
 import {
@@ -29,7 +30,13 @@ function loadCanonicalSystemPrompt(): string {
   const promptPath = path.resolve(process.cwd(), "docs/prompts/system.md");
   const raw = fs.readFileSync(promptPath, "utf8");
   const sepIdx = raw.indexOf("---");
-  cachedSystemPrompt = sepIdx >= 0 ? raw.slice(sepIdx + 3).trim() : raw.trim();
+  const base = sepIdx >= 0 ? raw.slice(sepIdx + 3).trim() : raw.trim();
+  const skills = [
+    fs.readFileSync(path.resolve(process.cwd(), "docs/prompts/skills/expense.md"), "utf8"),
+    fs.readFileSync(path.resolve(process.cwd(), "docs/prompts/skills/ledger.md"), "utf8"),
+    fs.readFileSync(path.resolve(process.cwd(), "docs/prompts/skills/travel.md"), "utf8"),
+  ];
+  cachedSystemPrompt = [base, ...skills].join("\n\n");
   return cachedSystemPrompt;
 }
 
@@ -282,25 +289,6 @@ export async function runBoundedAiChatTurn(params: {
     });
   }
 
-  // 3. Enforce atomic 5000ms account-scoped rolling free admission gate when using platform_default!
-  if (aiStatus.source === "platform_default") {
-    const adm = await pool.query(
-      `SELECT * FROM private.rpc_admit_free_ai_turn($1, $2)`,
-      [params.userId, env.aiLimits.freeMinIntervalMs]
-    );
-    if (!adm.rows[0]?.admitted) {
-      throw new AppError({
-        code: "AI_FREE_COOLDOWN",
-        message: "Vui lòng chờ đủ 5 giây giữa các lượt gọi AI miễn phí.",
-        status: 429,
-        retryAfterSeconds: Number(adm.rows[0]?.retry_after_seconds ?? 5),
-        extra: {
-          retry_after_ms: Number(adm.rows[0]?.retry_after_ms ?? 5000),
-        },
-      });
-    }
-  }
-
   const quotaResult = await pool.query(`SELECT quota_enabled, daily_turn_limit, quota_daily_tokens FROM public.space_ai_settings WHERE space_id = $1`, [params.spaceId]);
   const configuredQuota = quotaResult.rows[0];
   const applyQuota = aiStatus.source !== "platform_default" || configuredQuota?.quota_enabled === true;
@@ -450,21 +438,30 @@ export async function runBoundedAiChatTurn(params: {
       conversationId: params.conversationId,
       selectedAttachmentIds: selectedAtts,
       createdDraftIds: [] as string[],
+      userMessage: params.userMessage,
     };
 
     const autoSetting = await pool.query(`SELECT auto_execute FROM public.space_ai_settings WHERE space_id = $1`, [params.spaceId]);
     const autoExecute = autoSetting.rows[0]?.auto_execute === true;
     let autoCommitted = 0;
     let finalAssistantText = "";
-    let totalToolsRun = 0;
+    let lastToolError: string | null = null;
+    const failedCalls = new Set<string>();
+    let repeatedFailure = false;
+    const runTrackedTool = async (call: Parameters<typeof executeParsedToolCall>[1]) => {
+      const signature = `${call.function?.name ?? ""}\0${call.function?.arguments ?? ""}`;
+      if (failedCalls.has(signature)) {
+        repeatedFailure = true;
+        return { role: "tool", tool_call_id: call.id || createRequestId(), content: JSON.stringify({ ok: false, error: { code: "REPEATED_FAILED_CALL", safe_message: "Công cụ đã thất bại với cùng dữ liệu. Hãy hỏi người dùng hoặc giải thích lỗi.", retryable: false } }) };
+      }
+      const result = await executeParsedToolCall(toolCtx, call);
+      try { if (!(JSON.parse(result.content) as { ok?: boolean }).ok) failedCalls.add(signature); } catch { failedCalls.add(signature); }
+      return result;
+    };
     const toolTrace: Array<{ name: string; status: "completed" | "error" }> = [];
     params.onEvent?.({ type: "status", status: "thinking" });
 
-    for (
-      let round = 0;
-      round < env.aiLimits.maxModelCallsPerTurn;
-      round++
-    ) {
+    while (true) {
       const elapsedMs = Date.now() - turnStartedMs;
       const remainingTurnMs = env.aiLimits.turnTimeoutMs - elapsedMs;
       if (remainingTurnMs <= 1500) {
@@ -474,30 +471,6 @@ export async function runBoundedAiChatTurn(params: {
       // Retry provider I/O only. No tool executes until a complete stream arrives.
       let streamed: Awaited<ReturnType<typeof readProviderStream>> | undefined;
       for (let attempt = 0; attempt < 2; attempt++) {
-        // Enforce per-completion 5000ms dispatch gate on platform_default (including follow-ups!)
-      if (aiStatus.source === "platform_default") {
-        const disp = await pool.query(
-          `SELECT * FROM private.rpc_reserve_free_ai_dispatch($1, $2, $3)`,
-          [
-            params.userId,
-            env.aiLimits.freeMinIntervalMs,
-            Math.max(0, env.aiLimits.turnTimeoutMs - (Date.now() - turnStartedMs) - 2000),
-          ]
-        );
-        if (!disp.rows[0]?.allowed) {
-          throw new AppError({
-            code: "AI_FREE_COOLDOWN",
-            message: "Hết thời gian chờ cổng điều phối AI miễn phí. Vui lòng thử lại sau 5 giây.",
-            status: 429,
-            retryAfterSeconds: 5,
-          });
-        }
-        const waitMs = Number(disp.rows[0]?.wait_ms ?? 0);
-        if (waitMs > 0) {
-          await new Promise((r) => setTimeout(r, waitMs));
-        }
-      }
-
       // Re-verify credential secret right before outbound call (never falls back from custom -> default!)
       const activeSecret = await resolveActiveProviderCredentialSecret({
         spaceId: params.spaceId,
@@ -586,12 +559,7 @@ export async function runBoundedAiChatTurn(params: {
       const toolCalls = streamed.toolCalls;
       if (toolCalls.length === 0) break;
 
-      const remainingToolSlots = env.aiLimits.maxToolCallsPerTurn - totalToolsRun;
-      if (remainingToolSlots <= 0) {
-        break;
-      }
-      const boundedCalls = toolCalls.slice(0, remainingToolSlots);
-      totalToolsRun += boundedCalls.length;
+      const boundedCalls = toolCalls;
 
       chatMessages.push({
         role: "assistant",
@@ -613,7 +581,7 @@ export async function runBoundedAiChatTurn(params: {
         if (second && READ_ONLY_AI_TOOL_NAMES.has(firstName) && READ_ONLY_AI_TOOL_NAMES.has(secondName)) params.onEvent?.({ type: "tool_start", name: secondName });
         const recordTool = (name: string, result: { content: string }) => {
           let ok = false;
-          try { ok = Boolean((JSON.parse(result.content) as { ok?: boolean }).ok); } catch { /* malformed results fail closed */ }
+          try { const parsed = JSON.parse(result.content) as { ok?: boolean; error?: { safe_message?: string } }; ok = Boolean(parsed.ok); if (!ok) lastToolError = parsed.error?.safe_message ?? "Công cụ không thể hoàn tất yêu cầu."; } catch { lastToolError = "Công cụ trả kết quả không hợp lệ."; }
           const entry = { name, status: ok ? "completed" as const : "error" as const };
           toolTrace.push(entry);
           params.onEvent?.({ type: "tool_end", ...entry });
@@ -624,20 +592,24 @@ export async function runBoundedAiChatTurn(params: {
           READ_ONLY_AI_TOOL_NAMES.has(secondName)
         ) {
           const [res1, res2] = await Promise.all([
-            executeParsedToolCall(toolCtx, first),
-            executeParsedToolCall(toolCtx, second),
+            runTrackedTool(first),
+            runTrackedTool(second),
           ]);
           recordTool(firstName, res1); recordTool(secondName, res2);
           chatMessages.push(res1, res2);
           i += 2;
         } else {
-          const res1 = await executeParsedToolCall(toolCtx, first);
+          const res1 = await runTrackedTool(first);
           recordTool(firstName, res1);
           chatMessages.push(res1);
           i += 1;
         }
       }
       params.onEvent?.({ type: "round_end" });
+      if (repeatedFailure && toolCtx.createdDraftIds.length === 0) {
+        finalAssistantText = "Mình chưa thực hiện được thao tác vì công cụ không xử lý được thông tin đã cung cấp. Bạn thử diễn đạt rõ hơn hoặc nhập thủ công nhé.";
+        break;
+      }
       // A real review card is the result. Avoid another completion that may duplicate
       // proposals or claim a ledger write before the user confirms.
       if (toolCtx.createdDraftIds.length > 0) {
@@ -671,7 +643,7 @@ export async function runBoundedAiChatTurn(params: {
           ? (autoCommitted === toolCtx.createdDraftIds.length ? `Mình đã thực hiện ${autoCommitted} thay đổi trong sổ chi tiêu.` : `Mình đã thực hiện ${autoCommitted} thay đổi. Những mục còn lại cần bạn kiểm tra thông tin bên dưới.`)
           : toolCtx.createdDraftIds.length > 0
           ? "Mình đã chuẩn bị thẻ nháp khoản chi bên dưới. Bạn kiểm tra lại thông tin rồi bấm Xác nhận lưu nhé!"
-          : "Mình chưa hoàn tất được yêu cầu này. Vui lòng thử lại hoặc diễn đạt cụ thể hơn.";
+          : lastToolError ? "Mình chưa xử lý được thông tin này. Bạn thử ghi rõ tên khoản chi, số tiền, tiền tệ và ngày; hoặc thử lại sau nhé." : "Mình chưa nhận được câu trả lời hoàn chỉnh. Bạn thử lại nhé.";
     }
 
     const requestId = createRequestId();
@@ -742,7 +714,7 @@ export async function runBoundedAiChatTurn(params: {
 }
 
 async function executeParsedToolCall(
-  ctx: Parameters<typeof dispatchBoundAiTool>[0],
+  ctx: Parameters<typeof dispatchBoundAiTool>[0] & { userMessage: string },
   call: { id?: string; function?: { name?: string; arguments?: string } }
 ) {
   const callId = call.id || createRequestId();
@@ -766,7 +738,7 @@ async function executeParsedToolCall(
       }),
     };
   }
-  const out = await dispatchBoundAiTool(ctx, fnName, parsedArgs);
+  const out = await dispatchBoundAiTool(ctx, fnName, normalizeToolArgs(fnName, parsedArgs, ctx.userMessage));
   const serialized = JSON.stringify(out);
   return {
     role: "tool",

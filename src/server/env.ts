@@ -52,7 +52,6 @@ export interface ServerEnv {
     maxRequestsPerMinute: number;
   };
   aiLimits: {
-    freeMinIntervalMs: number;
     freeDailyTurnLimitPerUser: number;
     defaultDailyTokenLimit: number;
     defaultMaxConcurrentRequests: number;
@@ -61,8 +60,6 @@ export interface ServerEnv {
     dailyTokenLimitPerSpace: number;
     maxConcurrentTurnsPerUser: number;
     maxConcurrentTurnsPerSpace: number;
-    maxModelCallsPerTurn: number;
-    maxToolCallsPerTurn: number;
     maxOutputTokens: number;
     providerTimeoutMs: number;
     turnTimeoutMs: number;
@@ -321,14 +318,6 @@ export function loadServerEnv(
     seenHex.add(hex);
   }
 
-  const freeMinIntervalMs = parsePosInt(
-    raw.AI_FREE_MIN_INTERVAL_MS,
-    5000,
-    5000,
-    300_000,
-    "AI_FREE_MIN_INTERVAL_MS"
-  );
-
   const fxProvider = raw.FX_PROVIDER?.trim() || "frankfurter_v2";
   const fxBaseUrl = raw.FX_BASE_URL?.trim() || "https://api.frankfurter.dev/v2";
   if (fxProvider !== "frankfurter_v2" || fxBaseUrl !== "https://api.frankfurter.dev/v2") {
@@ -433,7 +422,6 @@ export function loadServerEnv(
       ),
     },
     aiLimits: {
-      freeMinIntervalMs,
       freeDailyTurnLimitPerUser: parsePosInt(
         raw.AI_FREE_DAILY_TURN_LIMIT_PER_USER,
         30,
@@ -489,20 +477,6 @@ export function loadServerEnv(
         1,
         10,
         "AI_MAX_CONCURRENT_TURNS_PER_SPACE"
-      ),
-      maxModelCallsPerTurn: parsePosInt(
-        raw.AI_MAX_MODEL_CALLS_PER_TURN,
-        2,
-        1,
-        2,
-        "AI_MAX_MODEL_CALLS_PER_TURN"
-      ),
-      maxToolCallsPerTurn: parsePosInt(
-        raw.AI_MAX_TOOL_CALLS_PER_TURN,
-        8,
-        1,
-        8,
-        "AI_MAX_TOOL_CALLS_PER_TURN"
       ),
       maxOutputTokens: parsePosInt(
         raw.AI_MAX_OUTPUT_TOKENS,

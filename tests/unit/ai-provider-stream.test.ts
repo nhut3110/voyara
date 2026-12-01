@@ -26,6 +26,13 @@ describe("provider SSE streaming", () => {
     expect(result.content).toContain("[REDACTED]");
     expect(result.toolCalls[0]?.function).toEqual({ name: "propose_expense", arguments: '{"title":"cà phê"}' });
   });
+  it("assembles more than eight tool calls without truncation", async () => {
+    const calls = Array.from({ length: 12 }, (_, index) => ({ index, id: `call_${index}`, function: { name: "get_space_context", arguments: "{}" } }));
+    const frames = event({ choices: [{ delta: { tool_calls: calls } }] }) + "data: [DONE]\n\n";
+    const result = await readProviderStream(response(frames, [32, 7]), "fixture-secret", () => {}, () => {});
+    expect(result.toolCalls).toHaveLength(12);
+    expect(result.toolCalls[11]?.id).toBe("call_11");
+  });
   it("rejects an interrupted stream instead of treating partial text as complete", async () => {
     const frames = event({ choices: [{ delta: { content: "Chưa xong" } }] });
     await expect(readProviderStream(response(frames, [7]), "fixture-secret", () => {}, () => {})).rejects.toThrow("AI_STREAM_INCOMPLETE");
