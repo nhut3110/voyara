@@ -7,7 +7,7 @@ import { AppI18nProvider } from "@/i18n/client";
 import enMessages from "@/i18n/messages/en.json";
 import viMessages from "@/i18n/messages/vi.json";
 import { ExpenseForm } from "@/features/expenses/components/expense-form";
-import { SpaceTopHeader } from "@/components/shared/space-shell-nav";
+import { TripsHeader } from "@/components/shared/trips-header";
 import { AssistantClient } from "@/app/s/[spaceId]/assistant/assistant-client";
 
 const apiFetchMock = vi.fn();
@@ -99,26 +99,18 @@ describe("Reviewer QA Priorities: EN Purity, Empty MoneyInput UX, Compact Header
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("keeps mobile SpaceTopHeader uncluttered with wide trip title and single overflow menu", () => {
+  it("keeps the mobile navbar branded and reserves the trip title for overview", () => {
     const { container } = render(
       <AppI18nProvider locale="en" messages={enMessages}>
-        <SpaceTopHeader
-          spaceId="space-1"
-          spaceName="Kiểm thử hành trình mùa thu Nhật Bản"
-          role="owner"
-          status="active"
-        />
+        <TripsHeader displayName="Voyara User" />
       </AppI18nProvider>
     );
 
-    expect(
-      screen.getByText("Kiểm thử hành trình mùa thu Nhật Bản")
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /More options/i })
-    ).toBeInTheDocument();
+    expect(screen.queryByText("Kiểm thử hành trình mùa thu Nhật Bản")).toBeNull();
+    expect(screen.getByText("Voyara")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Account menu/i })).toBeInTheDocument();
 
-    // Header text outside trip name has zero mixed Vietnamese when locale is EN
+    // The English navbar contains no mixed Vietnamese.
     const strippedText = (container.textContent ?? "").replace(
       "Kiểm thử hành trình mùa thu Nhật Bản",
       ""

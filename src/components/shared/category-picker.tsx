@@ -28,24 +28,6 @@ import {
 import { useAppLocale, useAppTranslations } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 
-const SHORT_CHIP_LABELS_VI: Record<string, string> = {
-  restaurants: "Ăn uống",
-  cafes: "Cà phê",
-  taxis: "Taxi",
-  metro: "Tàu điện",
-  hotels: "Khách sạn",
-  attractions: "Tham quan",
-};
-
-const SHORT_CHIP_LABELS_EN: Record<string, string> = {
-  restaurants: "Dining",
-  cafes: "Coffee",
-  taxis: "Taxi",
-  metro: "Metro",
-  hotels: "Hotel",
-  attractions: "Sights",
-};
-
 interface CategoryPickerProps {
   id: string;
   value: string;
@@ -53,6 +35,7 @@ interface CategoryPickerProps {
   onPickedFocusAmount?: () => void;
   disabled?: boolean;
   className?: string;
+  frequentSlugs?: string[];
 }
 
 export function CategoryPicker({
@@ -62,15 +45,13 @@ export function CategoryPicker({
   onPickedFocusAmount,
   disabled,
   className,
+  frequentSlugs = [],
 }: CategoryPickerProps) {
   const [open, setOpen] = React.useState(false);
   const locale = useAppLocale();
   const t = useAppTranslations("expenses");
   const tCommon = useAppTranslations("common");
   const selected = getCategoryBySlug(value);
-  const isPrioritySelected = (
-    PRIORITY_CATEGORY_SLUGS as readonly string[]
-  ).includes(value);
 
   const grouped = React.useMemo(() => {
     const map = new Map<string, (typeof CATEGORIES)[number][]>();
@@ -88,9 +69,6 @@ export function CategoryPicker({
     onPickedFocusAmount?.();
   };
 
-  const shortMap =
-    locale === "en" ? SHORT_CHIP_LABELS_EN : SHORT_CHIP_LABELS_VI;
-
   return (
     <div className={cn("flex flex-col gap-2", className)}>
       <div className="flex items-center justify-between gap-2">
@@ -103,26 +81,29 @@ export function CategoryPicker({
             <Button
               id={id}
               type="button"
-              variant={isPrioritySelected ? "ghost" : "secondary"}
+              variant="secondary"
               role="combobox"
               aria-expanded={open}
               disabled={disabled}
               size="sm"
               className="gap-1.5 rounded-full px-3 text-xs font-medium text-primary"
             >
-              {!isPrioritySelected && selected && (
+              {selected && (
                 <CategoryIcon
                   categorySlug={selected.slug}
                   size="sm"
                   className="size-5"
                 />
               )}
-              <span className="max-w-[10rem] truncate">
-                {!isPrioritySelected && selected
+              <span className="whitespace-normal text-left">
+                {selected
                   ? getCategoryLabel(selected, locale)
                   : t("allCategoriesTrigger", { count: CATEGORIES.length })}
               </span>
-              <ChevronsUpDown className="size-3.5 shrink-0" aria-hidden="true" />
+              <ChevronsUpDown
+                className="size-3.5 shrink-0"
+                aria-hidden="true"
+              />
             </Button>
           </PopoverTrigger>
           <PopoverContent
@@ -153,7 +134,7 @@ export function CategoryPicker({
                           <Check
                             className={cn(
                               "size-4 shrink-0 text-primary",
-                              isSelected ? "opacity-100" : "opacity-0"
+                              isSelected ? "opacity-100" : "opacity-0",
                             )}
                             aria-hidden="true"
                           />
@@ -171,38 +152,39 @@ export function CategoryPicker({
       <div
         role="group"
         aria-label={t("categoryLabel")}
-        className="grid grid-cols-3 gap-2"
+        className="flex gap-2 overflow-x-auto py-1"
       >
-        {PRIORITY_CATEGORY_SLUGS.map((slug) => {
-          const cat = getCategoryBySlug(slug);
-          if (!cat) return null;
-          const active = value === slug;
-          return (
-            <Button
-              key={slug}
-              type="button"
-              variant={active ? "default" : "outline"}
-              disabled={disabled}
-              aria-pressed={active}
-              onClick={() => handleSelect(slug)}
-              className={cn(
-                "min-h-13 justify-start gap-2.5 rounded-2xl px-3 py-2 text-left text-sm font-medium",
-                active
-                  ? "ring-2 ring-primary/40 shadow-sm"
-                  : "border-border bg-card/90 text-foreground hover:bg-secondary/65"
-              )}
-            >
-              <CategoryIcon
-                categorySlug={slug}
-                size="sm"
-                className="size-8 shrink-0"
-              />
-              <span className="truncate">
-                {shortMap[slug] ?? getCategoryLabel(cat, locale)}
-              </span>
-            </Button>
-          );
-        })}
+        {Array.from(new Set([...frequentSlugs, ...PRIORITY_CATEGORY_SLUGS]))
+          .slice(0, 6)
+          .map((slug) => {
+            const cat = getCategoryBySlug(slug);
+            if (!cat) return null;
+            const active = value === slug;
+            return (
+              <Button
+                key={slug}
+                type="button"
+                variant="outline"
+                disabled={disabled}
+                aria-pressed={active}
+                aria-label={getCategoryLabel(cat, locale)}
+                title={getCategoryLabel(cat, locale)}
+                onClick={() => handleSelect(slug)}
+                className={cn(
+                  "size-11 min-h-11 shrink-0 justify-center rounded-xl border p-1 shadow-none",
+                  active
+                    ? "border-primary/50 bg-primary/5 text-foreground hover:bg-primary/10"
+                    : "border-border bg-card/90 text-foreground hover:bg-secondary/65",
+                )}
+              >
+                <CategoryIcon
+                  categorySlug={slug}
+                  size="sm"
+                  className="size-8 shrink-0"
+                />
+              </Button>
+            );
+          })}
       </div>
     </div>
   );

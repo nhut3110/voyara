@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { Badge } from "@/components/ui/badge";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAppTranslations } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 import type { ExpenseStage } from "@/lib/money";
@@ -29,34 +29,19 @@ export function ExpenseStageFilter({
   const t = useAppTranslations("common");
 
   const items: Array<{ val: StageFilterValue; label: string }> = [
-    { val: "all", label: t("stageAll") },
+    { val: "all", label: t("stageAllPeriods") },
     { val: "preparation", label: t("stagePrep") },
     { val: "during_trip", label: t("stageDuring") },
     { val: "after_trip", label: t("stageAfter") },
   ];
 
   return (
-    <div className={cn("no-scrollbar -mx-1 overflow-x-auto px-1", className)}>
-      <ToggleGroup
-        type="single"
-        value={value}
-        onValueChange={(next) => {
-          if (next) onChange(next as StageFilterValue);
-        }}
-        aria-label={t("filter")}
-        className="liquid-card inline-flex w-max flex-nowrap gap-1 rounded-full p-1"
-      >
-        {items.map((item) => (
-          <ToggleGroupItem
-            key={item.val}
-            value={item.val}
-            className="min-h-9 shrink-0 whitespace-nowrap rounded-full px-3.5 text-xs sm:text-sm font-medium transition-all duration-150 data-[state=on]:liquid-pill data-[state=on]:text-foreground data-[state=on]:font-semibold"
-          >
-            {item.label}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
-    </div>
+    <Select value={value} onValueChange={(next) => onChange(next as StageFilterValue)}>
+      <SelectTrigger aria-label={t("stageFilter")} className={cn("h-11 min-h-11 rounded-xl border-input bg-card text-sm shadow-none", className)}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>{items.map(item => <SelectItem key={item.val} value={item.val}>{item.label}</SelectItem>)}</SelectContent>
+    </Select>
   );
 }
 

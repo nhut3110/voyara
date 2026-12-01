@@ -56,7 +56,7 @@ The system SHALL check active membership and current role on every request and t
 The system SHALL require current-owner initiation and designated active-editor acceptance within24 hours, lock recipient quota, maintain exactly one owner and detach the previous owner's AI credential.
 
 #### Scenario: Recipient full quota
-- **GIVEN** the intended recipient owns two spaces
+- **GIVEN** the intended recipient owns ten spaces
 - **WHEN** they accept an ownership transfer
 - **THEN** the transfer fails atomically and the original owner remains
 

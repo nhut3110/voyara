@@ -168,6 +168,11 @@ export function AnalyticsClient({
   const [stage, setStage] = React.useState<StageFilterValue>("all");
   const [report, setReport] =
     React.useState<AnalyticsReportPayload>(initialReport);
+  const [previousInitialReport, setPreviousInitialReport] = React.useState(initialReport);
+  if (previousInitialReport !== initialReport) {
+    setPreviousInitialReport(initialReport);
+    if (stage === "all") setReport(initialReport);
+  }
   const [loading, setLoading] = React.useState(false);
 
   const [categoryViewMode, setCategoryViewMode] = React.useState<
@@ -304,7 +309,7 @@ export function AnalyticsClient({
     <div className="flex flex-col gap-4">
       {/* Stage Filter + CSV Export */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <ExpenseStageFilter value={stage} onChange={setStage} />
+        <ExpenseStageFilter value={stage} onChange={setStage} className="w-auto min-w-40 max-w-[70%]" />
 
         <Dialog open={csvOpen} onOpenChange={setCsvOpen}>
           <DialogTrigger asChild>
@@ -505,6 +510,7 @@ export function AnalyticsClient({
                           }}
                         />
                         <Bar
+                          isAnimationActive={false}
                           dataKey="majorNumeric"
                           radius={[0, 6, 6, 0]}
                           onClick={(entry) => {
@@ -663,6 +669,7 @@ export function AnalyticsClient({
                         }}
                       />
                       <Bar
+                        isAnimationActive={false}
                         dataKey="majorNumeric"
                         fill="var(--chart-1)"
                         radius={[6, 6, 0, 0]}

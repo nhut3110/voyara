@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
@@ -16,6 +17,7 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/shared/required-mark";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { CurrencyCombobox } from "@/components/shared/currency-combobox";
@@ -27,16 +29,16 @@ import {
 import { OptionalFields } from "@/components/shared/optional-fields";
 import { MoneyInput } from "@/components/shared/money-input";
 import { MoneyDisplay } from "@/components/shared/money-display";
-import { Reveal } from "@/components/motion/reveal";
 import { useAppLocale } from "@/i18n/client";
 import { apiFetch, createClientIdempotencyKey } from "@/lib/api-client";
 import {
-  CITIES,
   COUNTRIES,
   POPULAR_COUNTRIES,
   countryDefaults,
   localToday,
 } from "@/lib/travel-options";
+import { TripDateRange } from "@/components/shared/trip-date-range";
+import { TripCitiesPicker } from "@/components/shared/trip-cities-picker";
 import { cn } from "@/lib/utils";
 
 function addDays(start: string, count: number) {
@@ -63,6 +65,7 @@ export function CreateSpaceWizardClient({
   ownedLimit: number;
 }) {
   const router = useRouter();
+  React.useEffect(() => { router.prefetch("/spaces"); }, [router]);
   const locale = useAppLocale();
   const isEn = locale === "en";
 
@@ -72,7 +75,8 @@ export function CreateSpaceWizardClient({
   const [startDate, setStartDate] = React.useState(localToday);
   const [endDate, setEndDate] = React.useState(() => addDays(localToday(), 5));
   const [countryCode, setCountryCode] = React.useState("CN");
-  const [cityLabel, setCityLabel] = React.useState("");
+  const [cities, setCities] = React.useState<string[]>([]);
+  const cityLabel = cities.join(" → ");
   const [timezone, setTimezone] = React.useState("Asia/Shanghai");
   const [homeCurrency, setHomeCurrency] = React.useState("VND");
   const [tripCurrency, setTripCurrency] = React.useState("CNY");
@@ -118,7 +122,7 @@ export function CreateSpaceWizardClient({
 
   const changeCountry = (code: string) => {
     setCountryCode(code);
-    setCityLabel("");
+    setCities([]);
     const suggested = countryDefaults(code);
     if (suggested.timezone) setTimezone(suggested.timezone);
     if (suggested.currency) setTripCurrency(suggested.currency);
@@ -145,9 +149,7 @@ export function CreateSpaceWizardClient({
       trip_currency_codes: Array.from(new Set([tripCurrency, homeCurrency])),
       default_currency_code: tripCurrency,
       budget_home_minor: budgetMinor,
-      destinations: [
-        { country_code: countryCode, city_label: cityLabel.trim() || null },
-      ],
+      destinations: cities.length ? cities.map(city => ({ country_code: countryCode, city_label: city })) : [{ country_code: countryCode, city_label: null }],
     };
     const payload = JSON.stringify(body);
     if (requestRef.current?.payload !== payload) {
@@ -189,20 +191,9 @@ export function CreateSpaceWizardClient({
         "Một hành trình mới bắt đầu.",
       ];
 
-  const stepSubtitles = isEn
-    ? [
-        "Name your trip and pick a destination.",
-        "Choose your home currency, local currency, and optional budget.",
-        "Double-check your setup before starting.",
-      ]
-    : [
-        "Đặt tên và chọn điểm đến. Phần còn lại đã có gợi ý.",
-        "Chọn tiền ở nhà và tiền dùng khi đi. Bạn có thể chỉnh lại sau.",
-        "Xem lại một chút, rồi lên đường thôi.",
-      ];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-0">
       <ol
         aria-label={isEn ? "Setup steps" : "Các bước thiết lập chuyến đi"}
         className="flex items-center gap-2 sm:gap-4"
@@ -254,11 +245,8 @@ export function CreateSpaceWizardClient({
         </Alert>
       )}
 
-      <div className="liquid-glass overflow-hidden rounded-3xl">
-        <div className="border-b border-hairline px-5 py-5 sm:px-7">
-          <p className="font-code mb-1.5 text-xs font-semibold tracking-wider text-primary uppercase">
-            {isEn ? `Step ${step} of 3` : `Bước ${step} / 3`}
-          </p>
+      <div className="space-y-6">
+        <div className="pt-2">
           <h2
             ref={heading}
             tabIndex={-1}
@@ -266,20 +254,19 @@ export function CreateSpaceWizardClient({
           >
             {stepTitles[step - 1]}
           </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {stepSubtitles[step - 1]}
-          </p>
+
         </div>
 
-        <Reveal key={step} className="space-y-5 p-5 sm:p-7">
+        <div key={step} className="space-y-6">
           {step === 1 && (
             <>
               <div data-reveal className="space-y-2">
                 <Label htmlFor="space-name">
-                  {isEn ? "Trip name" : "Tên chuyến đi"}
+                  {isEn ? "Trip name" : "Tên chuyến đi"}<RequiredMark />
                 </Label>
                 <Input
                   id="space-name"
+                  required
                   maxLength={80}
                   autoComplete="off"
                   value={name}
@@ -290,9 +277,10 @@ export function CreateSpaceWizardClient({
                 />
               </div>
 
-              <div data-reveal className="grid min-w-0 gap-4 sm:grid-cols-2">
+              <div data-reveal className="min-w-0">
                 <SearchPicker
                   id="space-country"
+                  required
                   label={isEn ? "Country" : "Quốc gia"}
                   value={countryCode}
                   options={countryOptions}
@@ -302,26 +290,14 @@ export function CreateSpaceWizardClient({
                   }
                   suggestions={POPULAR_COUNTRIES}
                 />
-                <SearchPicker
-                  id="space-city"
-                  label={isEn ? "City · optional" : "Thành phố · tùy chọn"}
-                  value={cityLabel}
-                  options={(CITIES[countryCode] || []).map((c) => ({
-                    value: c,
-                    label: c,
-                  }))}
-                  onChange={setCityLabel}
-                  placeholder={isEn ? "Pick or type city" : "Chọn hoặc nhập tên"}
-                  searchPlaceholder={
-                    isEn ? "Search or type city…" : "Tìm hoặc nhập thành phố…"
-                  }
-                  allowCustom
-                />
+              </div>
+              <div data-reveal>
+                <TripCitiesPicker key={countryCode} country={countryCode} value={cities} onChange={setCities} isEn={isEn} />
               </div>
 
               <div data-reveal className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <Label>{isEn ? "Dates" : "Thời gian chuyến đi"}</Label>
+                  <Label>{isEn ? "Dates" : "Thời gian chuyến đi"}<RequiredMark /></Label>
                   {validDates && (
                     <span className="font-code rounded-full bg-secondary px-3 py-0.5 text-xs font-semibold text-secondary-foreground">
                       {isEn ? `${days}d` : `${days} ngày`}
@@ -329,41 +305,7 @@ export function CreateSpaceWizardClient({
                   )}
                 </div>
 
-                <div className="grid min-w-0 grid-cols-2 gap-3">
-                  <div className="min-w-0 space-y-1.5">
-                    <Label
-                      htmlFor="space-start"
-                      className="text-xs text-muted-foreground"
-                    >
-                      {isEn ? "Start" : "Từ ngày"}
-                    </Label>
-                    <Input
-                      id="space-start"
-                      type="date"
-                      value={startDate}
-                      onChange={(e) => {
-                        setStartDate(e.target.value);
-                        if (e.target.value > endDate)
-                          setEndDate(e.target.value);
-                      }}
-                    />
-                  </div>
-                  <div className="min-w-0 space-y-1.5">
-                    <Label
-                      htmlFor="space-end"
-                      className="text-xs text-muted-foreground"
-                    >
-                      {isEn ? "End" : "Đến ngày"}
-                    </Label>
-                    <Input
-                      id="space-end"
-                      type="date"
-                      min={startDate}
-                      value={endDate}
-                      onChange={(e) => setEndDate(e.target.value)}
-                    />
-                  </div>
-                </div>
+                <TripDateRange start={startDate} end={endDate} isEn={isEn} onChange={(start, end) => { setStartDate(start); setEndDate(end); }} />
 
                 <div
                   className="grid grid-cols-4 gap-1.5"
@@ -378,7 +320,7 @@ export function CreateSpaceWizardClient({
                       variant={days === d ? "default" : "secondary"}
                       aria-pressed={days === d}
                       onClick={() => setEndDate(addDays(startDate, d))}
-                      className="rounded-full px-1"
+                      className="rounded-lg px-1"
                     >
                       {isEn ? `${d} days` : `${d} ngày`}
                     </Button>
@@ -403,6 +345,7 @@ export function CreateSpaceWizardClient({
                 >
                   <TimezonePicker
                     id="space-timezone"
+                    required
                     value={timezone}
                     onChange={setTimezone}
                     preferred={country?.timezones}
@@ -445,6 +388,7 @@ export function CreateSpaceWizardClient({
               <div data-reveal>
                 <CurrencyCombobox
                   id="wizard-home-currency"
+                  required
                   label={isEn ? "Home currency" : "Tiền tệ ở nhà"}
                   value={homeCurrency}
                   onChange={(code) => {
@@ -466,6 +410,7 @@ export function CreateSpaceWizardClient({
               <div data-reveal>
                 <CurrencyCombobox
                   id="wizard-trip-currency"
+                  required
                   label={
                     isEn ? "Local trip currency" : "Tiền tệ khi đi"
                   }
@@ -485,7 +430,7 @@ export function CreateSpaceWizardClient({
               <div data-reveal className="border-t border-hairline pt-5">
                 <MoneyInput
                   id="wizard-budget"
-                  label={isEn ? "Trip budget · optional" : "Ngân sách · tùy chọn"}
+                  label={isEn ? "Trip budget" : "Ngân sách"}
                   currencyCode={homeCurrency}
                   validateEmptyOnBlur={false}
                   value={budgetRaw}
@@ -592,25 +537,20 @@ export function CreateSpaceWizardClient({
             </Alert>
           )}
 
-          <div className="flex items-center justify-between gap-3 border-t border-hairline pt-4">
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={submitting}
-              onClick={() =>
-                step > 1 ? setStep(step - 1) : router.push("/spaces")
-              }
-              className="gap-2 rounded-full px-4"
-            >
-              <ArrowLeft className="size-4" />
-              {step === 1
-                ? isEn
-                  ? "Cancel"
-                  : "Để sau"
-                : isEn
-                  ? "Back"
-                  : "Quay lại"}
-            </Button>
+        </div>
+      </div>
+          <div data-trip-actions className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 border-t border-border bg-background px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:static md:bg-transparent md:px-0 md:pt-5 md:pb-0">
+            {step === 1 ? (
+              <Button asChild variant="ghost" className="min-h-12 gap-2 rounded-xl px-4">
+                <Link href="/spaces" prefetch={true} aria-disabled={submitting || undefined} onClick={event => { if (submitting) event.preventDefault(); }}>
+                  <ArrowLeft className="size-4" />{isEn ? "Cancel" : "Để sau"}
+                </Link>
+              </Button>
+            ) : (
+              <Button type="button" variant="ghost" disabled={submitting} onClick={() => setStep(step - 1)} className="min-h-12 gap-2 rounded-xl px-4">
+                <ArrowLeft className="size-4" />{isEn ? "Back" : "Quay lại"}
+              </Button>
+            )}
 
             <Button
               type="button"
@@ -624,7 +564,7 @@ export function CreateSpaceWizardClient({
               onClick={() =>
                 step < 3 ? (setError(null), setStep(step + 1)) : void create()
               }
-              className="gap-2 rounded-full px-6 shadow-md"
+              className="min-h-12 gap-2 rounded-xl px-6 shadow-none"
             >
               {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
               {submitting
@@ -646,8 +586,6 @@ export function CreateSpaceWizardClient({
                 ))}
             </Button>
           </div>
-        </Reveal>
-      </div>
     </div>
   );
 }

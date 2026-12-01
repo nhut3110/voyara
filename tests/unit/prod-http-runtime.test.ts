@@ -107,6 +107,14 @@ describe("Production Next.js HTTP Runtime, Security Headers, Brand Assets & Dev 
     expect(res.headers.get("location")).toContain("/sign-in?next=");
   });
 
+  it("rejects unauthenticated cached space data requests without exposing contents", async () => {
+    const res = await fetch(`${BASE}/api/v1/spaces/00000000-0000-4000-8000-000000000001/page-data?section=overview`);
+    expect(res.status).toBe(401);
+    expect(res.headers.get("cache-control")).toContain("no-store");
+    const text = await res.text();
+    expect(text).not.toContain("recentExpenses");
+  });
+
   it("rejects non-enabled OAuth providers with HTTP 404 PROVIDER_NOT_ENABLED", async () => {
     const csrfRes = await fetch(`${BASE}/api/v1/auth/csrf`);
     const csrfCookie = csrfRes.headers.get("set-cookie") ?? "";

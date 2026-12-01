@@ -100,13 +100,16 @@ export function ExpenseForm({
   todayInSpaceTimezone,
   existing,
   onSuccess,
+  frequentCategories,
 }: {
   space: ExpenseFormSpaceContext;
   actorUserId: string;
   todayInSpaceTimezone: string;
   existing?: ExistingExpenseForEdit;
   onSuccess?: (expenseId: string) => void;
+  frequentCategories?: string[];
 }) {
+  const [saveAnother, setSaveAnother] = React.useState(false);
   const router = useRouter();
   const locale = useAppLocale();
   const isEn = locale === "en";
@@ -430,8 +433,15 @@ export function ExpenseForm({
         toast.success(isEn ? "Expense saved!" : "Đã lưu khoản chi!");
         idempotencyKeyRef.current = createClientIdempotencyKey();
         onSuccess?.(created.expense.id);
-        router.push(`/s/${encodeURIComponent(space.id)}/expenses`);
-        router.refresh();
+        if (saveAnother) {
+          setAmountRaw(""); setAmountMinor(null); setTitle(""); setNote(""); setAttachmentId(null);
+          setFxState({activeSource:"api_quote",homePaidRaw:"",manualRateRaw:"",acceptStale:false});
+          setAckStageMismatch(false);
+          requestAnimationFrame(() => amountInputRef.current?.focus());
+        } else {
+          router.push(`/s/${encodeURIComponent(space.id)}/expenses`);
+          router.refresh();
+        }
       }
     } catch (err) {
       if (
@@ -543,6 +553,7 @@ export function ExpenseForm({
 
         <CategoryPicker
           id="expense-category"
+          frequentSlugs={frequentCategories}
           value={categorySlug}
           onChange={setCategorySlug}
           onPickedFocusAmount={() => {
@@ -690,6 +701,7 @@ export function ExpenseForm({
         </Alert>
       )}
 
+      {!existing && <Button type="button" variant={saveAnother ? "secondary" : "ghost"} aria-pressed={saveAnother} onClick={() => setSaveAnother(v => !v)}>{isEn ? "Keep adding after save" : "Lưu xong nhập tiếp"}{saveAnother ? " ✓" : ""}</Button>}
       <div className="grid grid-cols-3 gap-2.5 pt-1 sm:flex sm:justify-end">
         <Button
           type="button"

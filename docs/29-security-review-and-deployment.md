@@ -69,3 +69,8 @@ Do not infer those flows work end-to-end solely from unit tests. Optional integr
 Google audience đã quan sát External/In production; Sheets/Drive APIs và callbacks local3100/production đã lưu. Migrations006-008 đã áp dụng cloud, đồng thời 9 SQL fixture tests pass. Memory-only user JWT cho private Realtime là ngoại lệ BFF có tài liệu tại docs25/30. Hai Google accounts đã test private WebSocket, presence, expense INSERT và stale-write conflict giữ draft. Local NVIDIA mặc định đã thử model Mistral, tạo/lưu khoản38CNY x3800=144400VND; Sheets đã nhận đủ5rows. Không suy từ kết quả local sang production: env integrations/deploy/scheduler còn phải xác minh khi phát hành.
 
 Đã sửa mapper rate làm mất integer trailing zeros khi PostgREST trả number3800; canonical decimal conversion giữ nguyên rate. Có regression tests cho numeric text và integer. Không có bằng chứng ledger cũ đã bị ghi sai do lỗi này; dữ liệu thử đã đối chiếu amount/rate.
+
+
+## Release 2026-12-01: Cloudflare AI queue
+
+See docs36 and changelog/2026-12-01-trips-expenses-and-ai-worker.md. AI default/Sheets readiness follows the later approved integrations, not the initial disabled defaults above. No global Git changes. The Worker uses dedicated AI_JOB encryption and AI_CREDENTIAL keyrings; do not copy web auth/invite/MFA roots or Supabase elevated keys. Provision secrets explicitly, verify authenticated health and a real queue turn, then enable the web background flag. Actions deploy only relevant changes and keep runtime vars. Paid Containers are not required.

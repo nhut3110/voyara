@@ -82,3 +82,23 @@ The illustration MUST sit below the CTA on mobile and beside it on desktop witho
 copy or controls. Footer links MUST point to implemented routes or page sections. The footer
 MUST use the shared contrast-checked footer token pair in both themes, preserve 44px touch
 targets, and retain the existing theme/language controls without visible implementation badges.
+
+
+### Requirement: Predictable navigation loading
+Every route and asynchronous data flow SHALL provide safe-route prefetch, an explicit cache scope/lifetime/invalidation policy, and a layout-matched skeleton using shared semantic tokens. Security-sensitive reads SHALL retain no-store where required; these exceptions SHALL be documented. State-changing routes SHALL NOT be prefetched.
+
+#### Scenario: Cold navigation
+- **WHEN** a route is waiting for authorized server data
+- **THEN** a clearly visible skeleton matching header, cards/fields and responsive action bar is shown without fake delay, tenant data or focusable fake controls
+
+#### Scenario: Warm navigation and mutations
+- **WHEN** users navigate via safe internal links
+- **THEN** prefetch and correctly scoped cache are used where safe, and mutations, permission changes and sign-out invalidate affected cached data
+
+
+### Requirement: Persistent shared navigation shells
+Sibling routes with the same navbar SHALL render it in their nearest shared persistent layout. Loading boundaries SHALL replace only pending route content and preserve the mounted shell, its interaction state and focus where applicable. Initial loads may show a shell fallback until shell data is available. Every sensitive read and mutation SHALL continue server-side authorization; account or session changes SHALL refresh the shell and clear stale private data.
+
+#### Scenario: Trips to New trip and back
+- **WHEN** an authenticated user navigates between Trips and New trip
+- **THEN** the same navbar stays mounted while only the page content loads, and authorization and quota checks remain enforced.

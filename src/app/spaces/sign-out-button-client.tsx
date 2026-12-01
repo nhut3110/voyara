@@ -1,14 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { useAppLocale } from "@/i18n/client";
 import { apiFetch } from "@/lib/api-client";
 
-export function SignOutButtonClient() {
-  const router = useRouter();
+export function SignOutButtonClient({ appearance = "button" }: { appearance?: "button" | "menu" }) {
   const locale = useAppLocale();
   const isEn = locale === "en";
   const [loading, setLoading] = React.useState(false);
@@ -18,10 +17,26 @@ export function SignOutButtonClient() {
     try {
       await apiFetch("/api/v1/auth/sign-out", { method: "POST" });
     } finally {
-      router.replace("/sign-in");
-      router.refresh();
+      window.dispatchEvent(new Event("voyara:session-ended"));
+      window.location.replace("/sign-in");
     }
   };
+
+  if (appearance === "menu") {
+    return (
+      <DropdownMenuItem
+        disabled={loading}
+        onSelect={(event) => {
+          event.preventDefault();
+          void handleSignOut();
+        }}
+        className="min-h-11 rounded-lg text-destructive focus:text-destructive"
+      >
+        <LogOut className="size-4" aria-hidden="true" />
+        {loading ? (isEn ? "Signing out…" : "Đang đăng xuất…") : (isEn ? "Sign out" : "Đăng xuất")}
+      </DropdownMenuItem>
+    );
+  }
 
   return (
     <Button

@@ -58,3 +58,16 @@ zone; home currency remains the user's explicit choice. Existing data is not rew
   `camp-night-mobile.svg`, inspired by the full-width
   illustrated closing section on TravelSpend. No TravelSpend image or mascot source is reused.
   Text/buttons use the shared footer semantic pair; the canonical Voyara logo is unchanged.
+
+
+### Trip calendar and city catalog (2026-12-01)
+- Calendar composition follows https://ui.shadcn.com/docs/components/calendar and date-picker (MIT); project-owned `ui/calendar.tsx` uses react-day-picker (MIT), date-fns (MIT), existing shadcn Button and Radix Popover. No external theme or runtime tracking. Localized labels, keyboard calendar navigation and explicit Apply.
+- GeoNames cities5000 snapshot: https://download.geonames.org/export/dump/cities5000.zip, downloaded 2026-12-01, 70,147 records. Source/license: https://www.geonames.org/export/, Creative Commons Attribution https://creativecommons.org/licenses/by/4.0/. Data supplied as-is; cities5000 includes administrative capitals and may contain smaller places. Attribution appears in city picker. Reproduce with `python3 scripts/generate-cities.py /path/to/cities5000.zip`. JSON is imported only by the server catalog API; not bundled in client. No paid service or API key required.
+
+## Expense entry / grouped avatars (2026-12-01)
+
+Shadcn Studio avatar examples (https://shadcnstudio.com/docs/components/avatar?base=base) were used only for the overlapping-avatar visual reference. No external source, installer, theme or Base UI dependency copied; project-owned AvatarGroup composes existing Radix Avatar. CSV parsing uses npm papaparse (MIT); XLSX parsing uses read-excel-file (MIT), dynamically loaded in the browser with no telemetry/provider network calls. Google Sheets uses existing Picker and drive.file authorization, no expanded scopes.
+
+## AI chat / provider settings (2026-12-01)
+
+Visual/interaction reference: https://ui.shadcn.com/docs/ai-elements/base/chat and the linked Reasoning/Chain of Thought/Prompt Input examples. Documentation inspected; no Base UI, outside theme, registry installer or external chat source copied. Voyara composes its existing Radix/shadcn Button, Textarea, Collapsible and AlertDialog. Provider networking adds undici (MIT) for a per-request DNS-pinned dispatcher and ipaddr.js (MIT) for address-range validation. esbuild (MIT) bundles the standalone Node worker; no secrets are bundled.

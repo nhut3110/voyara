@@ -52,11 +52,11 @@ RLS/RPC cũng gọi trusted `private.access_session_allowed()` trước membersh
 
 Composite foreign keys `(space_id, expense_id/category_id/attachment_id)` chặn gắn resource khác tenant. Expense read/update/delete phải đồng thời match `expense_id` và `space_id`; không chỉ kiểm tra space URL rồi thao tác resource ID độc lập. Những read không có quyền trả 404 chung, không tiết lộ tên space/member qua error. Membership không nhúng cố định vào JWT; kiểm tra DB mỗi request để role/removal có hiệu lực từ request kế tiếp. In-flight read đã được cho phép và nội dung đã tải xuống không thể thu hồi ngược thời gian.
 
-## Giới hạn hai space và concurrency
+## Giới hạn mười space và concurrency
 
-`create_space` transaction khóa một `private.user_space_quotas` row có sẵn theo user, đếm owned spaces `deleted_at IS NULL`, từ chối nếu ≥2; insert space+owner membership+settings trong cùng transaction. Không dùng COUNT trước INSERT ngoài transaction, trigger đơn thuần không lock, hay rate limit để thay quota. Revoke direct table creation path cho authenticated và kiểm tra cả RPC/Admin server route.
+`create_space` transaction khóa một `private.user_space_quotas` row có sẵn theo user, đếm owned spaces `deleted_at IS NULL`, từ chối nếu ≥10; insert space+owner membership+settings trong cùng transaction. Không dùng COUNT trước INSERT ngoài transaction, trigger đơn thuần không lock, hay rate limit để thay quota. Revoke direct table creation path cho authenticated và kiểm tra cả RPC/Admin server route.
 
-Archived vẫn tính quota. Delete mềm giải phóng quota khi commit; mọi RLS/media/AI read từ đó bị chặn. Restore trong 30 ngày phải quota-lock và recheck như tạo mới, có thể 409 nếu đã tạo hai space khác. Chuyển ownership: request do owner tạo, recipient là active editor, người nhận chấp nhận trong 24 giờ; lock quota rows của hai user theo thứ tự UUID, lock space và recheck quota recipient. Old owner thành editor, key AI cũ bị detach/xóa và AI bị disable để không vô tình chuyển credential cá nhân; recipient cấu hình key mới. Không có mutation trực tiếp owner_id.
+Archived vẫn tính quota. Delete mềm giải phóng quota khi commit; mọi RLS/media/AI read từ đó bị chặn. Restore trong 30 ngày phải quota-lock và recheck như tạo mới, có thể 409 nếu đã tạo mười space khác. Chuyển ownership: request do owner tạo, recipient là active editor, người nhận chấp nhận trong 24 giờ; lock quota rows của hai user theo thứ tự UUID, lock space và recheck quota recipient. Old owner thành editor, key AI cũ bị detach/xóa và AI bị disable để không vô tình chuyển credential cá nhân; recipient cấu hình key mới. Không có mutation trực tiếp owner_id.
 
 ## Invite lifecycle — link và QR
 

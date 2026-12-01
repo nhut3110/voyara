@@ -35,7 +35,9 @@
     "themeSystem": "Theo thiết bị",
     "localeLabel": "Ngôn ngữ",
     "localeVi": "Tiếng Việt",
-    "localeEn": "English"
+    "localeEn": "English",
+    "stageFilter": "Giai đoạn chuyến đi",
+    "stageAllPeriods": "Mọi giai đoạn"
   },
   "nav": {
     "overview": "Tổng quan",
@@ -108,7 +110,7 @@
   "spaces": {
     "title": "Chuyến đi",
     "createNew": "Tạo chuyến đi",
-    "ownedSection": "Của bạn ({count}/2)",
+    "ownedSection": "Của bạn ({count}/10)",
     "sharedSection": "Được chia sẻ ({count})",
     "emptyTitle": "Chưa có hành trình nào",
     "emptyDesc": "Tạo chuyến đi đầu tiên để theo dõi ngoại tệ, ngân sách và chi tiêu nhóm theo thời gian thực.",
@@ -117,7 +119,13 @@
     "remainingLabel": "Còn {amount}",
     "overBudgetLabel": "Vượt {amount}",
     "noBudgetLabel": "Chưa đặt ngân sách",
-    "wizardTitle": "Khởi tạo chuyến đi"
+    "wizardTitle": "Khởi tạo chuyến đi",
+    "ownedTitle": "Của bạn",
+    "accountMenu": "Tài khoản",
+    "navigation": "Điều hướng chuyến đi",
+    "remainingShort": "Còn lại",
+    "overBudgetShort": "Vượt ngân sách",
+    "budgetUsed": "Ngân sách đã dùng"
   },
   "overview": {
     "spentLabel": "Tổng chi quy đổi",

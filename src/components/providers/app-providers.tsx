@@ -1,5 +1,6 @@
 "use client";
 
+import { QueryProvider } from "@/components/providers/query-provider";
 import * as React from "react";
 import { ThemeProvider as NextThemesProvider, useTheme } from "next-themes";
 import { ProgressProvider } from "@bprogress/next/app";
@@ -81,7 +82,7 @@ export function AppProviders({
         timeZone="Asia/Ho_Chi_Minh"
       >
         <AppI18nProvider locale={locale} messages={messages}>
-          <ProgressProvider
+          <QueryProvider><ProgressProvider
             height="2px"
             color="var(--primary)"
             options={{ showSpinner: false }}
@@ -89,7 +90,7 @@ export function AppProviders({
           >
             <RuntimeBrowserEnhancers />
             {children}
-          </ProgressProvider>
+          </ProgressProvider></QueryProvider>
         </AppI18nProvider>
       </NextIntlClientProvider>
     </NextThemesProvider>

@@ -12,7 +12,7 @@ const Avatar = React.forwardRef<
     ref={ref}
     className={cn(
       "relative flex size-9 shrink-0 overflow-hidden rounded-full border border-border bg-secondary",
-      className
+      className,
     )}
     {...props}
   />
@@ -39,7 +39,7 @@ const AvatarFallback = React.forwardRef<
     ref={ref}
     className={cn(
       "flex size-full items-center justify-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground",
-      className
+      className,
     )}
     {...props}
   />
@@ -47,3 +47,18 @@ const AvatarFallback = React.forwardRef<
 AvatarFallback.displayName = AvatarPrimitive.Fallback.displayName;
 
 export { Avatar, AvatarImage, AvatarFallback };
+
+export function AvatarGroup({
+  className,
+  ...props
+}: React.ComponentProps<"span">) {
+  return (
+    <span
+      className={cn(
+        "isolate inline-flex items-center -space-x-2 [&>*]:ring-2 [&>*]:ring-background [&>*]:transition-transform motion-safe:[&>*:hover]:-translate-y-0.5 [&>*:hover]:z-10",
+        className,
+      )}
+      {...props}
+    />
+  );
+}

@@ -34,7 +34,7 @@ function isBlockedHostname(hostname: string): boolean {
  */
 export function validateApprovedProviderBaseUrl(
   rawUrl: string,
-  registry: readonly ApprovedProviderEntry[]
+  registry: readonly ApprovedProviderEntry[],
 ): {
   canonicalBaseUrl: string;
   providerRegistryId: string;
@@ -89,4 +89,49 @@ export function validateApprovedProviderBaseUrl(
     providerRegistryId: matched.id,
     origin: parsed.origin,
   };
+}
+
+/** Deliberately exact, development-only exception; never inferred from a user URL. */
+export function isLocalDevelopmentProvider(rawUrl: string) {
+  return (
+    process.env.NODE_ENV === "development" &&
+    process.env.APP_ENV === "development" &&
+    process.env.AI_DEV_PROVIDER_BASE_URL === "http://localhost:20128/v1" &&
+    rawUrl.replace(/\/+$/, "") === process.env.AI_DEV_PROVIDER_BASE_URL
+  );
+}
+export function validateCustomProviderBaseUrl(
+  rawUrl: string,
+  registry: readonly ApprovedProviderEntry[],
+) {
+  const trimmed = rawUrl.trim().replace(/\/+$/, "");
+  if (isLocalDevelopmentProvider(trimmed))
+    return {
+      canonicalBaseUrl: trimmed,
+      providerRegistryId: "local-development",
+      origin: new URL(trimmed).origin,
+    };
+  // Reuse the strict URL parser. Approval is now per user-supplied public endpoint;
+  // the transport separately resolves and pins only public IP addresses.
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error("INVALID_PROVIDER_URL");
+  }
+  if (/%(?:2e|2f|5c)/i.test(trimmed)) throw new Error("INVALID_PROVIDER_URL");
+  const existing = registry.find(
+    (p) => p.base_url.replace(/\/+$/, "") === trimmed,
+  );
+  return validateApprovedProviderBaseUrl(
+    trimmed,
+    existing
+      ? registry
+      : [
+          {
+            id: "custom",
+            base_url: `${parsed.origin}${parsed.pathname.replace(/\/+$/, "")}`,
+          },
+        ],
+  );
 }

@@ -16,6 +16,7 @@ import {
   CheckCircle2,
   SlidersHorizontal,
   UsersRound,
+  Plus,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -51,6 +52,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { AiModelPicker } from "@/components/shared/ai-model-picker";
 import { GoogleSheetsPicker } from "@/components/shared/google-sheets-picker";
 import { CurrencyCombobox } from "@/components/shared/currency-combobox";
 import { TimezonePicker } from "@/components/shared/timezone-picker";
@@ -88,6 +90,13 @@ interface SpaceDetailForSettings {
 }
 
 interface OwnerAiSettingsPayload {
+  active_profile_id?: string | null;
+  profiles?: Array<{
+    id: string;
+    label: string;
+    base_url: string;
+    model_id: string;
+  }>;
   mode: "inherit" | "custom" | "disabled";
   provider_registry_id: string | null;
   base_url: string | null;
@@ -157,7 +166,7 @@ export function SpaceSettingsClient({
   const [name, setName] = React.useState(space.name);
   const [description, setDescription] = React.useState(space.description ?? "");
   const [coverAttachmentId, setCoverAttachmentId] = React.useState(
-    space.cover_attachment_id
+    space.cover_attachment_id,
   );
   const [spaceVersion, setSpaceVersion] = React.useState(space.version);
   const [generalError, setGeneralError] = React.useState<string | null>(null);
@@ -169,58 +178,60 @@ export function SpaceSettingsClient({
   const [endDate, setEndDate] = React.useState(space.end_date);
   const [timezone, setTimezone] = React.useState(space.timezone);
   const [homeCurrency, setHomeCurrency] = React.useState(
-    space.home_currency_code
+    space.home_currency_code,
   );
   const [defaultTripCurrency, setDefaultTripCurrency] = React.useState(
-    space.default_currency_code
+    space.default_currency_code,
   );
   const [budgetRaw, setBudgetRaw] = React.useState(() =>
     space.budget_home_minor
       ? minorToMajorDecimalString(
           space.budget_home_minor,
-          space.home_currency_scale
+          space.home_currency_scale,
         )
-      : ""
+      : "",
   );
   const [budgetMinor, setBudgetMinor] = React.useState<string | null>(
-    space.budget_home_minor
+    space.budget_home_minor,
   );
   const [savingGeneral, setSavingGeneral] = React.useState(false);
 
   // AI Settings form state (write-only API key, cleared after save!)
   const [aiMode, setAiMode] = React.useState<"inherit" | "custom" | "disabled">(
-    initialAiSettings?.mode ?? "inherit"
+    initialAiSettings?.mode ?? "inherit",
   );
+  const [showProviderForm, setShowProviderForm] = React.useState(false);
+  const [aiProviderName, setAiProviderName] = React.useState("");
   const [aiBaseUrl, setAiBaseUrl] = React.useState(
     initialAiSettings?.base_url ??
       initialAiSettings?.approved_providers[0]?.base_url ??
-      "https://api.openai.com/v1"
+      "https://api.openai.com/v1",
   );
   const [aiApiKey, setAiApiKey] = React.useState("");
   const [availableModels, setAvailableModels] = React.useState<string[]>(
     initialAiSettings?.selected_model_id
       ? [initialAiSettings.selected_model_id]
-      : []
+      : [],
   );
   const [selectedModel, setSelectedModel] = React.useState(
-    initialAiSettings?.selected_model_id ?? ""
+    initialAiSettings?.selected_model_id ?? "",
   );
   const [proofId, setProofId] = React.useState<string | null>(null);
   const [allowEditors, setAllowEditors] = React.useState(
-    Boolean(initialAiSettings?.allow_editors)
+    Boolean(initialAiSettings?.allow_editors),
   );
   const [autoExecute, setAutoExecute] = React.useState(
-    initialAiSettings?.auto_execute ?? false
+    initialAiSettings?.auto_execute ?? false,
   );
   const [autoBusy, setAutoBusy] = React.useState(false);
   const [quotaEnabled, setQuotaEnabled] = React.useState(
-    initialAiSettings?.quota_enabled ?? false
+    initialAiSettings?.quota_enabled ?? false,
   );
   const [quotaTurns, setQuotaTurns] = React.useState(
-    String(initialAiSettings?.daily_turn_limit ?? 100)
+    String(initialAiSettings?.daily_turn_limit ?? 100),
   );
   const [quotaTokens, setQuotaTokens] = React.useState(
-    String(initialAiSettings?.quota_daily_tokens ?? 100000)
+    String(initialAiSettings?.quota_daily_tokens ?? 100000),
   );
   const [quotaBusy, setQuotaBusy] = React.useState(false);
   const [aiBusy, setAiBusy] = React.useState(false);
@@ -233,19 +244,19 @@ export function SpaceSettingsClient({
   const sheetAction = async (
     method: "POST" | "PUT" | "PATCH" | "DELETE",
     suffix: string,
-    body?: unknown
+    body?: unknown,
   ) => {
     setSheetsBusy(true);
     setSheetsError(null);
     try {
       await apiFetch(
         `/api/v1/spaces/${encodeURIComponent(space.id)}/integrations/google-sheets${suffix}`,
-        { method, body }
+        { method, body },
       );
       toast.success(
         isEn
           ? "Updated Google Sheets connection."
-          : "Đã cập nhật kết nối Google Sheets."
+          : "Đã cập nhật kết nối Google Sheets.",
       );
       router.refresh();
     } catch (error) {
@@ -254,7 +265,7 @@ export function SpaceSettingsClient({
           ? error.message
           : isEn
             ? "Could not update Google Sheets."
-            : "Không thể cập nhật Google Sheets."
+            : "Không thể cập nhật Google Sheets.",
       );
     } finally {
       setSheetsBusy(false);
@@ -267,14 +278,14 @@ export function SpaceSettingsClient({
       {
         method: "POST",
         body: { return_path: `/s/${space.id}/settings?tab=${activeTab}` },
-      }
+      },
     );
     window.location.assign(res.authorize_url);
   };
 
   const handleSaveGeneral = async (
     e?: React.FormEvent,
-    overrideVersion?: number
+    overrideVersion?: number,
   ) => {
     e?.preventDefault();
     if (
@@ -287,7 +298,7 @@ export function SpaceSettingsClient({
       setGeneralError(
         isEn
           ? "Please check the trip name (1–80 chars) and ensure the end date is not before the start date."
-          : "Kiểm tra tên chuyến đi (1–80 ký tự) và ngày kết thúc không trước ngày bắt đầu."
+          : "Kiểm tra tên chuyến đi (1–80 ký tự) và ngày kết thúc không trước ngày bắt đầu.",
       );
       return;
     }
@@ -295,7 +306,7 @@ export function SpaceSettingsClient({
       setGeneralError(
         isEn
           ? "Invalid budget amount. Please fix it before saving."
-          : "Ngân sách không hợp lệ. Hãy sửa số tiền trước khi lưu."
+          : "Ngân sách không hợp lệ. Hãy sửa số tiền trước khi lưu.",
       );
       return;
     }
@@ -307,7 +318,7 @@ export function SpaceSettingsClient({
           ...space.trip_currencies,
           defaultTripCurrency.toUpperCase(),
           homeCurrency.toUpperCase(),
-        ])
+        ]),
       );
       const updated = await apiFetch<{ space: { version: number } }>(
         `/api/v1/spaces/${encodeURIComponent(space.id)}`,
@@ -326,12 +337,12 @@ export function SpaceSettingsClient({
             budget_home_minor: budgetMinor,
             timezone,
           },
-        }
+        },
       );
       setSpaceVersion(updated.space.version);
       setGeneralConflict(null);
       toast.success(
-        isEn ? "Trip details updated." : "Đã cập nhật thông tin chuyến đi."
+        isEn ? "Trip details updated." : "Đã cập nhật thông tin chuyến đi.",
       );
       router.refresh();
     } catch (err) {
@@ -379,7 +390,7 @@ export function SpaceSettingsClient({
             : "Đã xác minh kết nối & hỗ trợ tool-calling!"
           : isEn
             ? `Loaded ${res.models.length} models. Select one and click Test again to verify.`
-            : `Đã tải ${res.models.length} model. Hãy chọn 1 model và bấm Kiểm tra lại để nhận chứng thực.`
+            : `Đã tải ${res.models.length} model. Hãy chọn 1 model và bấm Kiểm tra lại để nhận chứng thực.`,
       );
     } catch (err) {
       toast.error(
@@ -387,7 +398,7 @@ export function SpaceSettingsClient({
           ? err.message
           : isEn
             ? "AI connection test failed."
-            : "Kiểm tra kết nối AI thất bại."
+            : "Kiểm tra kết nối AI thất bại.",
       );
     } finally {
       setAiBusy(false);
@@ -398,12 +409,30 @@ export function SpaceSettingsClient({
     if (!initialAiSettings) return;
     setAiBusy(true);
     try {
+      if (
+        aiMode === "custom" &&
+        !aiApiKey.trim() &&
+        initialAiSettings.active_profile_id
+      ) {
+        await apiFetch(`/api/v1/spaces/${space.id}/ai/providers`, {
+          method: "POST",
+          body: {
+            action: "activate",
+            profile_id: initialAiSettings.active_profile_id,
+            expected_version: initialAiSettings.version,
+            allow_editors: allowEditors,
+          },
+        });
+        toast.success(isEn ? "Saved AI settings" : "Đã lưu cấu hình AI");
+        router.refresh();
+        return;
+      }
       if (aiMode === "custom") {
         if (!proofId) {
           toast.error(
             isEn
               ? "Please test and verify the selected model before saving."
-              : "Vui lòng bấm Kiểm tra & xác minh model trước khi lưu."
+              : "Vui lòng bấm Kiểm tra & xác minh model trước khi lưu.",
           );
           setAiBusy(false);
           return;
@@ -414,6 +443,7 @@ export function SpaceSettingsClient({
             method: "PUT",
             body: {
               mode: "custom",
+              provider_name: aiProviderName.trim() || undefined,
               base_url: aiBaseUrl.trim(),
               api_key: aiApiKey.trim(),
               model_id: selectedModel,
@@ -421,10 +451,12 @@ export function SpaceSettingsClient({
               allow_editors: allowEditors,
               expected_version: initialAiSettings.version,
             },
-          }
+          },
         );
         // Immediately scrub plaintext API key from component state/DOM!
         setAiApiKey("");
+        setAiProviderName("");
+        setShowProviderForm(false);
         setProofId(null);
       } else {
         await apiFetch(
@@ -436,13 +468,13 @@ export function SpaceSettingsClient({
               allow_editors: allowEditors,
               expected_version: initialAiSettings.version,
             },
-          }
+          },
         );
       }
       toast.success(
         isEn
           ? "Saved AI settings securely to Vault."
-          : "Đã lưu cấu hình AI an toàn vào Vault."
+          : "Đã lưu cấu hình AI an toàn vào Vault.",
       );
       router.refresh();
     } catch (err) {
@@ -451,7 +483,7 @@ export function SpaceSettingsClient({
           ? err.message
           : isEn
             ? "Could not save AI settings."
-            : "Không thể lưu cấu hình AI."
+            : "Không thể lưu cấu hình AI.",
       );
     } finally {
       setAiBusy(false);
@@ -462,10 +494,10 @@ export function SpaceSettingsClient({
     try {
       await apiFetch(
         `/api/v1/spaces/${encodeURIComponent(space.id)}/members/${encodeURIComponent(memberUserId)}`,
-        { method: "DELETE" }
+        { method: "DELETE" },
       );
       toast.success(
-        isEn ? "Removed member from trip." : "Đã gỡ thành viên khỏi chuyến đi."
+        isEn ? "Removed member from trip." : "Đã gỡ thành viên khỏi chuyến đi.",
       );
       router.refresh();
     } catch (err) {
@@ -474,7 +506,7 @@ export function SpaceSettingsClient({
           ? err.message
           : isEn
             ? "Could not remove member."
-            : "Không thể gỡ thành viên."
+            : "Không thể gỡ thành viên.",
       );
     }
   };
@@ -493,7 +525,7 @@ export function SpaceSettingsClient({
           ? err.message
           : isEn
             ? "Could not leave space."
-            : "Không thể rời space."
+            : "Không thể rời space.",
       );
       setLifecycleBusy(false);
     }
@@ -508,7 +540,7 @@ export function SpaceSettingsClient({
         {
           method: "POST",
           body: { expected_version: spaceVersion },
-        }
+        },
       );
       setSpaceVersion(updated.space.version);
       toast.success(
@@ -518,7 +550,7 @@ export function SpaceSettingsClient({
             : "Đã chuyển chuyến đi sang Lưu trữ (chỉ đọc)."
           : isEn
             ? "Trip reopened."
-            : "Đã mở lại chuyến đi."
+            : "Đã mở lại chuyến đi.",
       );
       router.refresh();
     } catch (err) {
@@ -527,7 +559,7 @@ export function SpaceSettingsClient({
           ? err.message
           : isEn
             ? "Could not update trip status."
-            : "Không thể cập nhật trạng thái."
+            : "Không thể cập nhật trạng thái.",
       );
     } finally {
       setLifecycleBusy(false);
@@ -544,7 +576,7 @@ export function SpaceSettingsClient({
       toast.success(
         isEn
           ? "Trip moved to trash (30-day recovery window)."
-          : "Đã xóa mềm chuyến đi (giữ 30 ngày khôi phục)."
+          : "Đã xóa mềm chuyến đi (giữ 30 ngày khôi phục).",
       );
       router.push("/spaces");
     } catch (err) {
@@ -553,7 +585,7 @@ export function SpaceSettingsClient({
           ? err.message
           : isEn
             ? "Google re-authentication within the last 5 minutes is required to delete a space."
-            : "Cần xác thực lại với Google trong 5 phút gần nhất để xóa space."
+            : "Cần xác thực lại với Google trong 5 phút gần nhất để xóa space.",
       );
       setLifecycleBusy(false);
     }
@@ -804,7 +836,7 @@ export function SpaceSettingsClient({
                       onClick={() =>
                         void handleSaveGeneral(
                           undefined,
-                          generalConflict.version
+                          generalConflict.version,
                         )
                       }
                       className="min-h-11 w-fit rounded-full"
@@ -971,13 +1003,13 @@ export function SpaceSettingsClient({
                     try {
                       await apiFetch(
                         `/api/v1/spaces/${encodeURIComponent(space.id)}/ai/auto-execute`,
-                        { method: "PUT", body: { enabled } }
+                        { method: "PUT", body: { enabled } },
                       );
                       setAutoExecute(enabled);
                       toast.success(
                         isEn
                           ? "Updated copilot mode."
-                          : "Đã cập nhật chế độ trợ lý."
+                          : "Đã cập nhật chế độ trợ lý.",
                       );
                       router.refresh();
                     } catch (error) {
@@ -986,7 +1018,7 @@ export function SpaceSettingsClient({
                           ? error.message
                           : isEn
                             ? "Could not update copilot mode."
-                            : "Không thể cập nhật chế độ trợ lý."
+                            : "Không thể cập nhật chế độ trợ lý.",
                       );
                     } finally {
                       setAutoBusy(false);
@@ -1071,10 +1103,10 @@ export function SpaceSettingsClient({
                             daily_turn_limit: Number(quotaTurns),
                             daily_tokens: Number(quotaTokens),
                           },
-                        }
+                        },
                       );
                       toast.success(
-                        isEn ? "Saved AI quota." : "Đã lưu hạn mức AI."
+                        isEn ? "Saved AI quota." : "Đã lưu hạn mức AI.",
                       );
                       router.refresh();
                     } catch (error) {
@@ -1083,7 +1115,7 @@ export function SpaceSettingsClient({
                           ? error.message
                           : isEn
                             ? "Could not save AI quota."
-                            : "Không lưu được hạn mức AI."
+                            : "Không lưu được hạn mức AI.",
                       );
                     } finally {
                       setQuotaBusy(false);
@@ -1166,103 +1198,241 @@ export function SpaceSettingsClient({
                 </Select>
               </div>
 
-              {aiMode === "custom" && (
-                <div className="flex flex-col gap-4 rounded-2xl border border-border bg-muted/40 p-4">
-                  <div className="flex flex-col gap-2">
-                    <Label htmlFor="ai-base-url">Provider Endpoint</Label>
-                    <Select
-                      value={aiBaseUrl}
-                      onValueChange={(val) => {
-                        setAiBaseUrl(val);
-                        setProofId(null);
-                      }}
+              {!!initialAiSettings.profiles?.length && (
+                <div className="divide-y divide-border rounded-2xl border border-border">
+                  {initialAiSettings.profiles.map((profile) => (
+                    <div
+                      key={profile.id}
+                      className="flex min-w-0 items-center gap-2 p-3"
                     >
-                      <SelectTrigger
-                        id="ai-base-url"
-                        className="min-h-11 text-sm"
+                      <div className="min-w-0 flex-1">
+                        <p className="break-words text-sm font-medium">
+                          {profile.label}
+                          {initialAiSettings.mode === "custom" &&
+                          initialAiSettings.active_profile_id === profile.id
+                            ? " ✓"
+                            : ""}
+                        </p>
+                        <p className="break-all text-xs text-muted-foreground">
+                          {profile.model_id}
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={aiBusy || !isRecentReauth}
+                        onClick={async () => {
+                          setAiBusy(true);
+                          try {
+                            await apiFetch(
+                              `/api/v1/spaces/${space.id}/ai/providers`,
+                              {
+                                method: "POST",
+                                body: {
+                                  action: "activate",
+                                  profile_id: profile.id,
+                                  expected_version: initialAiSettings.version,
+                                  allow_editors: allowEditors,
+                                },
+                              },
+                            );
+                            setAiMode("custom");
+                            setShowProviderForm(false);
+                            router.refresh();
+                          } catch (e) {
+                            toast.error(
+                              e instanceof Error ? e.message : "Failed",
+                            );
+                          } finally {
+                            setAiBusy(false);
+                          }
+                        }}
                       >
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {initialAiSettings.approved_providers.map((p) => (
-                          <SelectItem key={p.id} value={p.base_url}>
-                            {p.label} ({p.base_url})
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="flex flex-col gap-2">
-                    <Label htmlFor="ai-api-key">
-                      {isEn ? "API Key (write-only)" : "API Key (chỉ ghi)"}
-                    </Label>
-                    <Input
-                      id="ai-api-key"
-                      type="password"
-                      autoComplete="new-password"
-                      value={aiApiKey}
-                      onChange={(e) => {
-                        setAiApiKey(e.target.value);
-                        setProofId(null);
-                      }}
-                      placeholder="sk-..."
-                      className="min-h-11 text-base"
-                    />
-                  </div>
-
-                  {availableModels.length > 0 && (
+                        {isEn ? "Use" : "Dùng"}
+                      </Button>
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            disabled={aiBusy || !isRecentReauth}
+                            aria-label={`${isEn ? "Delete" : "Xóa"} ${profile.label}`}
+                          >
+                            <Trash2 className="size-4" />
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>
+                              {isEn ? "Delete provider?" : "Xóa provider?"}
+                            </AlertDialogTitle>
+                            <AlertDialogDescription>
+                              {isEn
+                                ? "The stored key will be removed. If active, AI will switch to the platform default."
+                                : "Khóa đã lưu sẽ bị xóa. Nếu đang dùng provider này, AI sẽ chuyển về mặc định."}
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>
+                              {isEn ? "Cancel" : "Hủy"}
+                            </AlertDialogCancel>
+                            <AlertDialogAction
+                              onClick={async () => {
+                                setAiBusy(true);
+                                try {
+                                  await apiFetch(
+                                    `/api/v1/spaces/${space.id}/ai/providers`,
+                                    {
+                                      method: "POST",
+                                      body: {
+                                        action: "delete",
+                                        profile_id: profile.id,
+                                        expected_version:
+                                          initialAiSettings.version,
+                                        allow_editors: allowEditors,
+                                      },
+                                    },
+                                  );
+                                  if (
+                                    initialAiSettings.active_profile_id ===
+                                    profile.id
+                                  ) {
+                                    setAiMode("inherit");
+                                    setAiBaseUrl(
+                                      initialAiSettings.approved_providers[0]
+                                        ?.base_url ?? "",
+                                    );
+                                    setSelectedModel("");
+                                    setAvailableModels([]);
+                                    setAiProviderName("");
+                                    setShowProviderForm(false);
+                                  }
+                                  router.refresh();
+                                } catch (e) {
+                                  toast.error(
+                                    e instanceof Error ? e.message : "Failed",
+                                  );
+                                } finally {
+                                  setAiBusy(false);
+                                }
+                              }}
+                            >
+                              {isEn ? "Delete" : "Xóa"}
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {aiMode === "custom" && !!initialAiSettings.profiles?.length && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setShowProviderForm((v) => !v);
+                    setAiApiKey("");
+                    setProofId(null);
+                    setAiProviderName("");
+                  }}
+                  className="w-fit gap-2"
+                >
+                  <Plus className="size-4" />
+                  {showProviderForm
+                    ? isEn
+                      ? "Close"
+                      : "Đóng"
+                    : isEn
+                      ? "Add provider"
+                      : "Thêm provider"}
+                </Button>
+              )}
+              {aiMode === "custom" &&
+                (showProviderForm || !initialAiSettings.profiles?.length) && (
+                  <div className="flex flex-col gap-4 rounded-2xl border border-border bg-muted/40 p-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="ai-provider-name">
+                        {isEn ? "Provider name" : "Tên provider"}
+                      </Label>
+                      <Input
+                        id="ai-provider-name"
+                        value={aiProviderName}
+                        maxLength={64}
+                        onChange={(e) => setAiProviderName(e.target.value)}
+                        placeholder="My AI"
+                      />
+                    </div>
                     <div className="flex flex-col gap-2">
-                      <Label htmlFor="ai-model-select">Model</Label>
-                      <Select
+                      <Label htmlFor="ai-base-url">Provider Endpoint</Label>
+                      <Input
+                        id="ai-base-url"
+                        type="url"
+                        autoComplete="off"
+                        placeholder="https://api.example.com/v1"
+                        value={aiBaseUrl}
+                        onChange={(e) => {
+                          setAiBaseUrl(e.target.value);
+                          setProofId(null);
+                          setAvailableModels([]);
+                          setSelectedModel("");
+                        }}
+                      />
+                    </div>
+
+                    <div className="flex flex-col gap-2">
+                      <Label htmlFor="ai-api-key">
+                        {isEn ? "API Key (write-only)" : "API Key (chỉ ghi)"}
+                      </Label>
+                      <Input
+                        id="ai-api-key"
+                        type="password"
+                        autoComplete="new-password"
+                        value={aiApiKey}
+                        onChange={(e) => {
+                          setAiApiKey(e.target.value);
+                          setProofId(null);
+                        }}
+                        placeholder="sk-..."
+                        className="min-h-11 text-base"
+                      />
+                    </div>
+
+                    {availableModels.length > 0 && (
+                      <AiModelPicker
                         value={selectedModel}
-                        onValueChange={(v) => {
+                        models={availableModels}
+                        onChange={(v) => {
                           setSelectedModel(v);
                           setProofId(null);
                         }}
-                      >
-                        <SelectTrigger
-                          id="ai-model-select"
-                          className="min-h-11 text-sm"
-                        >
-                          <SelectValue
-                            placeholder={
-                              isEn ? "Select model…" : "Chọn model..."
-                            }
-                          />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {availableModels.map((m) => (
-                            <SelectItem key={m} value={m}>
-                              {m}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  )}
-
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    disabled={aiBusy || !aiApiKey.trim()}
-                    onClick={() => void handleTestAiProvider()}
-                    className="min-h-11 w-fit gap-2 rounded-full"
-                  >
-                    {aiBusy ? (
-                      <Loader2
-                        className="size-4 animate-spin"
-                        aria-hidden="true"
+                        disabled={aiBusy}
+                        isEn={isEn}
                       />
-                    ) : (
-                      <Sparkles className="size-4" aria-hidden="true" />
                     )}
-                    <span>
-                      {isEn ? "Test & load models" : "Kiểm tra & tải models"}
-                    </span>
-                  </Button>
-                </div>
-              )}
+
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={aiBusy || !aiApiKey.trim()}
+                      onClick={() => void handleTestAiProvider()}
+                      className="min-h-11 w-fit gap-2 rounded-full"
+                    >
+                      {aiBusy ? (
+                        <Loader2
+                          className="size-4 animate-spin"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <Sparkles className="size-4" aria-hidden="true" />
+                      )}
+                      <span>
+                        {isEn ? "Test & load models" : "Kiểm tra & tải models"}
+                      </span>
+                    </Button>
+                  </div>
+                )}
 
               <div className="flex items-center justify-between gap-4 rounded-2xl border border-border px-4 py-3">
                 <div className="min-w-0">
@@ -1315,7 +1485,9 @@ export function SpaceSettingsClient({
                     aria-hidden="true"
                   />
                   <span>
-                    {isEn ? "Google Sheets (one-way)" : "Google Sheets (1 chiều)"}
+                    {isEn
+                      ? "Google Sheets (one-way)"
+                      : "Google Sheets (1 chiều)"}
                   </span>
                 </CardTitle>
                 <Badge
@@ -1393,7 +1565,7 @@ export function SpaceSettingsClient({
                     {initialSheetsStatus.connection.pending_count}
                     {initialSheetsStatus.connection.last_synced_at
                       ? ` · ${isEn ? "Last synced:" : "Lần cuối:"} ${new Date(
-                          initialSheetsStatus.connection.last_synced_at
+                          initialSheetsStatus.connection.last_synced_at,
                         ).toLocaleString(dateLocale)}`
                       : ""}
                   </p>
@@ -1545,7 +1717,7 @@ export function SpaceSettingsClient({
                     try {
                       const out = await apiFetch<{ authorize_url: string }>(
                         `/api/v1/spaces/${encodeURIComponent(space.id)}/integrations/google-sheets/authorize`,
-                        { method: "POST", body: { intent: "connect" } }
+                        { method: "POST", body: { intent: "connect" } },
                       );
                       window.location.assign(out.authorize_url);
                     } catch (err) {
@@ -1554,7 +1726,7 @@ export function SpaceSettingsClient({
                           ? err.message
                           : isEn
                             ? "Could not start Google Sheets authorization."
-                            : "Không thể khởi tạo kết nối Google Sheets."
+                            : "Không thể khởi tạo kết nối Google Sheets.",
                       );
                     }
                   }}
@@ -1573,8 +1745,8 @@ export function SpaceSettingsClient({
               </CardTitle>
               <CardDescription>
                 {isEn
-                  ? "Archiving makes the ledger read-only (still counts toward the 2 owned-spaces limit)."
-                  : "Lưu trữ chuyển sang chỉ đọc (vẫn tính vào hạn mức 2 chuyến sở hữu)."}
+                  ? "Archiving makes the ledger read-only (still counts toward the 10 owned-spaces limit)."
+                  : "Lưu trữ chuyển sang chỉ đọc (vẫn tính vào hạn mức 10 chuyến sở hữu)."}
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-wrap items-center gap-3">

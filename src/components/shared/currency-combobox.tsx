@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Check, ChevronsUpDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { RequiredMark } from "@/components/shared/required-mark";
 import { Label } from "@/components/ui/label";
 import {
   Popover,
@@ -28,8 +29,10 @@ interface CurrencyComboboxProps {
   onChange: (code: string) => void;
   quickCodes?: string[];
   disabled?: boolean;
+  required?: boolean;
   helperText?: string;
   className?: string;
+  compact?: boolean;
 }
 
 export function CurrencyCombobox({
@@ -39,21 +42,24 @@ export function CurrencyCombobox({
   onChange,
   quickCodes = [],
   disabled,
+  required = false,
   helperText,
   className,
+  compact = false,
 }: CurrencyComboboxProps) {
   const [open, setOpen] = React.useState(false);
   const locale = useAppLocale();
   const isEn = locale === "en";
   const selected = getCurrencyByCode(value);
   const uniqueQuick = Array.from(
-    new Set(quickCodes.map((c) => c.trim().toUpperCase()).filter(Boolean))
+    new Set(quickCodes.map((c) => c.trim().toUpperCase()).filter(Boolean)),
   );
 
   return (
     <div className={cn("flex flex-col gap-2", className)}>
       <Label htmlFor={id} className="text-sm font-medium text-foreground">
         {label}
+        {required && <RequiredMark />}
       </Label>
 
       <div className="flex items-center gap-2">
@@ -92,13 +98,14 @@ export function CurrencyCombobox({
               type="button"
               variant="outline"
               role="combobox"
+              aria-required={required || undefined}
               aria-expanded={open}
               disabled={disabled}
               className={cn(
                 "min-h-11 shrink-0 justify-between rounded-full px-3.5 text-sm font-medium text-foreground",
                 uniqueQuick.length === 0 || disabled
                   ? "w-full rounded-xl text-base font-normal"
-                  : "w-auto"
+                  : "w-auto",
               )}
             >
               <span className="truncate text-left">
@@ -108,7 +115,12 @@ export function CurrencyCombobox({
                       <strong className="font-code font-semibold">
                         {selected.code}
                       </strong>
-                      <span className="text-muted-foreground">
+                      <span
+                        className={cn(
+                          "text-muted-foreground",
+                          compact && "hidden",
+                        )}
+                      >
                         {" "}
                         — {selected.name}
                       </span>
@@ -148,7 +160,9 @@ export function CurrencyCombobox({
               />
               <CommandList>
                 <CommandEmpty>
-                  {isEn ? "No matching currency." : "Không tìm thấy mã tiền tệ."}
+                  {isEn
+                    ? "No matching currency."
+                    : "Không tìm thấy mã tiền tệ."}
                 </CommandEmpty>
                 <CommandGroup heading="ISO 4217">
                   {SELECTABLE_CURRENCIES.map((cur) => {
@@ -165,7 +179,7 @@ export function CurrencyCombobox({
                         <Check
                           className={cn(
                             "size-4 shrink-0 text-primary",
-                            isSelected ? "opacity-100" : "opacity-0"
+                            isSelected ? "opacity-100" : "opacity-0",
                           )}
                           aria-hidden="true"
                         />

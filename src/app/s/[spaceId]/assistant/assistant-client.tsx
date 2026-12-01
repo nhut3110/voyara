@@ -12,12 +12,16 @@ import {
   History,
   Check,
   ChevronDown,
-  Wrench,
   CircleAlert,
   ArrowUp,
   RotateCcw,
   PencilLine,
 } from "lucide-react";
+import {
+  followAiJobAsResponse,
+  consumeAiEvents,
+  type AssistantStreamEvent,
+} from "@/lib/ai-job-stream";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -47,6 +51,7 @@ import {
   ensureCsrfToken,
   createClientIdempotencyKey,
 } from "@/lib/api-client";
+import { userFacingAssistantText } from "@/lib/assistant-display";
 import type { ExpenseStage } from "@/lib/money";
 
 interface AiMessageRow {
@@ -63,7 +68,7 @@ type ToolStep = { name: string; status: "running" | "completed" | "error" };
 
 const TOOL_LABELS: Record<AppLocale, Record<string, string>> = {
   vi: {
-    commit_expense: "Lưu thay đổi vào sổ",
+    commit_expense: "Lưu khoản chi",
     get_space_context: "Đọc thông tin chuyến đi",
     list_categories: "Xem danh mục",
     list_expenses: "Tìm khoản chi",
@@ -74,17 +79,17 @@ const TOOL_LABELS: Record<AppLocale, Record<string, string>> = {
     compare_periods: "So sánh chi tiêu",
     get_fx_quote: "Lấy tỷ giá",
     preview_conversion: "Tính quy đổi",
-    propose_expense: "Tạo nháp khoản chi",
-    propose_expense_batch: "Tạo các khoản chi nháp",
+    propose_expense: "Kiểm tra thông tin khoản chi",
+    propose_expense_batch: "Kiểm tra các khoản chi",
     propose_expense_update: "Chuẩn bị sửa khoản chi",
     propose_expense_delete: "Chuẩn bị xóa khoản chi",
-    get_draft: "Kiểm tra bản nháp",
+    get_draft: "Kiểm tra thông tin còn thiếu",
     list_available_images: "Xem ảnh đã chọn",
-    attach_image_to_draft: "Gắn ảnh vào bản nháp",
+    attach_image_to_draft: "Thêm ảnh vào khoản chi",
   },
   en: {
-    commit_expense: "Save changes to ledger",
-    get_space_context: "Read trip context",
+    commit_expense: "Save your expense",
+    get_space_context: "Check trip details",
     list_categories: "Check categories",
     list_expenses: "Search expenses",
     get_expense: "Read expense detail",
@@ -92,15 +97,15 @@ const TOOL_LABELS: Record<AppLocale, Record<string, string>> = {
     get_daily_spending: "Analyze daily spend",
     get_budget_status: "Check budget status",
     compare_periods: "Compare date ranges",
-    get_fx_quote: "Fetch FX quote",
-    preview_conversion: "Preview currency conversion",
-    propose_expense: "Create expense draft",
-    propose_expense_batch: "Create batch expense drafts",
+    get_fx_quote: "Check the exchange rate",
+    preview_conversion: "Check the converted amount",
+    propose_expense: "Check expense details",
+    propose_expense_batch: "Check your expenses",
     propose_expense_update: "Prepare expense update",
     propose_expense_delete: "Prepare expense removal",
-    get_draft: "Inspect draft",
-    list_available_images: "Inspect attached photos",
-    attach_image_to_draft: "Attach photo to draft",
+    get_draft: "Check missing details",
+    list_available_images: "Check selected photos",
+    attach_image_to_draft: "Add photo to expense",
   },
 };
 
@@ -122,9 +127,14 @@ function isIncompleteAssistantReply(message: AiMessageRow): boolean {
 
 function getDisplayAssistantText(
   message: AiMessageRow,
-  locale: AppLocale
+  locale: AppLocale,
 ): string {
-  const trimmed = message.safe_text.trim();
+  const trimmed = userFacingAssistantText(
+    message.safe_text.trim(),
+    locale === "en"
+      ? "I could not complete that request. Please try again."
+      : "Mình chưa hoàn tất yêu cầu này. Bạn thử lại nhé.",
+  );
   if (!trimmed) {
     return locale === "en"
       ? "I didn’t receive a complete response. Please try again."
@@ -143,7 +153,7 @@ function getDisplayAssistantText(
 
 function findPrecedingUserPrompt(
   messages: AiMessageRow[],
-  fromIndex: number
+  fromIndex: number,
 ): string | null {
   for (let i = fromIndex - 1; i >= 0; i -= 1) {
     const candidate = messages[i];
@@ -166,26 +176,35 @@ function ToolSteps({
   if (!steps.length) return null;
   const isEn = locale === "en";
   const labels = TOOL_LABELS[locale];
+  const currentStep = steps.find((step) => step.status === "running");
+  const hasError = steps.some((step) => step.status === "error");
   return (
     <Collapsible
       defaultOpen={running}
-      className="w-full min-w-0 rounded-2xl border border-border/80 bg-muted/40"
+      className="w-full min-w-0 border-l border-border pl-2"
     >
       <CollapsibleTrigger asChild>
         <Button
           type="button"
           variant="ghost"
-          className="group min-h-11 w-full justify-start gap-2 px-3 text-xs text-muted-foreground"
+          className="group min-h-11 h-auto w-full justify-start gap-2 px-3 py-2 text-sm text-muted-foreground"
         >
-          <Wrench className="size-4" aria-hidden="true" />
-          <span>
+          <Sparkles className="size-4 shrink-0" aria-hidden="true" />
+          <span className="text-left leading-snug">
             {running
-              ? isEn
-                ? "Working…"
-                : "Đang xử lý…"
-              : isEn
-                ? `Completed ${steps.length} ${steps.length === 1 ? "step" : "steps"}`
-                : `Đã thực hiện ${steps.length} bước`}
+              ? currentStep
+                ? (labels[currentStep.name] ??
+                  (isEn ? "Working on your request" : "Đang xử lý yêu cầu"))
+                : isEn
+                  ? "Preparing your answer"
+                  : "Chuẩn bị kết quả"
+              : hasError
+                ? isEn
+                  ? "Some details need a check"
+                  : "Có thông tin cần kiểm tra"
+                : isEn
+                  ? "Steps completed"
+                  : "Đã xử lý xong"}
           </span>
           <ChevronDown
             className="ml-auto size-4 transition-transform group-data-[state=open]:rotate-180"
@@ -197,7 +216,7 @@ function ToolSteps({
         {steps.map((step, index) => (
           <div
             key={`${step.name}-${index}`}
-            className="flex items-center gap-2 text-xs text-muted-foreground"
+            className="flex items-start gap-2 text-sm leading-relaxed text-muted-foreground"
           >
             {step.status === "running" ? (
               <Loader2 className="size-4 animate-spin" />
@@ -235,7 +254,7 @@ function ChatText({ text }: { text: string }) {
                 <strong key={partIndex}>{part.slice(2, -2)}</strong>
               ) : (
                 part
-              )
+              ),
             )}
         </p>
       ))}
@@ -277,17 +296,34 @@ export function AssistantClient({
   const [conversations, setConversations] =
     React.useState<AiConversationSummary[]>(initialConversations);
   const [activeConvId, setActiveConvId] = React.useState<string | null>(
-    initialConversations[0]?.id ?? null
+    initialConversations[0]?.id ?? null,
   );
   const [messages, setMessages] = React.useState<AiMessageRow[]>([]);
   const [drafts, setDrafts] = React.useState<AiDraftItem[]>([]);
   const [selectedBatchIds, setSelectedBatchIds] = React.useState<Set<string>>(
-    new Set()
+    new Set(),
   );
 
   const [input, setInput] = React.useState("");
   const [sending, setSending] = React.useState(false);
   const [historyOpen, setHistoryOpen] = React.useState(false);
+  const composerRef = React.useRef<HTMLTextAreaElement>(null);
+  React.useEffect(() => {
+    const field = composerRef.current;
+    if (!field) return;
+    field.style.height = "44px";
+    field.style.height = `${Math.min(Math.max(field.scrollHeight, 44), 160)}px`;
+  }, [input]);
+  const messageAttemptRef = React.useRef<{
+    conversationId: string;
+    prompt: string;
+    key: string;
+  } | null>(null);
+  const [activeJob, setActiveJob] = React.useState<{
+    id: string;
+    conversationId: string;
+  } | null>(null);
+  const [livePhase, setLivePhase] = React.useState("thinking");
   const [liveText, setLiveText] = React.useState("");
   const [retrying, setRetrying] = React.useState(false);
   const [liveSteps, setLiveSteps] = React.useState<ToolStep[]>([]);
@@ -295,22 +331,51 @@ export function AssistantClient({
   const [liveError, setLiveError] = React.useState("");
   const [committingId, setCommittingId] = React.useState<string | null>(null);
 
+  const followBottomRef = React.useRef(true);
+  React.useEffect(() => {
+    const track = () => {
+      followBottomRef.current =
+        document.documentElement.scrollHeight -
+          window.scrollY -
+          window.innerHeight <
+        240;
+    };
+    window.addEventListener("scroll", track, { passive: true });
+    return () => window.removeEventListener("scroll", track);
+  }, []);
+  React.useEffect(() => {
+    if (!followBottomRef.current) return;
+    const frame = requestAnimationFrame(() =>
+      window.scrollTo({
+        top: document.documentElement.scrollHeight,
+        behavior: "instant",
+      }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [messages, liveText, liveSteps, pendingMessage]);
   const loadConversation = React.useCallback(
     async (convId: string) => {
       try {
         const res = await apiFetch<{
           messages: AiMessageRow[];
           drafts: AiDraftItem[];
+          active_job?: { id: string } | null;
         }>(
-          `/api/v1/spaces/${encodeURIComponent(spaceId)}/ai/conversations/${encodeURIComponent(convId)}`
+          `/api/v1/spaces/${encodeURIComponent(spaceId)}/ai/conversations/${encodeURIComponent(convId)}`,
         );
         setMessages(res.messages ?? []);
         setDrafts(res.drafts ?? []);
+        if (res.active_job)
+          setActiveJob((old) =>
+            old?.id === res.active_job!.id
+              ? old
+              : { id: res.active_job!.id, conversationId: convId },
+          );
       } catch {
         // Ignore if empty
       }
     },
-    [spaceId]
+    [spaceId],
   );
 
   React.useEffect(() => {
@@ -319,13 +384,20 @@ export function AssistantClient({
     void apiFetch<{
       messages: AiMessageRow[];
       drafts: AiDraftItem[];
+      active_job?: { id: string } | null;
     }>(
-      `/api/v1/spaces/${encodeURIComponent(spaceId)}/ai/conversations/${encodeURIComponent(activeConvId)}`
+      `/api/v1/spaces/${encodeURIComponent(spaceId)}/ai/conversations/${encodeURIComponent(activeConvId)}`,
     )
       .then((res) => {
         if (!cancelled) {
           setMessages(res.messages ?? []);
           setDrafts(res.drafts ?? []);
+          if (res.active_job)
+            setActiveJob((old) =>
+              old?.id === res.active_job!.id
+                ? old
+                : { id: res.active_job!.id, conversationId: activeConvId },
+            );
         }
       })
       .catch(() => undefined);
@@ -338,15 +410,18 @@ export function AssistantClient({
   const handleGrantConsent = async () => {
     if (!status.provider_origin) return;
     try {
-      await apiFetch(`/api/v1/spaces/${encodeURIComponent(spaceId)}/ai/consent`, {
-        method: "POST",
-        body: { provider_origin: status.provider_origin },
-      });
+      await apiFetch(
+        `/api/v1/spaces/${encodeURIComponent(spaceId)}/ai/consent`,
+        {
+          method: "POST",
+          body: { provider_origin: status.provider_origin },
+        },
+      );
       setStatus((prev) => ({ ...prev, user_has_consent: true }));
       toast.success(
         isEn
           ? "AI provider consent saved."
-          : "Đã xác nhận đồng ý gửi hội thoại tới AI provider."
+          : "Đã xác nhận đồng ý gửi hội thoại tới AI provider.",
       );
     } catch (err) {
       toast.error(
@@ -354,18 +429,107 @@ export function AssistantClient({
           ? err.message
           : isEn
             ? "Could not save consent."
-            : "Không thể lưu đồng ý."
+            : "Không thể lưu đồng ý.",
       );
     }
   };
 
+  const handleStreamEvent = React.useCallback(
+    (event: AssistantStreamEvent) => {
+      if (event.type === "status" && event.status) {
+        setSending(true);
+        setLivePhase(event.status);
+      }
+      if (event.type === "status" && event.status === "retrying") {
+        setRetrying(true);
+      }
+      if (event.type === "reasoning_delta") setLivePhase("thinking");
+      if (event.type === "text_delta" && event.text) {
+        setRetrying(false);
+        setLiveText((prev) => prev + event.text);
+      }
+      if (event.type === "tool_start") setRetrying(false);
+      if (event.type === "tool_start" && event.name) {
+        setLiveSteps((prev) => [
+          ...prev,
+          { name: event.name!, status: "running" },
+        ]);
+      }
+      if (event.type === "tool_end" && event.name) {
+        setLiveSteps((prev) => {
+          const next = [...prev];
+          const index = next.findIndex(
+            (step) => step.name === event.name && step.status === "running",
+          );
+          if (index >= 0) {
+            next[index] = {
+              ...next[index]!,
+              status: event.status === "error" ? "error" : "completed",
+            };
+          }
+          return next;
+        });
+      }
+      if (event.type === "round_end") setLiveText("");
+      if (event.type === "error") {
+        throw new Error(
+          event.message ??
+            (isEn
+              ? "Could not complete this reply."
+              : "Không thể hoàn tất lượt trả lời."),
+        );
+      }
+    },
+    [isEn],
+  );
+  React.useEffect(() => {
+    if (!activeJob) return;
+    const controller = new AbortController();
+    let disposed = false;
+    void consumeAiEvents(
+      followAiJobAsResponse(spaceId, activeJob.id, controller.signal),
+      (event) => {
+        if (!disposed) handleStreamEvent(event);
+      },
+    )
+      .then(async () => {
+        if (disposed) return;
+        await loadConversation(activeJob.conversationId);
+        messageAttemptRef.current = null;
+        setPendingMessage("");
+        setLiveText("");
+        setLiveSteps([]);
+      })
+      .catch((error) => {
+        if (!disposed)
+          setLiveError(
+            error instanceof Error
+              ? error.message
+              : "AI connection interrupted",
+          );
+      })
+      .finally(() => {
+        if (!disposed) {
+          setSending(false);
+          setActiveJob(null);
+        }
+      });
+    return () => {
+      disposed = true;
+      controller.abort();
+    };
+  }, [activeJob, spaceId, loadConversation, handleStreamEvent]);
+
   const handleSendMessage = async (overridePrompt?: string) => {
-    const rawPrompt = typeof overridePrompt === "string" ? overridePrompt : input;
+    const rawPrompt =
+      typeof overridePrompt === "string" ? overridePrompt : input;
     const trimmed = rawPrompt.trim();
     if (!trimmed || sending) return;
 
+    followBottomRef.current = true;
     setSending(true);
     setRetrying(false);
+    setLivePhase("queued");
     setLiveText("");
     setLiveSteps([]);
     setPendingMessage(trimmed);
@@ -379,12 +543,22 @@ export function AssistantClient({
       if (!convId) {
         const created = await apiFetch<AiConversationSummary>(
           `/api/v1/spaces/${encodeURIComponent(spaceId)}/ai/conversations`,
-          { method: "POST", body: { title: trimmed.slice(0, 60) } }
+          { method: "POST", body: { title: trimmed.slice(0, 60) } },
         );
         convId = created.id;
         setActiveConvId(convId);
         setConversations((prev) => [created, ...prev]);
       }
+      if (
+        !messageAttemptRef.current ||
+        messageAttemptRef.current.conversationId !== convId ||
+        messageAttemptRef.current.prompt !== trimmed
+      )
+        messageAttemptRef.current = {
+          conversationId: convId,
+          prompt: trimmed,
+          key: createClientIdempotencyKey(),
+        };
       const csrf = await ensureCsrfToken();
       const response = await fetch(
         `/api/v1/spaces/${encodeURIComponent(spaceId)}/ai/conversations/${encodeURIComponent(convId)}/messages`,
@@ -396,98 +570,30 @@ export function AssistantClient({
             "Content-Type": "application/json",
             Accept: "text/event-stream",
             "X-CSRF-Token": csrf,
-            "Idempotency-Key": createClientIdempotencyKey(),
+            "Idempotency-Key": messageAttemptRef.current.key,
           },
           body: JSON.stringify({ message: trimmed }),
-        }
+        },
       );
+      if (response.status === 202) {
+        const accepted = (await response.json()) as {
+          data: { job_id: string };
+        };
+        setActiveJob({ id: accepted.data.job_id, conversationId: convId });
+        return;
+      }
       if (!response.ok || !response.body) {
         const payload = (await response.json().catch(() => null)) as {
           error?: { message?: string; retry_after?: number };
         } | null;
         throw new Error(
           payload?.error?.message ??
-            (isEn ? "Could not send message." : "Không thể gửi tin nhắn.")
+            (isEn ? "Could not send message." : "Không thể gửi tin nhắn."),
         );
       }
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      let finished = false;
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        if (buffer.length > 262144) {
-          throw new Error(
-            isEn ? "Response exceeded size limit." : "Phản hồi quá lớn."
-          );
-        }
-        let boundary: number;
-        while ((boundary = buffer.indexOf("\n\n")) >= 0) {
-          const frame = buffer.slice(0, boundary);
-          buffer = buffer.slice(boundary + 2);
-          const line = frame
-            .split("\n")
-            .find((item) => item.startsWith("data: "));
-          if (!line) continue;
-          const event = JSON.parse(line.slice(6)) as {
-            type: string;
-            text?: string;
-            name?: string;
-            status?: string;
-            message?: string;
-            retry_after?: number;
-          };
-          if (event.type === "status" && event.status === "retrying") {
-            setRetrying(true);
-          }
-          if (event.type === "text_delta" && event.text) {
-            setRetrying(false);
-            setLiveText((prev) => prev + event.text);
-          }
-          if (event.type === "tool_start") setRetrying(false);
-          if (event.type === "tool_start" && event.name) {
-            setLiveSteps((prev) => [
-              ...prev,
-              { name: event.name!, status: "running" },
-            ]);
-          }
-          if (event.type === "tool_end" && event.name) {
-            setLiveSteps((prev) => {
-              const next = [...prev];
-              const index = next.findIndex(
-                (step) => step.name === event.name && step.status === "running"
-              );
-              if (index >= 0) {
-                next[index] = {
-                  ...next[index]!,
-                  status: event.status === "error" ? "error" : "completed",
-                };
-              }
-              return next;
-            });
-          }
-          if (event.type === "round_end") setLiveText("");
-          if (event.type === "error") {
-            throw new Error(
-              event.message ??
-                (isEn
-                  ? "Could not complete this reply."
-                  : "Không thể hoàn tất lượt trả lời.")
-            );
-          }
-          if (event.type === "done") finished = true;
-        }
-      }
-      if (!finished) {
-        throw new Error(
-          isEn
-            ? "Connection was interrupted before the reply finished."
-            : "Kết nối đã gián đoạn trước khi câu trả lời hoàn tất."
-        );
-      }
+      await consumeAiEvents(response, handleStreamEvent);
       await loadConversation(convId);
+      messageAttemptRef.current = null;
       setPendingMessage("");
       setLiveText("");
       setLiveSteps([]);
@@ -505,13 +611,16 @@ export function AssistantClient({
           messages: AiMessageRow[];
           drafts: AiDraftItem[];
         }>(
-          `/api/v1/spaces/${encodeURIComponent(spaceId)}/ai/conversations/${encodeURIComponent(convId)}`
+          `/api/v1/spaces/${encodeURIComponent(spaceId)}/ai/conversations/${encodeURIComponent(convId)}`,
         ).catch(() => null);
         if (refreshed) {
           setMessages(refreshed.messages ?? []);
           setDrafts(refreshed.drafts ?? []);
           const lastMsg = refreshed.messages?.[refreshed.messages.length - 1];
-          if (lastMsg?.role === "user" && lastMsg.safe_text.trim() === trimmed) {
+          if (
+            lastMsg?.role === "user" &&
+            lastMsg.safe_text.trim() === trimmed
+          ) {
             // User message was already persisted in conversation; avoid duplicate bubble
             setPendingMessage("");
           }
@@ -528,7 +637,7 @@ export function AssistantClient({
       overrideStage?: ExpenseStage;
       acknowledgeStageMismatch?: boolean;
       acceptStaleFx?: boolean;
-    }
+    },
   ) => {
     setCommittingId(draft.id);
     try {
@@ -543,10 +652,10 @@ export function AssistantClient({
             acknowledge_stage_mismatch: opts.acknowledgeStageMismatch,
             accept_stale_fx: opts.acceptStaleFx,
           },
-        }
+        },
       );
       toast.success(
-        isEn ? "Expense saved to ledger!" : "Đã lưu khoản chi vào sổ!"
+        isEn ? "Expense saved to ledger!" : "Đã lưu khoản chi vào sổ!",
       );
       if (activeConvId) await loadConversation(activeConvId);
     } catch (err) {
@@ -555,7 +664,7 @@ export function AssistantClient({
           ? err.message
           : isEn
             ? "Could not commit draft."
-            : "Không thể lưu thẻ nháp."
+            : "Không thể lưu thẻ nháp.",
       );
     } finally {
       setCommittingId(null);
@@ -564,7 +673,7 @@ export function AssistantClient({
 
   const handleCommitBatch = async () => {
     const pendingSelected = drafts.filter(
-      (d) => d.status === "pending" && selectedBatchIds.has(d.id)
+      (d) => d.status === "pending" && selectedBatchIds.has(d.id),
     );
     if (pendingSelected.length === 0) return;
 
@@ -583,13 +692,13 @@ export function AssistantClient({
               accept_stale_fx: true,
             })),
           },
-        }
+        },
       );
       setSelectedBatchIds(new Set());
       toast.success(
         isEn
           ? `Saved ${pendingSelected.length} expenses at once!`
-          : `Đã lưu đồng thời ${pendingSelected.length} khoản chi!`
+          : `Đã lưu đồng thời ${pendingSelected.length} khoản chi!`,
       );
       if (activeConvId) await loadConversation(activeConvId);
     } catch (err) {
@@ -598,7 +707,7 @@ export function AssistantClient({
           ? err.message
           : isEn
             ? "Batch commit failed. No partial changes were written."
-            : "Không thể lưu hàng loạt. Không có khoản nào bị ghi dở dang."
+            : "Không thể lưu hàng loạt. Không có khoản nào bị ghi dở dang.",
       );
     } finally {
       setCommittingId(null);
@@ -610,7 +719,7 @@ export function AssistantClient({
     try {
       await apiFetch(
         `/api/v1/spaces/${encodeURIComponent(spaceId)}/ai/drafts/${encodeURIComponent(draftId)}`,
-        { method: "DELETE" }
+        { method: "DELETE" },
       );
       if (activeConvId) await loadConversation(activeConvId);
     } finally {
@@ -632,8 +741,8 @@ export function AssistantClient({
                 : "Thành viên quyền Chỉ xem (Viewer) không sử dụng trợ lý ghi chi tiêu."
               : status.unavailable_reason === "DEFAULT_AI_UNAVAILABLE"
                 ? isEn
-                  ? "The default platform AI is currently turned off. The trip owner can connect a custom AI provider (OpenAI / Gemini / OpenRouter / Groq) in Settings, or you can add expenses manually."
-                  : "AI miễn phí mặc định của hệ thống hiện đang tắt. Chủ sở hữu chuyến đi có thể kết nối AI Provider riêng (OpenAI / Gemini / OpenRouter / Groq) hoặc bạn có thể nhập khoản chi thủ công."
+                  ? "Default AI is unavailable. Connect a provider in Settings or add expenses manually."
+                  : "AI mặc định chưa khả dụng. Kết nối provider trong Cài đặt hoặc nhập chi phí thủ công."
                 : isEn
                   ? "AI Copilot is currently disabled or not shared with editors."
                   : "Trợ lý AI hiện đang tắt hoặc chưa được chia sẻ cho thành viên chỉnh sửa."}
@@ -655,7 +764,9 @@ export function AssistantClient({
                 variant="outline"
                 className="min-h-11 gap-2 rounded-full border-input bg-card"
               >
-                <Link href={`/s/${encodeURIComponent(spaceId)}/settings?tab=ai`}>
+                <Link
+                  href={`/s/${encodeURIComponent(spaceId)}/settings?tab=ai`}
+                >
                   <Settings className="size-4" aria-hidden="true" />
                   <span>
                     {isEn
@@ -692,7 +803,7 @@ export function AssistantClient({
       : "");
 
   return (
-    <div className="flex w-full min-w-0 flex-col gap-4 sm:gap-5">
+    <div className="flex min-h-[calc(100dvh-11rem)] w-full min-w-0 flex-col gap-4 sm:gap-5 lg:min-h-[calc(100dvh-8rem)]">
       <div className="flex min-w-0 items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-3">
           <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm">
@@ -704,8 +815,8 @@ export function AssistantClient({
             </h1>
             <p className="truncate text-xs text-muted-foreground">
               {isEn
-                ? "Draft expenses & answer trip budget questions"
-                : "Đồng hành cùng chuyến đi của bạn"}
+                ? "Log expenses, get quick answers"
+                : "Ghi chi phí, trả lời nhanh"}
             </p>
           </div>
         </div>
@@ -715,13 +826,17 @@ export function AssistantClient({
               <Button
                 variant="ghost"
                 size="icon"
+                disabled={sending}
                 aria-label={isEn ? "Chat history" : "Lịch sử hội thoại"}
                 className="size-11 rounded-full"
               >
                 <History aria-hidden="true" />
               </Button>
             </SheetTrigger>
-            <SheetContent side="left" className="w-[min(88vw,22rem)] max-w-none">
+            <SheetContent
+              side="left"
+              className="w-[min(88vw,22rem)] max-w-none"
+            >
               <SheetHeader>
                 <SheetTitle>
                   {isEn ? "Conversations" : "Hội thoại của bạn"}
@@ -772,7 +887,7 @@ export function AssistantClient({
         </div>
       </div>
 
-      <div className="flex min-w-0 flex-col gap-3">
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
         {!status.user_has_consent && status.provider_origin && (
           <Alert className="bg-info text-info-foreground">
             <ShieldAlert className="size-4" />
@@ -871,7 +986,7 @@ export function AssistantClient({
                     <div
                       className={`flex min-w-0 flex-col gap-3 text-sm leading-7 ${
                         m.role === "user"
-                          ? "max-w-[85%] rounded-2xl rounded-br-md bg-primary px-4 py-3 text-primary-foreground shadow-sm"
+                          ? "max-w-[85%] rounded-3xl bg-secondary px-4 py-2.5 text-secondary-foreground"
                           : "w-full max-w-[92%] pt-0.5 text-foreground"
                       }`}
                     >
@@ -952,19 +1067,23 @@ export function AssistantClient({
                 className="flex min-w-0 flex-col gap-2.5 text-sm"
                 aria-live="polite"
               >
-                {sending && !liveText && (
+                {sending && !liveText && liveSteps.length === 0 && (
                   <div className="flex items-center gap-2 text-muted-foreground">
                     <Loader2
                       className="size-4 animate-spin"
                       aria-hidden="true"
                     />
-                    {retrying
+                    {livePhase === "queued"
                       ? isEn
-                        ? "Reconnecting…"
-                        : "Đang kết nối lại…"
-                      : isEn
-                        ? "Thinking…"
-                        : "Đang xử lý…"}
+                        ? "Waiting for worker…"
+                        : "Đang chờ xử lý…"
+                      : retrying
+                        ? isEn
+                          ? "Reconnecting…"
+                          : "Đang kết nối lại…"
+                        : isEn
+                          ? "Reading your request…"
+                          : "Đang xử lý…"}
                   </div>
                 )}
                 <ToolSteps
@@ -1093,9 +1212,11 @@ export function AssistantClient({
             e.preventDefault();
             void handleSendMessage();
           }}
-          className="liquid-glass sticky bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] z-10 flex min-w-0 flex-col gap-1 rounded-3xl p-3 lg:bottom-4"
+          className="mt-auto sticky bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] z-10 flex min-w-0 items-end gap-2 rounded-[2rem] border border-border bg-card/95 p-1.5 shadow-sm backdrop-blur lg:bottom-4"
         >
           <Textarea
+            ref={composerRef}
+            rows={1}
             aria-label={
               isEn
                 ? "Message the expense copilot"
@@ -1115,33 +1236,22 @@ export function AssistantClient({
                 void handleSendMessage();
               }
             }}
-            placeholder={
-              isEn
-                ? "e.g., Morning coffee 38 CNY, rate 3,550..."
-                : "Ví dụ: Cà phê sáng 38 tệ, rate 3.550..."
-            }
-            className="min-h-14 max-h-40 resize-y border-0 bg-transparent px-1 py-2 text-base shadow-none focus-visible:outline-none"
+            placeholder={isEn ? "Add an expense…" : "Nhập khoản chi…"}
+            className="min-h-11 max-h-40 flex-1 resize-none overflow-y-auto rounded-none border-0 bg-transparent px-3 py-3 text-base leading-5 shadow-none hover:border-transparent focus-visible:border-transparent focus-visible:bg-transparent focus-visible:outline-none"
           />
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-xs text-muted-foreground">
-              {isEn
-                ? "AI can make mistakes · review drafts before saving"
-                : "AI có thể mắc lỗi · hãy kiểm tra khoản chi"}
-            </span>
-            <Button
-              type="submit"
-              disabled={!status.user_has_consent || sending || !input.trim()}
-              size="icon"
-              aria-label={isEn ? "Send message" : "Gửi tin nhắn"}
-              className="size-11 shrink-0 rounded-2xl"
-            >
-              {sending ? (
-                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <ArrowUp className="size-5" aria-hidden="true" />
-              )}
-            </Button>
-          </div>
+          <Button
+            type="submit"
+            disabled={!status.user_has_consent || sending || !input.trim()}
+            size="icon"
+            aria-label={isEn ? "Send message" : "Gửi tin nhắn"}
+            className="size-11 shrink-0 rounded-full"
+          >
+            {sending ? (
+              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <ArrowUp className="size-5" aria-hidden="true" />
+            )}
+          </Button>
         </form>
       </div>
     </div>

@@ -5,6 +5,7 @@ import { getServerEnv } from "@/server/env";
 import { getPrivatePgPool } from "@/server/db/private-pg";
 import { AppError, createRequestId, jsonError, jsonSuccess, readBoundedJsonBody } from "@/server/http/api-response";
 import { z } from "zod";
+import { encryptWithKeyRing } from "@/server/security/crypto";
 import { decodeJwt } from "jose";
 
 export const runtime = "nodejs";
@@ -21,7 +22,10 @@ export async function POST(request: NextRequest, context: { params: Promise<{ sp
     const env = getServerEnv();
     const payload = decodeJwt(session.accessToken);
     if (!payload.exp) throw new AppError({ code: "UNAUTHORIZED", message: "Phiên không hợp lệ.", status: 401 });
+    const ticket = encryptWithKeyRing(env.sessionKeyRing, JSON.stringify({ sessionHash: session.sessionHash, exp: payload.exp }), `presence:${space.id}`);
     return jsonSuccess({
+      presence_topic: `voyara-presence:${space.id}`,
+      presence_ticket: `${ticket.keyVersion}.${ticket.ciphertext}`,
       url: env.supabaseUrl, publishable_key: env.supabasePublishableKey,
       access_token: session.accessToken, expires_at: payload.exp,
       topic: `voyara:${space.id}:${session.authSessionId}`, user_id: session.userId,

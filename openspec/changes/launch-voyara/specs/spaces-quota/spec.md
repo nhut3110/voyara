@@ -14,7 +14,7 @@ The system SHALL create a space with validated name, inclusive date range, IANA 
 - **THEN** validation rejects the request without consuming a slot
 
 ### Requirement: Transactional ownership limit
-The system SHALL permit at most two owned non-deleted spaces per user, counting archived spaces and serializing quota checks for creation, restoration and ownership receipt in the database.
+The system SHALL permit at most ten owned non-deleted spaces per user, counting archived spaces and serializing quota checks for creation, restoration and ownership receipt in the database.
 
 #### Scenario: Concurrent creation
 - **GIVEN** a user owns one space
@@ -22,7 +22,7 @@ The system SHALL permit at most two owned non-deleted spaces per user, counting 
 - **THEN** at most one new space commits and the owned total is two
 
 #### Scenario: Shared membership
-- **GIVEN** a user owns two spaces
+- **GIVEN** a user owns ten spaces
 - **WHEN** they accept an otherwise valid invitation to another owner's space
 - **THEN** membership can succeed without increasing their owned count
 

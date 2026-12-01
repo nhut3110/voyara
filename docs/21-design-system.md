@@ -132,3 +132,7 @@ shadcn primitives; see [component sources](component-sources.md). No palette/typ
 ### Mobile refinement 2026-11-30
 
 Header64px, actions44px icon-first; bottom navigation5items gồm Settings và active icon pill. Settings tabs4columns với icon20px/short label, không wrap. Input, date, Radix Select và search/currency picker cùng48px; chevron20px cố định right14px/vertical center, reserved right44px. Khoảng cách label-control8px, field20px; optional cover/note dùng shadcn Collapsible. Retain16px mobile inputs and44px minimum targets.
+
+
+## Navigation performance contract
+Every route/data-loading change must include prefetch for safe navigation, an explicit scoped cache/invalidation policy and layout-matched skeleton loading. See AGENTS.md Navigation performance. Private authorization/credential/financial APIs remain no-store; public catalogs use explicit TTLs. Router/client caching must be scoped to the current session and refreshed after mutations/sign-out. Never prefetch state-changing routes. Skeletons use the existing shadcn primitive, semantic border/muted fills, one loading status, reduced motion, and no fake delay. Retain existing data during background refresh.

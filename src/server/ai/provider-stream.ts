@@ -1,16 +1,57 @@
+import { hasTechnicalAssistantPayload } from "@/lib/assistant-display";
 import { sanitizeProviderTextOutput } from "./proposal-normalizer";
 
-export type ProviderToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
-type Delta = { content?: unknown; reasoning?: unknown; reasoning_content?: unknown; tool_calls?: Array<{ index?: number; id?: string; function?: { name?: string; arguments?: string } }> };
+export type ProviderToolCall = {
+  id: string;
+  type: "function";
+  function: { name: string; arguments: string };
+};
+type Delta = {
+  content?: unknown;
+  reasoning?: unknown;
+  reasoning_content?: unknown;
+  tool_calls?: Array<{
+    index?: number;
+    id?: string;
+    function?: { name?: string; arguments?: string };
+  }>;
+};
 
 /** Bounded OpenAI-compatible SSE reader; handles arbitrary transport chunk boundaries. */
-export async function readProviderStream(response: Response, secret: string, onText: (text: string) => void, onThinking: () => void) {
+export async function readProviderStream(
+  response: Response,
+  secret: string,
+  onText: (text: string) => void,
+  onThinking: () => void,
+  onReasoning?: (text: string) => void,
+) {
   const reader = response.body?.getReader();
   if (!reader) throw new Error("AI_EMPTY_STREAM");
   const decoder = new TextDecoder();
-  let buffer = "", bytes = 0, raw = "", sent = 0, usage = 0, thinking = false, finished = false;
+  let buffer = "",
+    bytes = 0,
+    raw = "",
+    sent = 0,
+    usage = 0,
+    thinking = false,
+    finished = false;
+  let reasoningRaw = "",
+    reasoningSent = "";
+  const emitReasoning = (flush: boolean) => {
+    let end = flush
+      ? reasoningRaw.length
+      : Math.max(0, reasoningRaw.length - Math.max(96, secret.length + 8));
+    if (!flush) while (end > 0 && !/\s/.test(reasoningRaw[end - 1]!)) end--;
+    const safe = sanitizeProviderTextOutput(reasoningRaw.slice(0, end), [
+      secret,
+    ]);
+    if (safe.startsWith(reasoningSent))
+      onReasoning?.(safe.slice(reasoningSent.length));
+    reasoningSent = safe;
+  };
   const calls = new Map<number, ProviderToolCall>();
   const emitSafe = (flush: boolean) => {
+    if (hasTechnicalAssistantPayload(raw)) return;
     // Keep a suffix at least as long as the active key, and never emit part of a token.
     // This prevents a credential split across provider chunks from reaching the client.
     const hold = Math.max(96, secret.length + 8);
@@ -27,24 +68,61 @@ export async function readProviderStream(response: Response, secret: string, onT
     sent = end;
   };
   const consume = (event: string) => {
-    const data = event.split(/\r?\n/).filter(line => line.startsWith("data:")).map(line => line.slice(5).trimStart()).join("\n");
+    const data = event
+      .split(/\r?\n/)
+      .filter((line) => line.startsWith("data:"))
+      .map((line) => line.slice(5).trimStart())
+      .join("\n");
     if (!data) return;
-    if (data === "[DONE]") { finished = true; return; }
-    const frame = JSON.parse(data) as { error?: unknown; usage?: { total_tokens?: number }; choices?: Array<{ delta?: Delta }> };
+    if (data === "[DONE]") {
+      finished = true;
+      return;
+    }
+    const frame = JSON.parse(data) as {
+      error?: unknown;
+      usage?: { total_tokens?: number };
+      choices?: Array<{ delta?: Delta }>;
+    };
     if (frame.error) throw new Error("AI_STREAM_PROVIDER_ERROR");
-    if (typeof frame.usage?.total_tokens === "number") usage = frame.usage.total_tokens;
+    if (typeof frame.usage?.total_tokens === "number")
+      usage = frame.usage.total_tokens;
     const delta = frame.choices?.[0]?.delta;
     if (!delta) return;
-    if ((delta.reasoning || delta.reasoning_content) && !thinking) { thinking = true; onThinking(); }
-    if (typeof delta.content === "string") { raw += delta.content; if (raw.length > 32000) throw new Error("AI_STREAM_TOO_LARGE"); emitSafe(false); }
+    if ((delta.reasoning || delta.reasoning_content) && !thinking) {
+      thinking = true;
+      onThinking();
+    }
+    const reasoning = delta.reasoning_content ?? delta.reasoning;
+    if (typeof reasoning === "string" && onReasoning) {
+      reasoningRaw += reasoning;
+      if (reasoningRaw.length > 16000)
+        throw new Error("AI_REASONING_TOO_LARGE");
+      emitReasoning(false);
+    }
+    if (typeof delta.content === "string") {
+      raw += delta.content;
+      if (raw.length > 32000) throw new Error("AI_STREAM_TOO_LARGE");
+      emitSafe(false);
+    }
     for (const part of delta.tool_calls ?? []) {
       const index = part.index ?? 0;
-      if (!Number.isInteger(index) || index < 0 || index >= 1024) throw new Error("AI_STREAM_INVALID_TOOL");
-      const call = calls.get(index) ?? { id: "", type: "function" as const, function: { name: "", arguments: "" } };
+      if (!Number.isInteger(index) || index < 0 || index >= 1024)
+        throw new Error("AI_STREAM_INVALID_TOOL");
+      const call = calls.get(index) ?? {
+        id: "",
+        type: "function" as const,
+        function: { name: "", arguments: "" },
+      };
       if (part.id) call.id += part.id;
       if (part.function?.name) call.function.name += part.function.name;
-      if (part.function?.arguments) call.function.arguments += part.function.arguments;
-      if (call.function.arguments.length > 65536 || call.function.name.length > 200 || call.id.length > 256) throw new Error("AI_STREAM_INVALID_TOOL");
+      if (part.function?.arguments)
+        call.function.arguments += part.function.arguments;
+      if (
+        call.function.arguments.length > 65536 ||
+        call.function.name.length > 200 ||
+        call.id.length > 256
+      )
+        throw new Error("AI_STREAM_INVALID_TOOL");
       calls.set(index, call);
     }
   };
@@ -65,6 +143,16 @@ export async function readProviderStream(response: Response, secret: string, onT
     if (buffer.trim()) consume(buffer);
     if (!finished) throw new Error("AI_STREAM_INCOMPLETE");
     emitSafe(true);
-    return { content: sanitizeProviderTextOutput(raw, [secret]), toolCalls: [...calls.entries()].sort((a,b)=>a[0]-b[0]).map(([,call])=>call), usage };
-  } finally { reader.releaseLock(); }
+    emitReasoning(true);
+    return {
+      reasoning: sanitizeProviderTextOutput(reasoningRaw, [secret]),
+      content: sanitizeProviderTextOutput(raw, [secret]),
+      toolCalls: [...calls.entries()]
+        .sort((a, b) => a[0] - b[0])
+        .map(([, call]) => call),
+      usage,
+    };
+  } finally {
+    reader.releaseLock();
+  }
 }

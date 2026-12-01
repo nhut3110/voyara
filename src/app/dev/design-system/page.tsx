@@ -1,3 +1,4 @@
+import { TripsPageSkeleton, NewTripPageSkeleton } from "@/components/shared/trip-page-skeletons";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PRIVATE_ROUTE_METADATA } from "@/lib/metadata";
@@ -20,10 +21,12 @@ export default async function DesignSystemGalleryPage({
 }) {
   guardDesignSystemGalleryRoute(process.env.NODE_ENV, notFound);
   const { preview } = await searchParams;
+  if (preview === "trips-loading") return <TripsPageSkeleton />;
+  if (preview === "trip-loading") return <NewTripPageSkeleton />;
   if (preview === "space")
     return (
-      <main id="main-content" className="mx-auto max-w-[640px] px-4 py-8">
-        <CreateSpaceWizardClient ownedCount={0} ownedLimit={2} />
+      <main id="main-content" className="mx-auto max-w-4xl px-4 py-8 sm:px-8">
+        <CreateSpaceWizardClient ownedCount={0} ownedLimit={10} />
       </main>
     );
   if (preview === "expense") {

@@ -13,7 +13,7 @@ Tham khảo TravelSpend về ghi nhanh, ngân sách, quy đổi và biểu đồ
 - User có tài khoản và danh sách space sở hữu/được mời, phân biệt rõ vai trò.
 - Space đại diện một chuyến đi hoặc một sổ chi tiêu du lịch: tên, ảnh bìa, mô tả, khoảng ngày, múi giờ IANA, quốc gia/điểm đến, home currency, danh sách trip currencies, tiền tệ giao dịch mặc định và ngân sách tùy chọn.
 - Một space có một owner; partner nhận vai trò editor hoặc viewer. Owner không có nghĩa là quản trị toàn hệ thống.
-- Mỗi user sở hữu tối đa **hai space chưa bị xóa**, tính cả space archived. Tham gia space người khác không tiêu hao quota sở hữu. Việc khôi phục hoặc nhận chuyển quyền sở hữu cũng phải kiểm tra quota.
+- Mỗi user sở hữu tối đa **mười space chưa bị xóa**, tính cả space archived. Tham gia space người khác không tiêu hao quota sở hữu. Việc khôi phục hoặc nhận chuyển quyền sở hữu cũng phải kiểm tra quota.
 - Khoản chi thuộc một space; ghi người tạo, người chi (chọn thành viên hoặc tên tự nhập), ngày thanh toán thực tế, stage chuẩn bị/trong/sau chuyến đi, category, tên, tiền gốc linh hoạt (kể cả home không cần FX), tiền home đã xác định, nguồn FX, note optional và tối đa một memory image.
 - AI có ba mode: inherit (dùng default provider server env khi space chưa cấu hình), custom (owner nhập URL/key, test và chọn model), disabled. Dùng default là free đối với user, giới hạn1request/5giây/account; operator vẫn chịu phí upstream. Mặc định chỉ owner được sử dụng; editor cần owner opt-in. Custom lỗi không tự fallback sang free. Xem docs16 và07.
 

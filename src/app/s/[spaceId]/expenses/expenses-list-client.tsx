@@ -66,18 +66,27 @@ export function ExpensesListClient({
   const [currency, setCurrency] = React.useState<string>(initialCurrency);
   const [query, setQuery] = React.useState<string>(initialQuery);
   const [filtersOpen, setFiltersOpen] = React.useState(
-    initialCategory !== "all" || initialCurrency !== "all"
+    initialStage !== "all" || initialCategory !== "all" || initialCurrency !== "all"
   );
 
   const [items, setItems] = React.useState<ExpenseRowItem[]>(initialItems);
   const [nextCursor, setNextCursor] = React.useState<string | null>(
     initialNextCursor
   );
+  // Apply refreshed cached data without resetting active local filters.
+  const [previousInitialItems, setPreviousInitialItems] = React.useState(initialItems);
+  if (previousInitialItems !== initialItems) {
+    setPreviousInitialItems(initialItems);
+    if (stage === initialStage && category === initialCategory && currency === initialCurrency && query === initialQuery) {
+      setItems(initialItems);
+      setNextCursor(initialNextCursor);
+    }
+  }
   const [loading, setLoading] = React.useState(false);
   const requestSequence = React.useRef(0);
 
   const secondaryFilterCount =
-    (category !== "all" ? 1 : 0) + (currency !== "all" ? 1 : 0);
+    (stage !== "all" ? 1 : 0) + (category !== "all" ? 1 : 0) + (currency !== "all" ? 1 : 0);
   const hasActiveFilter =
     stage !== "all" || secondaryFilterCount > 0 || query.trim() !== "";
 
@@ -171,8 +180,6 @@ export function ExpensesListClient({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2.5">
-        <ExpenseStageFilter value={stage} onChange={setStage} />
-
         <search className="flex flex-col gap-2.5">
           <div className="flex items-center gap-2">
             <div className="relative flex-1">
@@ -213,6 +220,7 @@ export function ExpensesListClient({
 
           {filtersOpen && (
             <div className="liquid-card animate-fade-up grid grid-cols-2 gap-2.5 rounded-2xl p-3">
+              <ExpenseStageFilter value={stage} onChange={setStage} className="col-span-2" />
               <Select value={category} onValueChange={setCategory}>
                 <SelectTrigger aria-label={t("categoryLabel")}>
                   <SelectValue placeholder={t("allCategories")} />

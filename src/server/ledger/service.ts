@@ -401,12 +401,13 @@ export async function previewExpenseForSpace(params: {
   return resolved;
 }
 
-export async function createExpenseInSpace(params: {
+export async function prepareExpenseCreate(params: {
   accessToken: string;
   userId: string;
   spaceId: string;
   idempotencyKey: string;
   rawPayloadForHash: string;
+  space?: Awaited<ReturnType<typeof getAuthorizedSpaceDetail>>;
   input: {
     title: string;
     category_slug: string;
@@ -427,7 +428,7 @@ export async function createExpenseInSpace(params: {
     note?: string | null;
   };
 }) {
-  const space = await getAuthorizedSpaceDetail({
+  const space = params.space ?? await getAuthorizedSpaceDetail({
     accessToken: params.accessToken,
     userId: params.userId,
     spaceId: params.spaceId,
@@ -471,8 +472,7 @@ export async function createExpenseInSpace(params: {
     expenseDate: params.input.expense_date,
   });
 
-  const supabase = createUserSupabaseClient(params.accessToken);
-  const { data, error } = await supabase.rpc("rpc_create_expense", {
+  return {
     p_idempotency_key: params.idempotencyKey,
     p_payload_hash: sha256Hex(params.rawPayloadForHash),
     p_space_id: params.spaceId,
@@ -497,11 +497,14 @@ export async function createExpenseInSpace(params: {
     p_accept_stale:
       fxInput.mode === "api_quote" ? Boolean(fxInput.acceptStale) : false,
     p_attachment_id: params.input.attachment_id ?? null,
-  });
+  };
+}
 
-  if (error) {
-    throw new Error(error.message);
-  }
+export async function createExpenseInSpace(params: Parameters<typeof prepareExpenseCreate>[0]) {
+  const args = await prepareExpenseCreate(params);
+  const supabase = createUserSupabaseClient(params.accessToken);
+  const { data, error } = await supabase.rpc("rpc_create_expense", args);
+  if (error) throw new Error(error.message);
   return data;
 }
 

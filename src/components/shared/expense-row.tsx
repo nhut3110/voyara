@@ -1,11 +1,10 @@
 "use client";
 
-import * as React from "react";
 import Link from "next/link";
 import { Image as ImageIcon } from "lucide-react";
 import { CategoryIcon } from "@/components/shared/category-icon";
 import { MoneyDisplay } from "@/components/shared/money-display";
-import type { OnlineMember } from "@/components/shared/space-collaboration";
+import { useOnlineMembers } from "@/components/shared/space-collaboration";
 import { getCategoryLabel } from "@/lib/catalogs";
 import { useAppLocale, useAppTranslations } from "@/i18n/client";
 import { cn } from "@/lib/utils";
@@ -40,22 +39,8 @@ export function ExpenseRow({
   const locale = useAppLocale();
   const tCommon = useAppTranslations("common");
   const tCollab = useAppTranslations("collab");
-  const [activeEditor, setActiveEditor] = React.useState<string | null>(null);
-
-  React.useEffect(() => {
-    const onPresence = (event: Event) => {
-      const detail = (
-        event as CustomEvent<{ spaceId?: string; members?: OnlineMember[] }>
-      ).detail;
-      if (!detail || detail.spaceId !== expense.space_id) return;
-      const match = detail.members?.find(
-        (m) => m.editing_expense_id === expense.id
-      );
-      setActiveEditor(match ? match.display_name : null);
-    };
-    window.addEventListener("voyara:presence", onPresence);
-    return () => window.removeEventListener("voyara:presence", onPresence);
-  }, [expense.id, expense.space_id]);
+  const members = useOnlineMembers(expense.space_id);
+  const activeEditor = members.find((member) => member.editing_expense_id === expense.id)?.display_name ?? null;
 
   const catLabel = getCategoryLabel(expense.category_slug, locale);
   const isCrossCurrency =

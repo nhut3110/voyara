@@ -1,0 +1,31 @@
+name = "voyara-ai"
+main = "../../.ai-worker/cloudflare.mjs"
+compatibility_date = "2026-11-30"
+compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
+workers_dev = true
+preview_urls = false
+
+[vars]
+NODE_ENV = "production"
+APP_ENV = "production"
+VOYARA_AI_WORKER_PROCESS = "true"
+AI_WORKER_PROVIDER_TIMEOUT_MS = "180000"
+AI_WORKER_TURN_TIMEOUT_MS = "720000"
+
+[observability]
+enabled = true
+head_sampling_rate = 0.1
+
+[triggers]
+crons = ["* * * * *"]
+
+[[queues.producers]]
+binding = "AI_QUEUE"
+queue = "voyara-ai-jobs"
+
+[[queues.consumers]]
+queue = "voyara-ai-jobs"
+max_batch_size = 1
+max_batch_timeout = 1
+max_concurrency = 1
+max_retries = 3

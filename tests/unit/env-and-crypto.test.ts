@@ -227,3 +227,19 @@ describe("Versioned AES-256-GCM, recovery HMAC, and cursor signing", () => {
     expect(() => verifyOpaqueCursor(signingKey, token, "space-a", "f2")).toThrow();
   });
 });
+
+describe("AI compute credential isolation", () => {
+  it("does not require or expose web auth/invite/MFA roots or elevated Supabase keys", () => {
+    const raw = makeValidRawServerEnv();
+    for (const key of Object.keys(raw)) {
+      if (/^(AUTH_SESSION_|INVITE_CONTEXT_|MFA_RECOVERY_|SUPABASE_SECRET_KEY)/.test(key)) delete raw[key];
+    }
+    expect(() => loadServerEnv(raw)).toThrow();
+    const worker = loadServerEnv({...raw,VOYARA_AI_WORKER_PROCESS:"true"});
+    expect(worker.supabaseSecretKey).toBe("");
+    expect(Object.keys(worker.sessionKeyRing.keys)).toHaveLength(0);
+    expect(Object.keys(worker.inviteContextKeyRing.keys)).toHaveLength(0);
+    expect(Object.keys(worker.mfaRecoveryPepperRing.keys)).toHaveLength(0);
+    expect(() => encryptWithKeyRing(worker.sessionKeyRing,"not allowed","auth-session")).toThrow();
+  });
+});

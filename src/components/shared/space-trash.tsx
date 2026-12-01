@@ -3,6 +3,8 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { ChevronDown, Trash2 } from "lucide-react";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Button } from "@/components/ui/button";
 import { useAppLocale } from "@/i18n/client";
 import { apiFetch } from "@/lib/api-client";
@@ -43,14 +45,21 @@ export function SpaceTrash({
   };
 
   return (
-    <section aria-labelledby="space-trash-title" className="space-y-3">
-      <h2 id="space-trash-title" className="text-base font-semibold">
-        {isEn ? "Recently deleted" : "Đã xóa gần đây"}
-      </h2>
+    <Collapsible>
+      <CollapsibleTrigger asChild>
+        <Button variant="ghost" className="group -ml-2 min-h-11 gap-2 rounded-lg px-2 text-muted-foreground">
+          <Trash2 className="size-4" aria-hidden="true" />
+          <span>{isEn ? "Recently deleted" : "Đã xóa gần đây"}</span>
+          <span className="text-xs tabular-nums">({spaces.length})</span>
+          <ChevronDown className="ml-1 size-4 transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" />
+        </Button>
+      </CollapsibleTrigger>
+      <CollapsibleContent className="pt-3">
+      <section aria-label={isEn ? "Recently deleted" : "Đã xóa gần đây"} className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
       {spaces.map((space) => (
         <div
           key={space.id}
-          className="liquid-card flex flex-wrap items-center justify-between gap-4 rounded-2xl p-4"
+          className="flex flex-wrap items-center justify-between gap-3 p-4"
         >
           <div>
             <h3 className="font-medium text-foreground">{space.name}</h3>
@@ -65,7 +74,7 @@ export function SpaceTrash({
             variant="outline"
             disabled={busy !== null}
             onClick={() => void restore(space.id)}
-            className="rounded-full"
+            className="min-h-11 rounded-lg"
           >
             {busy === space.id
               ? isEn
@@ -77,6 +86,8 @@ export function SpaceTrash({
           </Button>
         </div>
       ))}
-    </section>
+      </section>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }

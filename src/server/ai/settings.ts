@@ -1,12 +1,24 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { getServerEnv } from "@/server/env";
-import { getPrivatePgPool, withPrivateTransaction } from "@/server/db/private-pg";
+import {
+  getPrivatePgPool,
+  withPrivateTransaction,
+} from "@/server/db/private-pg";
 import { getAuthorizedSpaceDetail } from "@/server/spaces/service";
-import { validateApprovedProviderBaseUrl } from "@/server/ai/provider-url";
+import { validateCustomProviderBaseUrl } from "@/server/ai/provider-url";
 import { sanitizeProviderTextOutput } from "@/server/ai/proposal-normalizer";
-import { sha256Hex } from "@/server/security/crypto";
 import { AppError } from "@/server/http/api-response";
-import { isSuccessfulToolProbe, readProbeJson } from "@/server/ai/provider-probe";
+import {
+  sealAiCredential,
+  openAiCredential,
+  fingerprintAiCredential,
+} from "./credential-envelope";
+import { fetchAiProvider } from "./provider-fetch";
+import {
+  isSuccessfulToolProbe,
+  readProbeJson,
+} from "@/server/ai/provider-probe";
 
 export interface ResolvedSpaceAiRuntime {
   mode: "inherit" | "custom" | "disabled";
@@ -51,7 +63,7 @@ export async function resolveSpaceAiStatus(params: {
        credential_version
      FROM public.space_ai_settings
      WHERE space_id = $1`,
-    [params.spaceId]
+    [params.spaceId],
   );
 
   const row = settingsRes.rows[0] as
@@ -157,7 +169,11 @@ export async function resolveSpaceAiStatus(params: {
     providerRegistryId = row.provider_registry_id;
   } else {
     source = "platform_default";
-    if (!env.aiDefault.enabled || !env.aiDefault.baseUrl || !env.aiDefault.model) {
+    if (
+      !env.aiDefault.enabled ||
+      !env.aiDefault.baseUrl ||
+      !env.aiDefault.model
+    ) {
       return {
         mode: "inherit",
         available: false,
@@ -183,7 +199,7 @@ export async function resolveSpaceAiStatus(params: {
   const consentRes = await pool.query(
     `SELECT 1 FROM private.ai_provider_consents
      WHERE user_id = $1 AND space_id = $2 AND provider_origin = $3`,
-    [params.userId, params.spaceId, providerOrigin]
+    [params.userId, params.spaceId, providerOrigin],
   );
 
   return {
@@ -221,7 +237,7 @@ export async function recordUserAiProviderConsent(params: {
      ) VALUES ($1, $2, $3, 'v1', now())
      ON CONFLICT (user_id, space_id, provider_origin) DO UPDATE
        SET consented_at = now()`,
-    [params.userId, params.spaceId, params.providerOrigin]
+    [params.userId, params.spaceId, params.providerOrigin],
   );
 }
 
@@ -247,10 +263,21 @@ export async function testCandidateAiProvider(params: {
     });
   }
 
+  const probeBudget = await getPrivatePgPool().query(
+    "SELECT allowed FROM private.consume_rate_limit($1,15,60)",
+    [`ai-probe:${params.userId}`],
+  );
+  if (!probeBudget.rows[0]?.allowed)
+    throw new AppError({
+      code: "RATE_LIMITED",
+      message: "Bạn kiểm tra provider quá nhanh. Vui lòng thử lại sau ít giây.",
+      status: 429,
+      retryAfterSeconds: 60,
+    });
   const env = getServerEnv();
-  const approved = validateApprovedProviderBaseUrl(
+  const approved = validateCustomProviderBaseUrl(
     params.baseUrl,
-    env.aiRegistry
+    env.aiRegistry,
   );
   const candidateKey = params.apiKey.trim();
   if (candidateKey.length < 8 || candidateKey.length > 512) {
@@ -266,7 +293,7 @@ export async function testCandidateAiProvider(params: {
   const timer = setTimeout(() => ctrl.abort(), 8000);
   let modelsJson: unknown;
   try {
-    const res = await fetch(`${approved.canonicalBaseUrl}/models`, {
+    const res = await fetchAiProvider(`${approved.canonicalBaseUrl}/models`, {
       method: "GET",
       headers: {
         Authorization: `Bearer ${candidateKey}`,
@@ -275,7 +302,6 @@ export async function testCandidateAiProvider(params: {
       signal: ctrl.signal,
       cache: "no-store",
     });
-    clearTimeout(timer);
     if (res.status === 401 || res.status === 403) {
       throw new AppError({
         code: "AI_PROVIDER_AUTH_FAILED",
@@ -290,15 +316,8 @@ export async function testCandidateAiProvider(params: {
         status: 502,
       });
     }
-    const text = await res.text();
-    if (Buffer.byteLength(text, "utf8") > 1_048_576) {
-      throw new AppError({
-        code: "AI_PROVIDER_RESPONSE_TOO_LARGE",
-        message: "Danh sách model từ provider vượt giới hạn 1 MiB.",
-        status: 502,
-      });
-    }
-    modelsJson = JSON.parse(text);
+    modelsJson = await readProbeJson(res, 1_048_576);
+    clearTimeout(timer);
   } catch (err) {
     clearTimeout(timer);
     if (err instanceof AppError) throw err;
@@ -315,12 +334,7 @@ export async function testCandidateAiProvider(params: {
 
   const sanitizedModels = rawData
     .map((m) => (typeof m?.id === "string" ? m.id.trim() : ""))
-    .filter(
-      (id) =>
-        id.length > 0 &&
-        id.length <= 200 &&
-        !/[<>\s]/.test(id)
-    )
+    .filter((id) => id.length > 0 && id.length <= 200 && !/[<>\s]/.test(id))
     .slice(0, 500)
     .map((id) => sanitizeProviderTextOutput(id, [candidateKey]));
 
@@ -345,9 +359,9 @@ export async function testCandidateAiProvider(params: {
     }
 
     const probeCtrl = new AbortController();
-    const probeTimer = setTimeout(() => probeCtrl.abort(), 12_000);
+    const probeTimer = setTimeout(() => probeCtrl.abort(), 30_000);
     try {
-      const probeRes = await fetch(
+      const probeRes = await fetchAiProvider(
         `${approved.canonicalBaseUrl}/chat/completions`,
         {
           method: "POST",
@@ -357,7 +371,8 @@ export async function testCandidateAiProvider(params: {
           },
           body: JSON.stringify({
             model: selected,
-            max_tokens: 64,
+            max_tokens: 512,
+            stream: false,
             messages: [
               {
                 role: "user",
@@ -379,12 +394,15 @@ export async function testCandidateAiProvider(params: {
                 },
               },
             ],
-            tool_choice: { type: "function", function: { name: "get_space_context" } },
+            tool_choice: {
+              type: "function",
+              function: { name: "get_space_context" },
+            },
           }),
           redirect: "error",
           signal: probeCtrl.signal,
           cache: "no-store",
-        }
+        },
       );
       if (!probeRes.ok) {
         throw new AppError({
@@ -395,7 +413,13 @@ export async function testCandidateAiProvider(params: {
         });
       }
       const probeJson = await readProbeJson(probeRes);
-      if (!isSuccessfulToolProbe(probeJson)) throw new AppError({ code: "AI_TOOL_PROBE_FAILED", message: "Model có phản hồi nhưng không trả tool call hợp lệ. Hãy chọn model hỗ trợ function calling.", status: 422 });
+      if (!isSuccessfulToolProbe(probeJson))
+        throw new AppError({
+          code: "AI_TOOL_PROBE_FAILED",
+          message:
+            "Model có phản hồi nhưng không trả tool call hợp lệ. Hãy chọn model hỗ trợ function calling.",
+          status: 422,
+        });
       clearTimeout(probeTimer);
     } catch (err) {
       clearTimeout(probeTimer);
@@ -425,8 +449,8 @@ export async function testCandidateAiProvider(params: {
         approved.providerRegistryId,
         approved.canonicalBaseUrl,
         selected,
-        sha256Hex(candidateKey),
-      ]
+        fingerprintAiCredential(candidateKey),
+      ],
     );
     proofId = ins.rows[0].id as string;
   }
@@ -452,6 +476,8 @@ export async function saveOwnerSpaceAiSettings(params: {
       }
     | {
         mode: "custom";
+        provider_name?: string;
+        profile_id?: string;
         base_url: string;
         api_key: string;
         model_id: string;
@@ -478,14 +504,27 @@ export async function saveOwnerSpaceAiSettings(params: {
   const input = params.input;
   const dailyLimit = Math.min(
     Math.max(input.daily_turn_limit ?? 100, 1),
-    env.aiLimits.dailyTurnLimitPerSpace
+    env.aiLimits.dailyTurnLimitPerSpace,
   );
 
   if (input.mode !== "custom") {
     return withPrivateTransaction(async (client) => {
+      const lockedSpace = await client.query(
+        "SELECT owner_id,status FROM public.spaces WHERE id=$1 AND deleted_at IS NULL FOR UPDATE",
+        [params.spaceId],
+      );
+      if (
+        lockedSpace.rows[0]?.owner_id !== params.userId ||
+        lockedSpace.rows[0]?.status !== "active"
+      )
+        throw new AppError({
+          code: "FORBIDDEN",
+          message: "Không có quyền sửa cấu hình AI.",
+          status: 403,
+        });
       const cur = await client.query(
         `SELECT version FROM public.space_ai_settings WHERE space_id = $1 FOR UPDATE`,
-        [params.spaceId]
+        [params.spaceId],
       );
       const curVer = Number(cur.rows[0]?.version ?? 1);
       if (cur.rowCount === 1 && curVer !== input.expected_version) {
@@ -496,18 +535,6 @@ export async function saveOwnerSpaceAiSettings(params: {
         });
       }
 
-      if (input.mode === "disabled") {
-        const oldCred = await client.query(
-          `DELETE FROM private.ai_credentials WHERE space_id = $1 RETURNING vault_secret_id`,
-          [params.spaceId]
-        );
-        if (oldCred.rows[0]?.vault_secret_id) {
-          await client.query(`SELECT private.vault_delete_secret($1)`, [
-            oldCred.rows[0].vault_secret_id,
-          ]);
-        }
-      }
-
       const up = await client.query(
         `INSERT INTO public.space_ai_settings (
            space_id, mode, allow_editors, daily_turn_limit, key_present, version, updated_at
@@ -516,24 +543,37 @@ export async function saveOwnerSpaceAiSettings(params: {
            SET mode = $2,
                allow_editors = $3,
                daily_turn_limit = $4,
-               key_present = CASE WHEN $2 = 'disabled' THEN false ELSE public.space_ai_settings.key_present END,
+               key_present = public.space_ai_settings.key_present,
                version = public.space_ai_settings.version + 1,
                updated_at = now()
          RETURNING mode, allow_editors, daily_turn_limit, version, key_present`,
-        [params.spaceId, input.mode, input.allow_editors, dailyLimit]
+        [params.spaceId, input.mode, input.allow_editors, dailyLimit],
       );
       return up.rows[0];
     });
   }
 
   const customInput = input;
-  const approved = validateApprovedProviderBaseUrl(
+  const approved = validateCustomProviderBaseUrl(
     customInput.base_url,
-    env.aiRegistry
+    env.aiRegistry,
   );
   const candidateKey = customInput.api_key.trim();
 
   return withPrivateTransaction(async (client) => {
+    const lockedSpace = await client.query(
+      "SELECT owner_id,status FROM public.spaces WHERE id=$1 AND deleted_at IS NULL FOR UPDATE",
+      [params.spaceId],
+    );
+    if (
+      lockedSpace.rows[0]?.owner_id !== params.userId ||
+      lockedSpace.rows[0]?.status !== "active"
+    )
+      throw new AppError({
+        code: "FORBIDDEN",
+        message: "Không có quyền sửa cấu hình AI.",
+        status: 403,
+      });
     const proofRes = await client.query(
       `SELECT *
        FROM private.ai_connection_proofs
@@ -541,7 +581,7 @@ export async function saveOwnerSpaceAiSettings(params: {
          AND space_id = $2
          AND actor_user_id = $3
          AND expires_at > now()`,
-      [customInput.proof_id, params.spaceId, params.userId]
+      [customInput.proof_id, params.spaceId, params.userId],
     );
     if (proofRes.rowCount !== 1) {
       throw new AppError({
@@ -555,7 +595,7 @@ export async function saveOwnerSpaceAiSettings(params: {
     if (
       proof.canonical_base_url !== approved.canonicalBaseUrl ||
       proof.model_id !== customInput.model_id.trim() ||
-      proof.key_fingerprint !== sha256Hex(candidateKey)
+      proof.key_fingerprint !== fingerprintAiCredential(candidateKey)
     ) {
       throw new AppError({
         code: "AI_PROOF_MISMATCH",
@@ -567,7 +607,7 @@ export async function saveOwnerSpaceAiSettings(params: {
 
     const cur = await client.query(
       `SELECT version FROM public.space_ai_settings WHERE space_id = $1 FOR UPDATE`,
-      [params.spaceId]
+      [params.spaceId],
     );
     if (
       cur.rowCount === 1 &&
@@ -585,14 +625,24 @@ export async function saveOwnerSpaceAiSettings(params: {
        FROM private.ai_credentials
        WHERE space_id = $1
        FOR UPDATE`,
-      [params.spaceId]
+      [params.spaceId],
     );
-    const oldVaultId = (oldCredRes.rows[0]?.vault_secret_id as string | null) ?? null;
-    const nextCredVersion = Number(oldCredRes.rows[0]?.credential_version ?? 0) + 1;
+    const oldVaultId =
+      (oldCredRes.rows[0]?.vault_secret_id as string | null) ?? null;
+    const nextCredVersion =
+      Number(oldCredRes.rows[0]?.credential_version ?? 0) + 1;
 
     const secretIns = await client.query(
       `SELECT private.vault_store_secret($1, $2) AS id`,
-      [candidateKey, `space_ai_${params.spaceId}_v${nextCredVersion}`]
+      [
+        sealAiCredential(candidateKey, {
+          ownerId: params.userId,
+          spaceId: params.spaceId,
+          baseUrl: approved.canonicalBaseUrl,
+          modelId: customInput.model_id.trim(),
+        }),
+        `space_ai_${params.spaceId}_v${nextCredVersion}`,
+      ],
     );
     const newVaultSecretId = secretIns.rows[0].id as string;
 
@@ -605,11 +655,13 @@ export async function saveOwnerSpaceAiSettings(params: {
              credential_version = $3,
              created_by = $4,
              rotated_at = now()`,
-      [params.spaceId, newVaultSecretId, nextCredVersion, params.userId]
+      [params.spaceId, newVaultSecretId, nextCredVersion, params.userId],
     );
 
     if (oldVaultId) {
-      await client.query(`SELECT private.vault_delete_secret($1)`, [oldVaultId]);
+      await client.query(`SELECT private.vault_delete_secret($1)`, [
+        oldVaultId,
+      ]);
     }
 
     const up = await client.query(
@@ -638,12 +690,86 @@ export async function saveOwnerSpaceAiSettings(params: {
         customInput.allow_editors,
         dailyLimit,
         nextCredVersion,
-      ]
+      ],
     );
 
-    await client.query(`DELETE FROM private.ai_connection_proofs WHERE id = $1`, [
-      customInput.proof_id,
-    ]);
+    const label = (
+      customInput.provider_name?.trim() ||
+      `${new URL(approved.canonicalBaseUrl).hostname} · ${customInput.model_id}`
+    ).slice(0, 64);
+    const currentProfile = await client.query(
+      `SELECT id,vault_secret_id FROM private.ai_provider_profiles WHERE space_id=$1 AND owner_id=$2 AND ${customInput.profile_id ? "id=$3::uuid" : "label=$3"} FOR UPDATE`,
+      [params.spaceId, params.userId, customInput.profile_id || label],
+    );
+    if (customInput.profile_id && currentProfile.rowCount !== 1)
+      throw new AppError({
+        code: "NOT_FOUND",
+        message: "Provider không tồn tại.",
+        status: 404,
+      });
+    if (!currentProfile.rowCount) {
+      const count = await client.query(
+        "SELECT count(*)::int AS n FROM private.ai_provider_profiles WHERE space_id=$1",
+        [params.spaceId],
+      );
+      if (count.rows[0].n >= 10)
+        throw new AppError({
+          code: "AI_PROVIDER_LIMIT",
+          message: "Tối đa 10 provider mỗi space.",
+          status: 422,
+        });
+    }
+    const profileSecret = await client.query(
+      "SELECT private.vault_store_secret($1,$2) AS id",
+      [
+        sealAiCredential(candidateKey, {
+          ownerId: params.userId,
+          spaceId: params.spaceId,
+          baseUrl: approved.canonicalBaseUrl,
+          modelId: customInput.model_id.trim(),
+        }),
+        `ai_profile_${params.spaceId}_${randomUUID()}`,
+      ],
+    );
+    if (currentProfile.rowCount) {
+      await client.query(
+        "UPDATE private.ai_provider_profiles SET label=$1,base_url=$2,model_id=$3,vault_secret_id=$4,updated_at=now() WHERE id=$5",
+        [
+          label,
+          approved.canonicalBaseUrl,
+          customInput.model_id.trim(),
+          profileSecret.rows[0].id,
+          currentProfile.rows[0].id,
+        ],
+      );
+      await client.query("SELECT private.vault_delete_secret($1)", [
+        currentProfile.rows[0].vault_secret_id,
+      ]);
+    } else
+      await client.query(
+        "INSERT INTO private.ai_provider_profiles(space_id,owner_id,label,base_url,model_id,vault_secret_id) VALUES($1,$2,$3,$4,$5,$6)",
+        [
+          params.spaceId,
+          params.userId,
+          label,
+          approved.canonicalBaseUrl,
+          customInput.model_id.trim(),
+          profileSecret.rows[0].id,
+        ],
+      );
+
+    const activeProfile = await client.query(
+      "SELECT id FROM private.ai_provider_profiles WHERE space_id=$1 AND owner_id=$2 AND label=$3",
+      [params.spaceId, params.userId, label],
+    );
+    await client.query(
+      "UPDATE public.space_ai_settings SET active_profile_id=$1 WHERE space_id=$2",
+      [activeProfile.rows[0].id, params.spaceId],
+    );
+    await client.query(
+      `DELETE FROM private.ai_connection_proofs WHERE id = $1`,
+      [customInput.proof_id],
+    );
 
     return up.rows[0];
   });
@@ -681,23 +807,33 @@ export async function getOwnerSpaceAiSettings(params: {
        quota_daily_tokens,
        daily_turn_limit,
        last_tested_at,
+       active_profile_id,
        key_present,
        version
      FROM public.space_ai_settings
      WHERE space_id = $1`,
-    [params.spaceId]
+    [params.spaceId],
   );
 
+  const profiles = await pool.query(
+    "SELECT id,label,base_url,model_id,updated_at FROM private.ai_provider_profiles WHERE space_id=$1 AND owner_id=$2 ORDER BY updated_at DESC",
+    [params.spaceId, params.userId],
+  );
   const row = res.rows[0] ?? null;
   return {
-    mode: (row?.mode as "inherit" | "custom" | "disabled" | undefined) ?? "inherit",
+    profiles: profiles.rows,
+    active_profile_id: row?.active_profile_id ?? null,
+    mode:
+      (row?.mode as "inherit" | "custom" | "disabled" | undefined) ?? "inherit",
     provider_registry_id: (row?.provider_registry_id as string | null) ?? null,
     base_url: (row?.base_url as string | null) ?? null,
     selected_model_id: (row?.selected_model_id as string | null) ?? null,
     allow_editors: Boolean(row?.allow_editors),
-    auto_execute: row?.auto_execute === true,
+    auto_execute: row?.auto_execute !== false,
     quota_enabled: row?.quota_enabled === true,
-    quota_daily_tokens: Number(row?.quota_daily_tokens ?? env.aiLimits.dailyTokenLimitPerSpace),
+    quota_daily_tokens: Number(
+      row?.quota_daily_tokens ?? env.aiLimits.dailyTokenLimitPerSpace,
+    ),
     daily_turn_limit: Number(row?.daily_turn_limit ?? 100),
     last_tested_at: row?.last_tested_at
       ? new Date(row.last_tested_at as Date).toISOString()
@@ -732,9 +868,22 @@ export async function removeOwnerSpaceAiCredential(params: {
   }
 
   return withPrivateTransaction(async (client) => {
+    const lockedSpace = await client.query(
+      "SELECT owner_id,status FROM public.spaces WHERE id=$1 AND deleted_at IS NULL FOR UPDATE",
+      [params.spaceId],
+    );
+    if (
+      lockedSpace.rows[0]?.owner_id !== params.userId ||
+      lockedSpace.rows[0]?.status !== "active"
+    )
+      throw new AppError({
+        code: "FORBIDDEN",
+        message: "Không có quyền sửa cấu hình AI.",
+        status: 403,
+      });
     const oldCred = await client.query(
       `DELETE FROM private.ai_credentials WHERE space_id = $1 RETURNING vault_secret_id`,
-      [params.spaceId]
+      [params.spaceId],
     );
     if (oldCred.rows[0]?.vault_secret_id) {
       await client.query(`SELECT private.vault_delete_secret($1)`, [
@@ -755,8 +904,126 @@ export async function removeOwnerSpaceAiCredential(params: {
              version = public.space_ai_settings.version + 1,
              updated_at = now()
        RETURNING mode, key_present, version`,
-      [params.spaceId]
+      [params.spaceId],
     );
     return up.rows[0];
+  });
+}
+
+export async function manageOwnerAiProfile(params: {
+  accessToken: string;
+  userId: string;
+  spaceId: string;
+  profileId: string;
+  action: "activate" | "delete";
+  expectedVersion: number;
+  allowEditors: boolean;
+}) {
+  const space = await getAuthorizedSpaceDetail(params);
+  if (space.role !== "owner" || space.status !== "active")
+    throw new AppError({
+      code: "FORBIDDEN",
+      message: "Chỉ owner được sửa provider.",
+      status: 403,
+    });
+  const pool = getPrivatePgPool();
+  if (params.action === "delete") {
+    return withPrivateTransaction(async (client) => {
+      const owner = await client.query(
+        "SELECT owner_id FROM public.spaces WHERE id=$1 FOR UPDATE",
+        [params.spaceId],
+      );
+      if (owner.rows[0]?.owner_id !== params.userId)
+        throw new AppError({
+          code: "FORBIDDEN",
+          message: "Không có quyền.",
+          status: 403,
+        });
+      const settings = await client.query(
+        "SELECT version,active_profile_id FROM public.space_ai_settings WHERE space_id=$1 FOR UPDATE",
+        [params.spaceId],
+      );
+      if (Number(settings.rows[0]?.version ?? 1) !== params.expectedVersion)
+        throw new AppError({
+          code: "VERSION_CONFLICT",
+          message: "Cấu hình vừa đổi. Tải lại và thử lại.",
+          status: 409,
+        });
+      if (settings.rows[0]?.active_profile_id === params.profileId) {
+        const old = await client.query(
+          "DELETE FROM private.ai_credentials WHERE space_id=$1 RETURNING vault_secret_id",
+          [params.spaceId],
+        );
+        if (old.rows[0])
+          await client.query("SELECT private.vault_delete_secret($1)", [
+            old.rows[0].vault_secret_id,
+          ]);
+        await client.query(
+          "UPDATE public.space_ai_settings SET mode='inherit',key_present=false,active_profile_id=NULL,base_url=NULL,selected_model_id=NULL,provider_registry_id=NULL,version=version+1,credential_version=credential_version+1 WHERE space_id=$1",
+          [params.spaceId],
+        );
+      }
+      const deleted = await client.query(
+        "DELETE FROM private.ai_provider_profiles WHERE id=$1 AND space_id=$2 AND owner_id=$3 RETURNING id",
+        [params.profileId, params.spaceId, params.userId],
+      );
+      if (!deleted.rowCount)
+        throw new AppError({
+          code: "NOT_FOUND",
+          message: "Provider không tồn tại.",
+          status: 404,
+        });
+      return { deleted: true };
+    });
+  }
+  const result = await pool.query(
+    "SELECT * FROM private.ai_provider_profiles WHERE id=$1 AND space_id=$2 AND owner_id=$3",
+    [params.profileId, params.spaceId, params.userId],
+  );
+  const profile = result.rows[0];
+  if (!profile)
+    throw new AppError({
+      code: "NOT_FOUND",
+      message: "Provider không tồn tại.",
+      status: 404,
+    });
+  const secret = await pool.query(
+    "SELECT private.vault_read_secret($1) AS secret",
+    [profile.vault_secret_id],
+  );
+  const key = openAiCredential(secret.rows[0].secret, {
+    ownerId: params.userId,
+    spaceId: params.spaceId,
+    baseUrl: profile.base_url,
+    modelId: profile.model_id,
+  });
+  const approved = validateCustomProviderBaseUrl(
+    profile.base_url,
+    getServerEnv().aiRegistry,
+  );
+  const proof = await pool.query(
+    `INSERT INTO private.ai_connection_proofs(space_id,actor_user_id,provider_registry_id,canonical_base_url,model_id,key_fingerprint,expires_at) VALUES($1,$2,$3,$4,$5,$6,now()+interval '1 minute') RETURNING id`,
+    [
+      params.spaceId,
+      params.userId,
+      approved.providerRegistryId,
+      profile.base_url,
+      profile.model_id,
+      fingerprintAiCredential(key),
+    ],
+  );
+  return saveOwnerSpaceAiSettings({
+    ...params,
+    input: {
+      mode: "custom",
+      profile_id: profile.id,
+      provider_name: profile.label,
+      base_url: profile.base_url,
+      api_key: key,
+      model_id: profile.model_id,
+      proof_id: proof.rows[0].id,
+      allow_editors: params.allowEditors,
+      expected_version: params.expectedVersion,
+    },
   });
 }

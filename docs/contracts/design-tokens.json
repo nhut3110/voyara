@@ -335,5 +335,26 @@
   "contrastThemes": [
     "colors",
     "colorsDark"
-  ]
+  ],
+  "navigationPerformance": {
+    "required": [
+      "safe-route-prefetch",
+      "explicit-cache-policy-and-invalidation",
+      "layout-matched-skeleton"
+    ],
+    "skeleton": {
+      "primitive": "Skeleton",
+      "fills": [
+        "muted",
+        "border"
+      ],
+      "reducedMotion": true,
+      "artificialDelay": false
+    },
+    "cache": {
+      "public": "explicit TTL",
+      "private": "session-scoped router/client cache only where safe; authorization and sensitive APIs remain no-store",
+      "invalidation": "mutation, permission change, sign-out"
+    }
+  }
 }

@@ -9,7 +9,7 @@ context: |
   Initial work is documentation only; do not claim an implemented product.
   Financial source: docs/03-money-and-fx.md and docs/contracts/money-vectors.json.
   Security source: docs/04-security-and-permissions.md. Never enforce rights only in UI.
-  Max two owned non-deleted spaces per user, transactionally enforced.
+  Max ten owned non-deleted spaces per user, transactionally enforced.
   AI only proposes drafts; browser human confirmation commits; user credentials are write-only in Vault.
   Unconfigured spaces inherit server default AI. Free requests have an atomic 5000ms account cooldown across spaces.
   Expenses accept member or external-name payers and optional notes; these never grant access.

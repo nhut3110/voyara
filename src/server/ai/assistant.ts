@@ -1,14 +1,26 @@
 import "server-only";
-import fs from "node:fs";
-import path from "node:path";
+import { loadCanonicalSystemPrompt } from "./system-prompt";
 import { getServerEnv } from "@/server/env";
-import { getPrivatePgPool, withPrivateTransaction } from "@/server/db/private-pg";
+import {
+  getPrivatePgPool,
+  withPrivateTransaction,
+} from "@/server/db/private-pg";
 import { createUserSupabaseClient } from "@/server/db/supabase";
 import { getAuthorizedSpaceDetail } from "@/server/spaces/service";
-import { getTodayInTimezone, resolveScopedFxQuoteForSpace } from "@/server/fx/frankfurter";
+import {
+  getTodayInTimezone,
+  resolveScopedFxQuoteForSpace,
+} from "@/server/fx/frankfurter";
 import { resolveSpaceAiStatus } from "@/server/ai/settings";
-import { AI_TOOL_DEFINITIONS, ALLOWED_AI_TOOL_NAMES, READ_ONLY_AI_TOOL_NAMES } from "@/server/ai/tool-validator";
+import {
+  AI_TOOL_DEFINITIONS,
+  ALLOWED_AI_TOOL_NAMES,
+  READ_ONLY_AI_TOOL_NAMES,
+} from "@/server/ai/tool-validator";
 import { dispatchBoundAiTool } from "@/server/ai/dispatcher";
+import { openAiCredential } from "./credential-envelope";
+import { fetchAiProvider } from "./provider-fetch";
+import { assertSafeProviderToolCalls } from "./provider-response-safety";
 import { readProviderStream } from "@/server/ai/provider-stream";
 import { normalizeToolArgs } from "@/server/ai/normalize-tool-args";
 import { proposalMatchesUserEvidence } from "@/server/ai/evidence-check";
@@ -20,25 +32,11 @@ import {
 } from "@/server/ledger/service";
 import { sha256Hex } from "@/server/security/crypto";
 import { AppError, createRequestId } from "@/server/http/api-response";
-import { CATEGORIES } from "@/lib/catalogs";
+import { userFacingAssistantText, hasUnverifiedWriteReceipt } from "@/lib/assistant-display";
+import { minorToMajorDecimalString } from "@/lib/money";
+import { CATEGORIES, getCurrencyByCode } from "@/lib/catalogs";
 import type { ExpenseStage } from "@/lib/money";
 import type { PayerInputWire } from "@/lib/payer-and-note";
-
-let cachedSystemPrompt: string | null = null;
-function loadCanonicalSystemPrompt(): string {
-  if (cachedSystemPrompt && process.env.NODE_ENV !== "development") return cachedSystemPrompt;
-  const promptPath = path.resolve(process.cwd(), "docs/prompts/system.md");
-  const raw = fs.readFileSync(promptPath, "utf8");
-  const sepIdx = raw.indexOf("---");
-  const base = sepIdx >= 0 ? raw.slice(sepIdx + 3).trim() : raw.trim();
-  const skills = [
-    fs.readFileSync(path.resolve(process.cwd(), "docs/prompts/skills/expense.md"), "utf8"),
-    fs.readFileSync(path.resolve(process.cwd(), "docs/prompts/skills/ledger.md"), "utf8"),
-    fs.readFileSync(path.resolve(process.cwd(), "docs/prompts/skills/travel.md"), "utf8"),
-  ];
-  cachedSystemPrompt = [base, ...skills].join("\n\n");
-  return cachedSystemPrompt;
-}
 
 export async function listActorAiConversations(params: {
   accessToken: string;
@@ -48,7 +46,9 @@ export async function listActorAiConversations(params: {
   const supabase = createUserSupabaseClient(params.accessToken);
   const { data, error } = await supabase
     .from("ai_conversations")
-    .select("id, space_id, title, selected_attachment_ids, created_at, expires_at")
+    .select(
+      "id, space_id, title, selected_attachment_ids, created_at, expires_at",
+    )
     .eq("space_id", params.spaceId)
     .eq("user_id", params.userId)
     .is("deleted_at", null)
@@ -89,7 +89,7 @@ export async function createActorAiConversation(params: {
       params.userId,
       (params.title?.trim() || "Ghi nhanh & trợ lý").slice(0, 120),
       params.selectedAttachmentIds ?? [],
-    ]
+    ],
   );
   return ins.rows[0];
 }
@@ -136,10 +136,15 @@ export async function getActorAiConversationWithMessages(params: {
        AND conversation_id = $3
        AND expires_at > now()
      ORDER BY created_at ASC`,
-    [params.spaceId, params.userId, params.conversationId]
+    [params.spaceId, params.userId, params.conversationId],
   );
 
+  const activeJob = await pool.query(
+    "SELECT id FROM private.ai_jobs WHERE conversation_id=$1 AND space_id=$2 AND user_id=$3 AND status IN('queued','running') ORDER BY created_at DESC LIMIT 1",
+    [params.conversationId, params.spaceId, params.userId],
+  );
   return {
+    active_job: activeJob.rows[0] ?? null,
     conversation: conv,
     messages: messages ?? [],
     drafts: draftsRes.rows,
@@ -159,7 +164,7 @@ export async function deleteActorAiConversation(params: {
     `UPDATE public.ai_conversations
        SET deleted_at = now()
      WHERE id = $1 AND space_id = $2 AND user_id = $3`,
-    [params.conversationId, params.spaceId, params.userId]
+    [params.conversationId, params.spaceId, params.userId],
   );
   return { id: params.conversationId, deleted: true };
 }
@@ -188,10 +193,10 @@ async function resolveActiveProviderCredentialSecret(params: {
 
   const pool = getPrivatePgPool();
   const res = await pool.query(
-    `SELECT vault_secret_id, credential_version
-     FROM private.ai_credentials
-     WHERE space_id = $1`,
-    [params.spaceId]
+    `SELECT c.vault_secret_id, c.credential_version, c.created_by, s.base_url, s.selected_model_id
+     FROM private.ai_credentials c JOIN public.space_ai_settings s ON s.space_id=c.space_id
+     WHERE c.space_id = $1`,
+    [params.spaceId],
   );
   if (
     res.rowCount !== 1 ||
@@ -205,7 +210,7 @@ async function resolveActiveProviderCredentialSecret(params: {
   }
   const secretRes = await pool.query(
     `SELECT private.vault_read_secret($1) AS secret`,
-    [res.rows[0].vault_secret_id]
+    [res.rows[0].vault_secret_id],
   );
   const secret = secretRes.rows[0]?.secret as string | null;
   if (!secret) {
@@ -215,7 +220,12 @@ async function resolveActiveProviderCredentialSecret(params: {
       status: 503,
     });
   }
-  return secret;
+  return openAiCredential(secret, {
+    ownerId: res.rows[0].created_by,
+    spaceId: params.spaceId,
+    baseUrl: res.rows[0].base_url,
+    modelId: res.rows[0].selected_model_id,
+  });
 }
 
 export async function runBoundedAiChatTurn(params: {
@@ -227,6 +237,9 @@ export async function runBoundedAiChatTurn(params: {
   rawPayloadForHash: string;
   userMessage: string;
   selectedAttachmentIds?: string[];
+  jobId?: string;
+  workerLeaseOwner?: string;
+  assertLease?: () => Promise<void>;
   onEvent?: (event: { type: string; [key: string]: unknown }) => void;
 }) {
   const env = getServerEnv();
@@ -242,7 +255,7 @@ export async function runBoundedAiChatTurn(params: {
        AND COALESCE(space_id, '00000000-0000-0000-0000-000000000000'::uuid) = $2
        AND idempotency_key = $3
        AND expires_at > now()`,
-    [params.userId, params.spaceId, params.idempotencyKey]
+    [params.userId, params.spaceId, params.idempotencyKey],
   );
   if (existingIdem.rowCount === 1) {
     if (existingIdem.rows[0].payload_hash !== payloadHash) {
@@ -269,7 +282,12 @@ export async function runBoundedAiChatTurn(params: {
     spaceId: params.spaceId,
   });
 
-  if (!aiStatus.available || !aiStatus.source || !aiStatus.baseUrl || !aiStatus.modelId) {
+  if (
+    !aiStatus.available ||
+    !aiStatus.source ||
+    !aiStatus.baseUrl ||
+    !aiStatus.modelId
+  ) {
     throw new AppError({
       code: aiStatus.unavailableReason || "AI_UNAVAILABLE",
       message:
@@ -289,11 +307,20 @@ export async function runBoundedAiChatTurn(params: {
     });
   }
 
-  const quotaResult = await pool.query(`SELECT quota_enabled, daily_turn_limit, quota_daily_tokens FROM public.space_ai_settings WHERE space_id = $1`, [params.spaceId]);
+  const quotaResult = await pool.query(
+    `SELECT quota_enabled, daily_turn_limit, quota_daily_tokens FROM public.space_ai_settings WHERE space_id = $1`,
+    [params.spaceId],
+  );
   const configuredQuota = quotaResult.rows[0];
-  const applyQuota = aiStatus.source !== "platform_default" || configuredQuota?.quota_enabled === true;
-  const turnLimit = Number(configuredQuota?.daily_turn_limit ?? env.aiLimits.dailyTurnLimitPerSpace);
-  const tokenLimit = Number(configuredQuota?.quota_daily_tokens ?? env.aiLimits.dailyTokenLimitPerSpace);
+  const applyQuota =
+    aiStatus.source !== "platform_default" ||
+    configuredQuota?.quota_enabled === true;
+  const turnLimit = Number(
+    configuredQuota?.daily_turn_limit ?? env.aiLimits.dailyTurnLimitPerSpace,
+  );
+  const tokenLimit = Number(
+    configuredQuota?.quota_daily_tokens ?? env.aiLimits.dailyTokenLimitPerSpace,
+  );
 
   // 4. Atomic daily turn & concurrency reservation
   const usageDay = new Date().toISOString().slice(0, 10);
@@ -311,7 +338,12 @@ export async function runBoundedAiChatTurn(params: {
       [
         spaceBucket,
         "space",
-        aiStatus.source === "platform_default" ? turnLimit : Math.min(aiStatus.dailyTurnLimit, env.aiLimits.dailyTurnLimitPerSpace),
+        aiStatus.source === "platform_default"
+          ? turnLimit
+          : Math.min(
+              aiStatus.dailyTurnLimit,
+              env.aiLimits.dailyTurnLimitPerSpace,
+            ),
         env.aiLimits.maxConcurrentTurnsPerSpace,
       ],
     ] as const) {
@@ -320,7 +352,7 @@ export async function runBoundedAiChatTurn(params: {
            bucket_key, source, scope, space_id, user_id, usage_day
          ) VALUES ($1, $2, $3, $4, $5, $6::date)
          ON CONFLICT (bucket_key) DO NOTHING`,
-        [key, aiStatus.source, scope, params.spaceId, params.userId, usageDay]
+        [key, aiStatus.source, scope, params.spaceId, params.userId, usageDay],
       );
 
       const bRes = await client.query(
@@ -328,27 +360,37 @@ export async function runBoundedAiChatTurn(params: {
          FROM private.ai_usage_buckets
          WHERE bucket_key = $1
          FOR UPDATE`,
-        [key]
+        [key],
       );
       const b = bRes.rows[0];
       if (Number(b.in_flight_turns) >= concCap) {
         throw new AppError({
           code: "AI_CONCURRENCY_LIMIT",
-          message: "Đang có một lượt trợ lý AI khác đang xử lý. Vui lòng đợi hoàn tất.",
+          message:
+            "Đang có một lượt trợ lý AI khác đang xử lý. Vui lòng đợi hoàn tất.",
           status: 429,
           retryAfterSeconds: 5,
         });
       }
-      if (applyQuota && (aiStatus.source !== "platform_default" || scope === "space") && Number(b.turns_used) >= limit) {
+      if (
+        applyQuota &&
+        (aiStatus.source !== "platform_default" || scope === "space") &&
+        Number(b.turns_used) >= limit
+      ) {
         throw new AppError({
           code: "AI_DAILY_QUOTA_EXCEEDED",
-          message: "Đã hết hạn mức lượt gọi trợ lý AI trong ngày (reset lúc 00:00 UTC).",
+          message:
+            "Đã hết hạn mức lượt gọi trợ lý AI trong ngày (reset lúc 00:00 UTC).",
           status: 429,
         });
       }
       if (
-        applyQuota && scope === "space" &&
-        Number(b.tokens_used) + 4000 > (aiStatus.source === "platform_default" ? tokenLimit : env.aiLimits.dailyTokenLimitPerSpace)
+        applyQuota &&
+        scope === "space" &&
+        Number(b.tokens_used) + 4000 >
+          (aiStatus.source === "platform_default"
+            ? tokenLimit
+            : env.aiLimits.dailyTokenLimitPerSpace)
       ) {
         throw new AppError({
           code: "AI_TOKEN_QUOTA_EXCEEDED",
@@ -364,8 +406,15 @@ export async function runBoundedAiChatTurn(params: {
                tokens_reserved = tokens_reserved + 4000,
                updated_at = now()
          WHERE bucket_key = $1`,
-        [key]
+        [key],
       );
+    }
+    if (params.jobId) {
+      const marked = await client.query(
+        "UPDATE private.ai_jobs SET quota_reserved=true,usage_day=$2::date WHERE id=$1 AND lease_owner=$3 AND status='running' RETURNING id",
+        [params.jobId, usageDay, params.workerLeaseOwner],
+      );
+      if (!marked.rowCount) throw new Error("AI_JOB_LEASE_LOST");
     }
   });
 
@@ -390,7 +439,7 @@ export async function runBoundedAiChatTurn(params: {
         params.spaceId,
         params.userId,
         params.userMessage.trim().slice(0, 4000),
-      ]
+      ],
     );
 
     const trustedContextBlock = JSON.stringify({
@@ -404,7 +453,7 @@ export async function runBoundedAiChatTurn(params: {
       default_trip_currency: space.default_currency_code,
       budget_home_minor: space.budget_home_minor,
       actor_role: space.role,
-      categories: CATEGORIES.map(c => ({ slug: c.slug, label: c.label_vi })),
+      categories: CATEGORIES.map((c) => ({ slug: c.slug, label: c.label_vi })),
     });
 
     const historyMessages = convBundle.messages.slice(-12).map((m) => ({
@@ -426,9 +475,10 @@ export async function runBoundedAiChatTurn(params: {
 
     const selectedAtts = Array.from(
       new Set([
-        ...((convBundle.conversation.selected_attachment_ids as string[]) ?? []),
+        ...((convBundle.conversation.selected_attachment_ids as string[]) ??
+          []),
         ...(params.selectedAttachmentIds ?? []),
-      ])
+      ]),
     );
 
     const toolCtx = {
@@ -441,27 +491,70 @@ export async function runBoundedAiChatTurn(params: {
       userMessage: params.userMessage,
     };
 
-    const autoSetting = await pool.query(`SELECT auto_execute FROM public.space_ai_settings WHERE space_id = $1`, [params.spaceId]);
-    const autoExecute = autoSetting.rows[0]?.auto_execute === true;
+    const autoSetting = await pool.query(
+      `SELECT auto_execute FROM public.space_ai_settings WHERE space_id = $1`,
+      [params.spaceId],
+    );
+    const autoExecute = autoSetting.rows[0]?.auto_execute !== false;
     let autoCommitted = 0;
     let finalAssistantText = "";
+    const committedSummaries: string[] = [];
     let lastToolError: string | null = null;
+    const assertRuntimeUnchanged = async () => {
+      await params.assertLease?.();
+      const current = await pool.query(
+        "SELECT version,mode FROM public.space_ai_settings WHERE space_id=$1",
+        [params.spaceId],
+      );
+      if (
+        Number(current.rows[0]?.version ?? 1) !== aiStatus.settingsVersion ||
+        current.rows[0]?.mode === "disabled"
+      )
+        throw new AppError({
+          code: "AI_SETTINGS_CHANGED",
+          message:
+            "Cấu hình AI đã đổi. Lượt hiện tại dừng; những bước đã lưu vẫn còn.",
+          status: 409,
+        });
+    };
     const failedCalls = new Set<string>();
     let repeatedFailure = false;
-    const runTrackedTool = async (call: Parameters<typeof executeParsedToolCall>[1]) => {
+    const runTrackedTool = async (
+      call: Parameters<typeof executeParsedToolCall>[1],
+    ) => {
       const signature = `${call.function?.name ?? ""}\0${call.function?.arguments ?? ""}`;
       if (failedCalls.has(signature)) {
         repeatedFailure = true;
-        return { role: "tool", tool_call_id: call.id || createRequestId(), content: JSON.stringify({ ok: false, error: { code: "REPEATED_FAILED_CALL", safe_message: "Công cụ đã thất bại với cùng dữ liệu. Hãy hỏi người dùng hoặc giải thích lỗi.", retryable: false } }) };
+        return {
+          role: "tool",
+          tool_call_id: call.id || createRequestId(),
+          content: JSON.stringify({
+            ok: false,
+            error: {
+              code: "REPEATED_FAILED_CALL",
+              safe_message:
+                "Công cụ đã thất bại với cùng dữ liệu. Hãy hỏi người dùng hoặc giải thích lỗi.",
+              retryable: false,
+            },
+          }),
+        };
       }
+      await assertRuntimeUnchanged();
       const result = await executeParsedToolCall(toolCtx, call);
-      try { if (!(JSON.parse(result.content) as { ok?: boolean }).ok) failedCalls.add(signature); } catch { failedCalls.add(signature); }
+      try {
+        if (!(JSON.parse(result.content) as { ok?: boolean }).ok)
+          failedCalls.add(signature);
+      } catch {
+        failedCalls.add(signature);
+      }
       return result;
     };
-    const toolTrace: Array<{ name: string; status: "completed" | "error" }> = [];
+    const toolTrace: Array<{ name: string; status: "completed" | "error" }> =
+      [];
     params.onEvent?.({ type: "status", status: "thinking" });
 
     while (true) {
+      await assertRuntimeUnchanged();
       const elapsedMs = Date.now() - turnStartedMs;
       const remainingTurnMs = env.aiLimits.turnTimeoutMs - elapsedMs;
       if (remainingTurnMs <= 1500) {
@@ -471,88 +564,117 @@ export async function runBoundedAiChatTurn(params: {
       // Retry provider I/O only. No tool executes until a complete stream arrives.
       let streamed: Awaited<ReturnType<typeof readProviderStream>> | undefined;
       for (let attempt = 0; attempt < 2; attempt++) {
-      // Re-verify credential secret right before outbound call (never falls back from custom -> default!)
-      const activeSecret = await resolveActiveProviderCredentialSecret({
-        spaceId: params.spaceId,
-        source: aiStatus.source,
-        expectedCredentialVersion: aiStatus.credentialVersion,
-        expectedDefaultVersion: env.aiDefault.configVersion,
-      });
-
-      const ctrl = new AbortController();
-      const timer = setTimeout(
-        () => ctrl.abort(),
-        Math.min(env.aiLimits.providerTimeoutMs, Math.max(1, env.aiLimits.turnTimeoutMs - (Date.now() - turnStartedMs)))
-      );
-
-      try {
-        const res = await fetch(`${aiStatus.baseUrl}/chat/completions`, {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${activeSecret}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            model: aiStatus.modelId,
-            max_tokens: env.aiLimits.maxOutputTokens,
-            messages: chatMessages,
-            tools: AI_TOOL_DEFINITIONS,
-            stream: true,
-          }),
-          redirect: "error",
-          signal: ctrl.signal,
-          cache: "no-store",
+        // Re-verify credential secret right before outbound call (never falls back from custom -> default!)
+        const activeSecret = await resolveActiveProviderCredentialSecret({
+          spaceId: params.spaceId,
+          source: aiStatus.source,
+          expectedCredentialVersion: aiStatus.credentialVersion,
+          expectedDefaultVersion: env.aiDefault.configVersion,
         });
-        if (res.status === 401 || res.status === 403) {
+
+        const ctrl = new AbortController();
+        const timer = setTimeout(
+          () => ctrl.abort(),
+          Math.min(
+            env.aiLimits.providerTimeoutMs,
+            Math.max(
+              1,
+              env.aiLimits.turnTimeoutMs - (Date.now() - turnStartedMs),
+            ),
+          ),
+        );
+
+        try {
+          const res = await fetchAiProvider(
+            `${aiStatus.baseUrl}/chat/completions`,
+            {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${activeSecret}`,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                model: aiStatus.modelId,
+                max_tokens: env.aiLimits.maxOutputTokens,
+                messages: chatMessages,
+                tools: AI_TOOL_DEFINITIONS,
+                stream: true,
+              }),
+              redirect: "error",
+              signal: ctrl.signal,
+              cache: "no-store",
+            },
+          );
+          if (res.status === 401 || res.status === 403) {
+            throw new AppError({
+              code: "AI_PROVIDER_AUTH_FAILED",
+              message:
+                space.role === "owner"
+                  ? "Khóa API của AI provider không hợp lệ hoặc đã hết hạn. Vui lòng kiểm tra mục Cài đặt AI."
+                  : "Trợ lý AI tạm gián đoạn. Chủ sở hữu space cần kiểm tra lại cấu hình khóa API.",
+              status: 502,
+            });
+          }
+          if (res.status === 429) {
+            throw new AppError({
+              code: "AI_PROVIDER_RATE_LIMITED",
+              message:
+                "AI provider đang bận (vượt giới hạn tần suất upstream). Vui lòng thử lại sau ít giây.",
+              status: 503,
+            });
+          }
+          if (!res.ok) {
+            throw new AppError({
+              code:
+                res.status >= 500
+                  ? "AI_PROVIDER_ERROR"
+                  : "AI_PROVIDER_REQUEST_REJECTED",
+              message:
+                "AI provider từ chối hoặc gặp lỗi khi xử lý yêu cầu. Các thẻ nháp hiện có vẫn được giữ nguyên.",
+              status: 502,
+            });
+          }
+          streamed = await readProviderStream(
+            res,
+            activeSecret,
+            (text) => params.onEvent?.({ type: "text_delta", text }),
+            () => params.onEvent?.({ type: "status", status: "thinking" }),
+          );
+          assertSafeProviderToolCalls(streamed.toolCalls, activeSecret);
+          clearTimeout(timer);
+          break;
+        } catch (err) {
+          clearTimeout(timer);
+          if (
+            attempt === 0 &&
+            Date.now() - turnStartedMs < env.aiLimits.turnTimeoutMs - 7000 &&
+            (!(err instanceof AppError) ||
+              err.code === "AI_PROVIDER_RATE_LIMITED" ||
+              err.code === "AI_PROVIDER_ERROR")
+          ) {
+            params.onEvent?.({ type: "round_end" });
+            params.onEvent?.({ type: "status", status: "retrying" });
+            await new Promise((resolve) => setTimeout(resolve, 750));
+            continue;
+          }
+          if (err instanceof AppError) throw err;
           throw new AppError({
-            code: "AI_PROVIDER_AUTH_FAILED",
-            message:
-              space.role === "owner"
-                ? "Khóa API của AI provider không hợp lệ hoặc đã hết hạn. Vui lòng kiểm tra mục Cài đặt AI."
-                : "Trợ lý AI tạm gián đoạn. Chủ sở hữu space cần kiểm tra lại cấu hình khóa API.",
-            status: 502,
+            code: ctrl.signal.aborted
+              ? "AI_PROVIDER_TIMEOUT"
+              : "AI_PROVIDER_ERROR",
+            message: ctrl.signal.aborted
+              ? "Kết nối tới AI provider quá thời gian chờ."
+              : "Không thể kết nối hoặc đọc phản hồi từ AI provider. Vui lòng thử lại.",
+            status: ctrl.signal.aborted ? 504 : 502,
           });
         }
-        if (res.status === 429) {
-          throw new AppError({
-            code: "AI_PROVIDER_RATE_LIMITED",
-            message: "AI provider đang bận (vượt giới hạn tần suất upstream). Vui lòng thử lại sau ít giây.",
-            status: 503,
-          });
-        }
-        if (!res.ok) {
-          throw new AppError({
-            code: res.status >= 500 ? "AI_PROVIDER_ERROR" : "AI_PROVIDER_REQUEST_REJECTED",
-            message: "AI provider từ chối hoặc gặp lỗi khi xử lý yêu cầu. Các thẻ nháp hiện có vẫn được giữ nguyên.",
-            status: 502,
-          });
-        }
-        streamed = await readProviderStream(res, activeSecret,
-          text => params.onEvent?.({ type: "text_delta", text }),
-          () => params.onEvent?.({ type: "status", status: "thinking" }));
-        clearTimeout(timer);
-        break;
-      } catch (err) {
-        clearTimeout(timer);
-        if (attempt === 0 && Date.now() - turnStartedMs < env.aiLimits.turnTimeoutMs - 7000 &&
-            (!(err instanceof AppError) || err.code === "AI_PROVIDER_RATE_LIMITED" || err.code === "AI_PROVIDER_ERROR")) {
-          params.onEvent?.({ type: "round_end" });
-          params.onEvent?.({ type: "status", status: "retrying" });
-          await new Promise(resolve => setTimeout(resolve, 750));
-          continue;
-        }
-        if (err instanceof AppError) throw err;
+      }
+      if (!streamed)
         throw new AppError({
-          code: ctrl.signal.aborted ? "AI_PROVIDER_TIMEOUT" : "AI_PROVIDER_ERROR",
-          message: ctrl.signal.aborted
-            ? "Kết nối tới AI provider quá thời gian chờ."
-            : "Không thể kết nối hoặc đọc phản hồi từ AI provider. Vui lòng thử lại.",
-          status: ctrl.signal.aborted ? 504 : 502,
+          code: "AI_PROVIDER_ERROR",
+          message: "AI provider chưa phản hồi. Vui lòng thử lại.",
+          status: 502,
         });
-      }
-
-      }
-      if (!streamed) throw new AppError({ code: "AI_PROVIDER_ERROR", message: "AI provider chưa phản hồi. Vui lòng thử lại.", status: 502 });
 
       totalTokensObserved += streamed.usage > 0 ? streamed.usage : 2000;
       finalAssistantText = streamed.content;
@@ -572,17 +694,41 @@ export async function runBoundedAiChatTurn(params: {
       while (i < boundedCalls.length) {
         const first = boundedCalls[i]!;
         const rawFirstName = first.function?.name ?? "";
-        const firstName = ALLOWED_AI_TOOL_NAMES.has(rawFirstName) ? rawFirstName : "unknown";
+        const firstName = ALLOWED_AI_TOOL_NAMES.has(rawFirstName)
+          ? rawFirstName
+          : "unknown";
         const second = boundedCalls[i + 1];
         const rawSecondName = second?.function?.name ?? "";
-        const secondName = ALLOWED_AI_TOOL_NAMES.has(rawSecondName) ? rawSecondName : "unknown";
+        const secondName = ALLOWED_AI_TOOL_NAMES.has(rawSecondName)
+          ? rawSecondName
+          : "unknown";
 
         params.onEvent?.({ type: "tool_start", name: firstName });
-        if (second && READ_ONLY_AI_TOOL_NAMES.has(firstName) && READ_ONLY_AI_TOOL_NAMES.has(secondName)) params.onEvent?.({ type: "tool_start", name: secondName });
+        if (
+          second &&
+          READ_ONLY_AI_TOOL_NAMES.has(firstName) &&
+          READ_ONLY_AI_TOOL_NAMES.has(secondName)
+        )
+          params.onEvent?.({ type: "tool_start", name: secondName });
         const recordTool = (name: string, result: { content: string }) => {
           let ok = false;
-          try { const parsed = JSON.parse(result.content) as { ok?: boolean; error?: { safe_message?: string } }; ok = Boolean(parsed.ok); if (!ok) lastToolError = parsed.error?.safe_message ?? "Công cụ không thể hoàn tất yêu cầu."; } catch { lastToolError = "Công cụ trả kết quả không hợp lệ."; }
-          const entry = { name, status: ok ? "completed" as const : "error" as const };
+          try {
+            const parsed = JSON.parse(result.content) as {
+              ok?: boolean;
+              error?: { safe_message?: string };
+            };
+            ok = Boolean(parsed.ok);
+            if (!ok)
+              lastToolError =
+                parsed.error?.safe_message ??
+                "Công cụ không thể hoàn tất yêu cầu.";
+          } catch {
+            lastToolError = "Công cụ trả kết quả không hợp lệ.";
+          }
+          const entry = {
+            name,
+            status: ok ? ("completed" as const) : ("error" as const),
+          };
           toolTrace.push(entry);
           params.onEvent?.({ type: "tool_end", ...entry });
         };
@@ -595,7 +741,8 @@ export async function runBoundedAiChatTurn(params: {
             runTrackedTool(first),
             runTrackedTool(second),
           ]);
-          recordTool(firstName, res1); recordTool(secondName, res2);
+          recordTool(firstName, res1);
+          recordTool(secondName, res2);
           chatMessages.push(res1, res2);
           i += 2;
         } else {
@@ -607,7 +754,8 @@ export async function runBoundedAiChatTurn(params: {
       }
       params.onEvent?.({ type: "round_end" });
       if (repeatedFailure && toolCtx.createdDraftIds.length === 0) {
-        finalAssistantText = "Mình chưa thực hiện được thao tác vì công cụ không xử lý được thông tin đã cung cấp. Bạn thử diễn đạt rõ hơn hoặc nhập thủ công nhé.";
+        finalAssistantText =
+          "Mình chưa thực hiện được thao tác vì công cụ không xử lý được thông tin đã cung cấp. Bạn thử diễn đạt rõ hơn hoặc nhập thủ công nhé.";
         break;
       }
       // A real review card is the result. Avoid another completion that may duplicate
@@ -615,20 +763,73 @@ export async function runBoundedAiChatTurn(params: {
       if (toolCtx.createdDraftIds.length > 0) {
         if (autoExecute) {
           for (const draftId of toolCtx.createdDraftIds) {
-            const setting = await pool.query(`SELECT auto_execute FROM public.space_ai_settings WHERE space_id = $1`, [params.spaceId]);
+            const setting = await pool.query(
+              `SELECT auto_execute FROM public.space_ai_settings WHERE space_id = $1`,
+              [params.spaceId],
+            );
             if (setting.rows[0]?.auto_execute === false) break;
-            const draft = await pool.query(`SELECT version, missing_fields, status, draft_kind, proposal_json FROM private.ai_drafts WHERE id = $1 AND space_id = $2 AND actor_user_id = $3`, [draftId, params.spaceId, params.userId]);
-            if (!draft.rowCount || draft.rows[0].status !== "pending" || (draft.rows[0].missing_fields as string[]).length || draft.rows[0].draft_kind !== "create" || !proposalMatchesUserEvidence(params.userMessage, draft.rows[0].proposal_json, space.home_currency_scale)) continue;
+            const draft = await pool.query(
+              `SELECT version, missing_fields, status, draft_kind, proposal_json FROM private.ai_drafts WHERE id = $1 AND space_id = $2 AND actor_user_id = $3`,
+              [draftId, params.spaceId, params.userId],
+            );
+            if (
+              !draft.rowCount ||
+              draft.rows[0].status !== "pending" ||
+              (draft.rows[0].missing_fields as string[]).length ||
+              draft.rows[0].draft_kind !== "create" ||
+              !proposalMatchesUserEvidence(
+                params.userMessage,
+                draft.rows[0].proposal_json,
+                space.home_currency_scale,
+              )
+            )
+              continue;
             params.onEvent?.({ type: "tool_start", name: "commit_expense" });
             try {
-              await commitSingleAiDraft({ accessToken: params.accessToken, userId: params.userId, spaceId: params.spaceId, draftId, expectedDraftVersion: Number(draft.rows[0].version), idempotencyKey: `ai-auto-${draftId}` });
+              await assertRuntimeUnchanged();
+              await commitSingleAiDraft({
+                accessToken: params.accessToken,
+                userId: params.userId,
+                spaceId: params.spaceId,
+                draftId,
+                expectedDraftVersion: Number(draft.rows[0].version),
+                idempotencyKey: `ai-auto-${draftId}`,
+              });
               autoCommitted++;
-              try { scheduleSheetsSync(); } catch { /* the durable outbox will retry */ }
+              const savedProposal = draft.rows[0].proposal_json as {
+                title?: string;
+                foreignCurrency?: string;
+                amountForeignMinor?: string;
+              };
+              const currency = getCurrencyByCode(
+                savedProposal.foreignCurrency ?? "",
+              );
+              if (
+                savedProposal.title &&
+                savedProposal.amountForeignMinor &&
+                typeof currency?.minor_units === "number"
+              )
+                committedSummaries.push(
+                  `${savedProposal.title}: ${minorToMajorDecimalString(savedProposal.amountForeignMinor, currency.minor_units)} ${currency.code}`,
+                );
+              try {
+                scheduleSheetsSync();
+              } catch {
+                /* the durable outbox will retry */
+              }
               toolTrace.push({ name: "commit_expense", status: "completed" });
-              params.onEvent?.({ type: "tool_end", name: "commit_expense", status: "completed" });
+              params.onEvent?.({
+                type: "tool_end",
+                name: "commit_expense",
+                status: "completed",
+              });
             } catch {
               toolTrace.push({ name: "commit_expense", status: "error" });
-              params.onEvent?.({ type: "tool_end", name: "commit_expense", status: "error" });
+              params.onEvent?.({
+                type: "tool_end",
+                name: "commit_expense",
+                status: "error",
+              });
             }
           }
         }
@@ -640,12 +841,27 @@ export async function runBoundedAiChatTurn(params: {
     if (!finalAssistantText.trim()) {
       finalAssistantText =
         autoCommitted > 0
-          ? (autoCommitted === toolCtx.createdDraftIds.length ? `Mình đã thực hiện ${autoCommitted} thay đổi trong sổ chi tiêu.` : `Mình đã thực hiện ${autoCommitted} thay đổi. Những mục còn lại cần bạn kiểm tra thông tin bên dưới.`)
+          ? autoCommitted === toolCtx.createdDraftIds.length
+            ? committedSummaries.length === autoCommitted
+              ? `Đã lưu ${committedSummaries.join("; ")}.`
+              : `Đã lưu ${autoCommitted} khoản chi.`
+            : `Đã lưu ${autoCommitted} khoản chi. Các khoản còn lại cần bạn bổ sung thông tin bên dưới.`
           : toolCtx.createdDraftIds.length > 0
-          ? "Mình đã chuẩn bị thẻ nháp khoản chi bên dưới. Bạn kiểm tra lại thông tin rồi bấm Xác nhận lưu nhé!"
-          : lastToolError ? "Mình chưa xử lý được thông tin này. Bạn thử ghi rõ tên khoản chi, số tiền, tiền tệ và ngày; hoặc thử lại sau nhé." : "Mình chưa nhận được câu trả lời hoàn chỉnh. Bạn thử lại nhé.";
+            ? "Mình đã chuẩn bị thẻ nháp khoản chi bên dưới. Bạn kiểm tra lại thông tin rồi bấm Xác nhận lưu nhé!"
+            : lastToolError
+              ? "Mình chưa xử lý được thông tin này. Bạn thử ghi rõ tên khoản chi, số tiền, tiền tệ và ngày; hoặc thử lại sau nhé."
+              : "Mình chưa nhận được câu trả lời hoàn chỉnh. Bạn thử lại nhé.";
     }
 
+    if(autoCommitted===0 && toolCtx.createdDraftIds.length===0 && hasUnverifiedWriteReceipt(finalAssistantText))finalAssistantText="Mình chưa lưu hay thay đổi khoản chi nào. Bạn thử lại yêu cầu nhé.";
+    finalAssistantText = userFacingAssistantText(
+      finalAssistantText,
+      autoCommitted > 0
+        ? `Đã lưu ${autoCommitted} khoản chi.`
+        : toolCtx.createdDraftIds.length > 0
+          ? "Khoản chi đã sẵn sàng. Bạn kiểm tra thông tin bên dưới nhé."
+          : "Mình chưa nhận được kết quả phù hợp. Bạn thử lại nhé.",
+    );
     const requestId = createRequestId();
     const savedMsg = await pool.query(
       `INSERT INTO public.ai_messages (
@@ -661,7 +877,7 @@ export async function runBoundedAiChatTurn(params: {
         aiStatus.modelId,
         requestId,
         JSON.stringify(toolTrace),
-      ]
+      ],
     );
 
     const draftsRes =
@@ -670,7 +886,7 @@ export async function runBoundedAiChatTurn(params: {
             `SELECT id, draft_kind, target_expense_id, target_expected_version, proposal_json, missing_fields, attachment_id, status, version
              FROM private.ai_drafts
              WHERE space_id = $1 AND actor_user_id = $2 AND id = ANY($3::uuid[])`,
-            [params.spaceId, params.userId, toolCtx.createdDraftIds]
+            [params.spaceId, params.userId, toolCtx.createdDraftIds],
           )
         : { rows: [] };
 
@@ -692,30 +908,32 @@ export async function runBoundedAiChatTurn(params: {
         params.spaceId,
         payloadHash,
         JSON.stringify(resultPayload),
-      ]
+      ],
     );
 
     return resultPayload;
   } finally {
     // Reconcile reserved tokens (keep conservative 2000 charge if provider omitted usage)
     const charge = totalTokensObserved > 0 ? totalTokensObserved : 2000;
-    await pool
-      .query(
-        `UPDATE private.ai_usage_buckets
-           SET in_flight_turns = GREATEST(0, in_flight_turns - 1),
-               tokens_reserved = GREATEST(0, tokens_reserved - 4000),
-               tokens_used = tokens_used + $2,
-               updated_at = now()
-         WHERE bucket_key = ANY($1::text[])`,
-        [[userSpaceBucket, spaceBucket], charge]
-      )
-      .catch(() => undefined);
+    await withPrivateTransaction(async (client) => {
+      if (params.jobId) {
+        const reserved = await client.query(
+          "UPDATE private.ai_jobs SET quota_reserved=false WHERE id=$1 AND quota_reserved=true RETURNING id",
+          [params.jobId],
+        );
+        if (!reserved.rowCount) return;
+      }
+      await client.query(
+        `UPDATE private.ai_usage_buckets SET in_flight_turns=GREATEST(0,in_flight_turns-1),tokens_reserved=GREATEST(0,tokens_reserved-4000),tokens_used=tokens_used+$2,updated_at=now() WHERE bucket_key=ANY($1::text[])`,
+        [[userSpaceBucket, spaceBucket], charge],
+      );
+    }).catch(() => undefined);
   }
 }
 
 async function executeParsedToolCall(
   ctx: Parameters<typeof dispatchBoundAiTool>[0] & { userMessage: string },
-  call: { id?: string; function?: { name?: string; arguments?: string } }
+  call: { id?: string; function?: { name?: string; arguments?: string } },
 ) {
   const callId = call.id || createRequestId();
   const fnName = call.function?.name || "";
@@ -738,12 +956,27 @@ async function executeParsedToolCall(
       }),
     };
   }
-  const out = await dispatchBoundAiTool(ctx, fnName, normalizeToolArgs(fnName, parsedArgs, ctx.userMessage));
+  const out = await dispatchBoundAiTool(
+    ctx,
+    fnName,
+    normalizeToolArgs(fnName, parsedArgs, ctx.userMessage),
+  );
   const serialized = JSON.stringify(out);
   return {
     role: "tool",
     tool_call_id: callId,
-    content: serialized.length <= 24000 ? serialized : JSON.stringify({ ok: false, error: { code: "TOOL_RESULT_TOO_LARGE", safe_message: "Kết quả quá lớn. Hãy giảm số lượng hoặc thu hẹp bộ lọc.", retryable: true } }),
+    content:
+      serialized.length <= 24000
+        ? serialized
+        : JSON.stringify({
+            ok: false,
+            error: {
+              code: "TOOL_RESULT_TOO_LARGE",
+              safe_message:
+                "Kết quả quá lớn. Hãy giảm số lượng hoặc thu hẹp bộ lọc.",
+              retryable: true,
+            },
+          }),
   };
 }
 
@@ -769,7 +1002,7 @@ export async function commitSingleAiDraft(params: {
        AND space_id = $2
        AND actor_user_id = $3
        AND expires_at > now()`,
-    [params.draftId, params.spaceId, params.userId]
+    [params.draftId, params.spaceId, params.userId],
   );
 
   if (res.rowCount !== 1) {
@@ -824,7 +1057,7 @@ export async function commitSingleAiDraft(params: {
     });
     await pool.query(
       `UPDATE private.ai_drafts SET status = 'committed', updated_at = now() WHERE id = $1`,
-      [params.draftId]
+      [params.draftId],
     );
     return { deleted };
   }
@@ -833,7 +1066,8 @@ export async function commitSingleAiDraft(params: {
   if (!effectiveStage || !proposal.amountForeignMinor) {
     throw new AppError({
       code: "DRAFT_INCOMPLETE",
-      message: "Thẻ nháp còn thiếu thông tin giai đoạn hoặc số tiền cần xác nhận.",
+      message:
+        "Thẻ nháp còn thiếu thông tin giai đoạn hoặc số tiền cần xác nhận.",
       status: 422,
     });
   }
@@ -862,7 +1096,10 @@ export async function commitSingleAiDraft(params: {
     proposal.fxMode === "identity"
       ? { mode: "identity" as const }
       : proposal.fxMode === "home_paid"
-        ? { mode: "home_paid" as const, home_paid_minor: proposal.homePaidMinor }
+        ? {
+            mode: "home_paid" as const,
+            home_paid_minor: proposal.homePaidMinor,
+          }
         : proposal.fxMode === "manual_rate"
           ? {
               mode: "manual_rate" as const,
@@ -886,7 +1123,9 @@ export async function commitSingleAiDraft(params: {
         category_slug: proposal.categorySlug,
         expense_date: proposal.expenseDate,
         expense_stage: effectiveStage,
-        acknowledge_stage_date_mismatch: Boolean(params.acknowledgeStageMismatch),
+        acknowledge_stage_date_mismatch: Boolean(
+          params.acknowledgeStageMismatch,
+        ),
         payer: proposal.payer,
         foreign_currency: proposal.foreignCurrency,
         amount_foreign_minor: proposal.amountForeignMinor,
@@ -902,7 +1141,7 @@ export async function commitSingleAiDraft(params: {
              committed_expense_id = $2,
              updated_at = now()
        WHERE id = $1`,
-      [params.draftId, created.id]
+      [params.draftId, created.id],
     );
     return { expense: created };
   }
@@ -933,7 +1172,7 @@ export async function commitSingleAiDraft(params: {
            committed_expense_id = $2,
            updated_at = now()
      WHERE id = $1`,
-    [params.draftId, draft.target_expense_id]
+    [params.draftId, draft.target_expense_id],
   );
 
   return { expense: updated };

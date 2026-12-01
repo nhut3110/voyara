@@ -3,8 +3,8 @@
 import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { Edit3, Eye, RefreshCw, WifiOff } from "lucide-react";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { RefreshCw, WifiOff } from "lucide-react";
+import { Avatar, AvatarFallback, AvatarImage, AvatarGroup } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
@@ -17,6 +17,7 @@ import { apiFetch, ClientApiError } from "@/lib/api-client";
 export interface OnlineMember {
   user_id: string;
   display_name: string;
+  avatar_url?: string | null;
   editing_expense_id: string | null;
 }
 
@@ -27,13 +28,23 @@ interface RealtimeGrant {
   expires_at: number;
   topic: string;
   user_id: string;
+  presence_topic: string;
+  presence_ticket: string;
 }
 
-export function SpaceCollaboration({ spaceId }: { spaceId: string }) {
+const PresenceContext = React.createContext<{ spaceId: string | null; members: OnlineMember[]; connection: "connecting" | "connected" | "disconnected" | "forbidden" }>({ spaceId: null, members: [], connection: "connecting" });
+
+export function useOnlineMembers(spaceId: string) {
+  const presence = React.useContext(PresenceContext);
+  return presence.spaceId === spaceId ? presence.members : [];
+}
+
+export function SpaceCollaboration({ spaceId, children }: { spaceId: string; children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const t = useAppTranslations("collab");
   const pathRef = React.useRef(pathname);
+  const updatePresenceRef = React.useRef<(() => void) | null>(null);
   const [connection, setConnection] = React.useState<
     "connecting" | "connected" | "disconnected" | "forbidden"
   >("connecting");
@@ -43,17 +54,8 @@ export function SpaceCollaboration({ spaceId }: { spaceId: string }) {
 
   React.useEffect(() => {
     pathRef.current = pathname;
+    updatePresenceRef.current?.();
   }, [pathname]);
-
-  // Broadcast live presence to ExpenseRow & ExpenseDetailClient so companions see active editors inline
-  React.useEffect(() => {
-    if (typeof window === "undefined") return;
-    window.dispatchEvent(
-      new CustomEvent("voyara:presence", {
-        detail: { spaceId, members },
-      })
-    );
-  }, [spaceId, members]);
 
   React.useEffect(() => {
     let disposed = false;
@@ -61,7 +63,11 @@ export function SpaceCollaboration({ spaceId }: { spaceId: string }) {
     let renewal: ReturnType<typeof setTimeout> | undefined;
     let retry: ReturnType<typeof setTimeout> | undefined;
     let refresh: ReturnType<typeof setTimeout> | undefined;
-    let heartbeat: ReturnType<typeof setTimeout> | undefined;
+    let resolveTimer: ReturnType<typeof setTimeout> | undefined;
+    let presenceChannel: ReturnType<SupabaseClient["channel"]> | undefined;
+    let ticket = "";
+    let lastEditing: string | null | undefined;
+    let resolveGeneration = 0;
     let retryDelay = 1000;
     let joined = false;
     let forbidden = false;
@@ -73,7 +79,7 @@ export function SpaceCollaboration({ spaceId }: { spaceId: string }) {
       if (disposed) return;
       if (denied(error)) {
         forbidden = true;
-        clearTimeout(heartbeat);
+        clearTimeout(resolveTimer);
         clearTimeout(renewal);
         clearTimeout(retry);
         setConnection("forbidden");
@@ -84,34 +90,28 @@ export function SpaceCollaboration({ spaceId }: { spaceId: string }) {
       }
     };
 
-    const readPresence = async () => {
-      try {
-        const data = await apiFetch<{ members: OnlineMember[] }>(endpoint);
-        if (!disposed) setMembers(data.members);
-      } catch (error) {
-        handleError(error);
-      }
+    const updatePresence = () => {
+      if (!presenceChannel || !ticket || disposed || forbidden) return;
+      const editing = pathRef.current.match(/\/expenses\/([0-9a-f-]{36})(?:\/|$)/i)?.[1] ?? null;
+      if (editing === lastEditing) return;
+      lastEditing = editing;
+      void presenceChannel.track({ ticket, editing });
     };
-
-    const sendPresence = async () => {
-      if (disposed || forbidden) return;
-      if (document.visibilityState === "visible") {
-        const match = pathRef.current.match(
-          /\/expenses\/([0-9a-f-]{36})(?:\/|$)/i
-        );
+    updatePresenceRef.current = updatePresence;
+    const resolvePresence = () => {
+      clearTimeout(resolveTimer);
+      resolveTimer = setTimeout(async () => {
+        if (!presenceChannel || disposed || forbidden) return;
+        const generation = ++resolveGeneration;
+        const state = presenceChannel.presenceState<{ ticket?: unknown; editing?: unknown }>();
+        const entries = Object.values(state).flatMap(values => values.map(value => ({ ticket: value.ticket, editing: value.editing ?? null })))
+          .filter((entry): entry is { ticket: string; editing: string | null } => typeof entry.ticket === "string" && entry.ticket.length <= 1000 && (entry.editing === null || (typeof entry.editing === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(entry.editing))))
+          .slice(0, 100);
         try {
-          const data = await apiFetch<{ members: OnlineMember[] }>(endpoint, {
-            method: "PATCH",
-            body: { editing_expense_id: match?.[1] ?? null },
-          });
-          if (!disposed) setMembers(data.members);
-        } catch (error) {
-          handleError(error);
-        }
-      }
-      if (!disposed && !forbidden) {
-        heartbeat = setTimeout(() => void sendPresence(), 25000);
-      }
+          const result = await apiFetch<{ members: OnlineMember[] }>(`${endpoint}/presence`, { method: "POST", body: { entries } });
+          if (!disposed && generation === resolveGeneration) setMembers(result.members);
+        } catch (error) { if (!disposed) handleError(error); }
+      }, 150);
     };
 
     const invalidate = () => {
@@ -121,8 +121,7 @@ export function SpaceCollaboration({ spaceId }: { spaceId: string }) {
         window.dispatchEvent(
           new CustomEvent("voyara:space-changed", { detail: { spaceId } })
         );
-        if (/\/overview$/.test(pathRef.current)) router.refresh();
-        else if (!/\/(expenses|analytics)$/.test(pathRef.current)) {
+        if (!/\/(overview|expenses|analytics)$/.test(pathRef.current)) {
           setChangedPath(pathRef.current);
         }
       }, 180);
@@ -154,8 +153,7 @@ export function SpaceCollaboration({ spaceId }: { spaceId: string }) {
             })
             .on("broadcast", { event: "space_changed" }, ({ payload }) => {
               if (disposed || payload?.space_id !== spaceId) return;
-              if (payload.resource === "presence") void readPresence();
-              else {
+              if (payload.resource !== "presence") {
                 invalidate();
                 if (
                   payload.resource === "space_members" ||
@@ -164,7 +162,6 @@ export function SpaceCollaboration({ spaceId }: { spaceId: string }) {
                   void apiFetch<RealtimeGrant>(endpoint, {
                     method: "POST",
                   }).catch(handleError);
-                  void readPresence();
                 }
               }
             })
@@ -174,7 +171,6 @@ export function SpaceCollaboration({ spaceId }: { spaceId: string }) {
                 setConnection("connected");
                 if (joined) invalidate();
                 joined = true;
-                void readPresence();
               } else if (
                 status === "CHANNEL_ERROR" ||
                 status === "TIMED_OUT" ||
@@ -183,9 +179,17 @@ export function SpaceCollaboration({ spaceId }: { spaceId: string }) {
                 setConnection("disconnected");
               }
             });
+          presenceChannel = client.channel(grant.presence_topic, { config: { private: true, presence: { enabled: true } } });
+          presenceChannel.on("presence", { event: "sync" }, resolvePresence).subscribe(status => {
+            if (status === "SUBSCRIBED") { lastEditing = undefined; updatePresence(); }
+            else if (status === "CLOSED" || status === "CHANNEL_ERROR" || status === "TIMED_OUT") setMembers([]);
+          });
         } else {
           await client.realtime.setAuth(grant.access_token);
         }
+        ticket = grant.presence_ticket;
+        lastEditing = undefined;
+        updatePresence();
         retryDelay = 1000;
         renewal = setTimeout(
           () => void connect(),
@@ -201,9 +205,9 @@ export function SpaceCollaboration({ spaceId }: { spaceId: string }) {
     };
 
     const onVisible = () => {
-      if (document.visibilityState === "visible") {
-        invalidate();
-        void readPresence();
+      if (document.visibilityState === "visible" && client && !client.realtime.isConnected()) {
+        client.realtime.connect();
+        // Reconciliation is performed when the socket subscribes again.
       }
     };
     const onOnline = () => {
@@ -214,7 +218,6 @@ export function SpaceCollaboration({ spaceId }: { spaceId: string }) {
     };
 
     void connect();
-    void sendPresence();
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("online", onOnline);
     return () => {
@@ -222,7 +225,8 @@ export function SpaceCollaboration({ spaceId }: { spaceId: string }) {
       clearTimeout(renewal);
       clearTimeout(retry);
       clearTimeout(refresh);
-      clearTimeout(heartbeat);
+      clearTimeout(resolveTimer);
+      updatePresenceRef.current = null;
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("online", onOnline);
       void client
@@ -231,146 +235,9 @@ export function SpaceCollaboration({ spaceId }: { spaceId: string }) {
     };
   }, [spaceId, router]);
 
-  const uniqueMembers = Array.from(
-    new Map(members.map((m) => [m.user_id, m])).values()
-  );
-
-  const initialsOf = (name: string) =>
-    name
-      .trim()
-      .split(/\s+/)
-      .slice(-2)
-      .map((part) => part[0])
-      .join("")
-      .toUpperCase();
-
   return (
-    <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-2 px-4 pt-2.5 text-xs sm:px-6 lg:px-8">
-      <div className="flex min-w-0 items-center justify-between gap-2">
-        {/* Live Connection Capsule */}
-        <span
-          role="status"
-          className="liquid-card inline-flex min-w-0 items-center gap-2 rounded-full px-3 py-1 text-xs font-medium text-muted-foreground"
-        >
-          {connection === "connected" ? (
-            <span
-              aria-hidden="true"
-              className="animate-pulse-dot size-2 shrink-0 rounded-full bg-success-foreground"
-            />
-          ) : (
-            <WifiOff
-              className="size-3.5 shrink-0 text-warning-foreground"
-              aria-hidden="true"
-            />
-          )}
-          <span className="truncate sm:hidden">
-            {connection === "connected"
-              ? t("live")
-              : connection === "connecting"
-                ? t("connecting")
-                : connection === "forbidden"
-                  ? t("forbidden")
-                  : t("reconnecting")}
-          </span>
-          <span className="hidden sm:inline">
-            {connection === "connected"
-              ? t("liveDesktop")
-              : connection === "connecting"
-                ? t("connecting")
-                : connection === "forbidden"
-                  ? t("forbiddenDesktop")
-                  : t("reconnectingDesktop")}
-          </span>
-        </span>
-
-        {/* Interactive Multi-User Presence Stack */}
-        {uniqueMembers.length > 0 && (
-          <Popover>
-            <PopoverTrigger asChild>
-              <button
-                type="button"
-                aria-label={t("onlineCount", { count: uniqueMembers.length })}
-                className="liquid-card inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-full py-1 pr-3 pl-1.5 transition-transform active:scale-[0.98]"
-              >
-                <span className="flex -space-x-2">
-                  {uniqueMembers.slice(0, 4).map((member) => (
-                    <span key={member.user_id} className="relative inline-flex">
-                      <Avatar className="size-6 border-2 border-card text-[10px] font-semibold">
-                        <AvatarFallback className="bg-secondary text-secondary-foreground">
-                          {initialsOf(member.display_name)}
-                        </AvatarFallback>
-                      </Avatar>
-                      {member.editing_expense_id && (
-                        <span
-                          aria-hidden="true"
-                          className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full border border-card bg-primary"
-                        />
-                      )}
-                    </span>
-                  ))}
-                  {uniqueMembers.length > 4 && (
-                    <span className="font-code inline-flex size-6 items-center justify-center rounded-full border-2 border-card bg-muted text-[10px] font-semibold text-foreground">
-                      +{uniqueMembers.length - 4}
-                    </span>
-                  )}
-                </span>
-                <span className="text-xs font-medium text-foreground">
-                  {t("onlineCount", { count: uniqueMembers.length })}
-                </span>
-              </button>
-            </PopoverTrigger>
-            <PopoverContent align="end" className="liquid-glass w-72 p-3">
-              <p className="mb-2 text-xs font-semibold text-muted-foreground">
-                {t("activeTitle")} ({uniqueMembers.length})
-              </p>
-              <ul className="divide-y divide-hairline">
-                {uniqueMembers.map((member) => (
-                  <li
-                    key={member.user_id}
-                    className="flex items-center justify-between gap-2.5 py-2 first:pt-0 last:pb-0"
-                  >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <Avatar className="size-7 text-[11px] font-semibold">
-                        <AvatarFallback className="bg-secondary text-secondary-foreground">
-                          {initialsOf(member.display_name)}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-foreground">
-                          {member.display_name}
-                        </p>
-                        <p className="flex items-center gap-1 text-xs text-muted-foreground">
-                          {member.editing_expense_id ? (
-                            <>
-                              <Edit3
-                                className="size-3 text-primary"
-                                aria-hidden="true"
-                              />
-                              <span>{t("editingNow")}</span>
-                            </>
-                          ) : (
-                            <>
-                              <Eye className="size-3" aria-hidden="true" />
-                              <span>{t("browsingNow")}</span>
-                            </>
-                          )}
-                        </p>
-                      </div>
-                    </div>
-                    <span
-                      aria-hidden="true"
-                      className="size-2 shrink-0 rounded-full bg-success-foreground"
-                    />
-                  </li>
-                ))}
-              </ul>
-            </PopoverContent>
-          </Popover>
-        )}
-      </div>
-
-      {/* Live Sync Update Banner */}
-      {(changed || connection === "forbidden") && (
+    <PresenceContext.Provider value={{ spaceId, members, connection }}>
+      {((changed && pathname.includes("/expenses")) || connection === "forbidden") && <div className="mx-auto w-full max-w-[1440px] px-4 pt-3 sm:px-6 lg:px-8">
         <div
           role="status"
           className="liquid-glass animate-fade-up flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-2.5 text-xs sm:text-sm text-foreground"
@@ -394,7 +261,61 @@ export function SpaceCollaboration({ spaceId }: { spaceId: string }) {
             <span>{t("refreshData")}</span>
           </Button>
         </div>
-      )}
+      </div>}
+      {children}
+    </PresenceContext.Provider>
+  );
+}
+
+export function SpacePresence() {
+  const { members, connection } = React.useContext(PresenceContext);
+  const t = useAppTranslations("collab");
+  const uniqueMembers = Array.from(
+    new Map(members.map((m) => [m.user_id, m])).values()
+  );
+
+  const initialsOf = (name: string) =>
+    name
+      .trim()
+      .split(/\s+/)
+      .slice(-2)
+      .map((part) => part[0])
+      .join("")
+      .toUpperCase();
+
+  return (
+    <div className="flex shrink-0 items-center text-xs">
+      <div className="flex min-h-9 items-center justify-end gap-2">
+        <span role="status" className="sr-only">{connection === "connected" ? t("liveDesktop") : connection === "connecting" ? t("connecting") : connection === "forbidden" ? t("forbiddenDesktop") : t("reconnectingDesktop")}</span>
+        {connection !== "connected" && <WifiOff aria-hidden="true" className="size-4 text-warning-foreground" />}
+        {uniqueMembers.length > 0 && (
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button type="button" variant="ghost" aria-label={t("onlineCount", { count: uniqueMembers.length })} className="h-10 min-h-10 gap-0 rounded-full px-1 hover:bg-muted/60">
+                <AvatarGroup>
+                  {uniqueMembers.slice(0, 3).map(member => {
+                    const color = 1 + [...member.user_id].reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) >>> 0, 0) % 8;
+                    return <Avatar key={member.user_id} title={member.display_name} className="size-8 border-2 border-background shadow-none">{member.avatar_url && <AvatarImage src={member.avatar_url} alt="" referrerPolicy="no-referrer" />}<AvatarFallback className="text-[11px] text-foreground" style={{ backgroundColor: `color-mix(in srgb, var(--chart-${color}) 30%, var(--card))` }}>{initialsOf(member.display_name)}</AvatarFallback></Avatar>;
+                  })}
+                  {uniqueMembers.length > 3 && <span className="flex size-8 items-center justify-center rounded-full border-2 border-background bg-muted text-xs font-semibold text-foreground">+{uniqueMembers.length - 3}</span>}
+                </AvatarGroup>
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-72 rounded-xl border-border p-2 shadow-lg">
+              <p className="px-2 py-2 text-xs font-medium text-muted-foreground">{t("activeTitle")} · {uniqueMembers.length}</p>
+              <ul>{uniqueMembers.map(member => {
+                const color = 1 + [...member.user_id].reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) >>> 0, 0) % 8;
+                return <li key={member.user_id} className="flex items-center gap-3 rounded-lg px-2 py-2">
+                  <Avatar className="size-9 border-0">{member.avatar_url && <AvatarImage src={member.avatar_url} alt="" referrerPolicy="no-referrer" />}<AvatarFallback className="text-foreground" style={{ backgroundColor: `color-mix(in srgb, var(--chart-${color}) 30%, var(--card))` }}>{initialsOf(member.display_name)}</AvatarFallback></Avatar>
+                  <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-foreground">{member.display_name}</p><p className="text-xs text-muted-foreground">{member.editing_expense_id ? t("editingNow") : t("browsingNow")}</p></div>
+                  <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-success-foreground" />
+                </li>;
+              })}</ul>
+            </PopoverContent>
+          </Popover>
+        )}
+      </div>
+
     </div>
   );
 }

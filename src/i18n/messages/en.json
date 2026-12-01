@@ -35,7 +35,9 @@
     "themeSystem": "System",
     "localeLabel": "Language",
     "localeVi": "Tiếng Việt",
-    "localeEn": "English"
+    "localeEn": "English",
+    "stageFilter": "Trip stage",
+    "stageAllPeriods": "All stages"
   },
   "nav": {
     "overview": "Overview",
@@ -108,7 +110,7 @@
   "spaces": {
     "title": "Trips",
     "createNew": "New trip",
-    "ownedSection": "Owned ({count}/2)",
+    "ownedSection": "Owned ({count}/10)",
     "sharedSection": "Shared with you ({count})",
     "emptyTitle": "No journeys yet",
     "emptyDesc": "Create your first trip pass to track foreign currencies, budgets, and live group expenses.",
@@ -117,7 +119,13 @@
     "remainingLabel": "{amount} left",
     "overBudgetLabel": "{amount} over",
     "noBudgetLabel": "No budget cap",
-    "wizardTitle": "Create a trip"
+    "wizardTitle": "Create a trip",
+    "ownedTitle": "Your trips",
+    "accountMenu": "Account menu",
+    "navigation": "Trip navigation",
+    "remainingShort": "Remaining",
+    "overBudgetShort": "Over budget",
+    "budgetUsed": "Budget used"
   },
   "overview": {
     "spentLabel": "Total converted spend",

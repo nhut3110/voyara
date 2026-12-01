@@ -12,6 +12,7 @@ export function TimezonePicker({
   preferred = [],
   date,
   disabled,
+  required = false,
 }: {
   id: string;
   value: string;
@@ -19,6 +20,7 @@ export function TimezonePicker({
   preferred?: string[];
   date?: string;
   disabled?: boolean;
+  required?: boolean;
 }) {
   const locale = useAppLocale();
   const isEn = locale === "en";
@@ -56,6 +58,7 @@ export function TimezonePicker({
   return (
     <SearchPicker
       id={id}
+      required={required}
       label={isEn ? "Destination timezone" : "Múi giờ điểm đến"}
       icon="clock"
       value={value}

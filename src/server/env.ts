@@ -262,12 +262,14 @@ export function loadServerEnv(
   }
   const supabasePublishableKey =
     raw.SUPABASE_PUBLISHABLE_KEY?.trim() || raw.SUPABASE_ANON_KEY?.trim();
+  const workerOnly = raw.VOYARA_AI_WORKER_PROCESS === "true";
+  const unavailableRing: KeyRing = { activeVersion: "unavailable-worker-purpose", keys: {} };
   const supabaseSecretKey =
     raw.SUPABASE_SECRET_KEY?.trim() || raw.SUPABASE_SERVICE_ROLE_KEY?.trim();
   if (!supabasePublishableKey) {
     throw new Error("SUPABASE_PUBLISHABLE_KEY (or SUPABASE_ANON_KEY) is required");
   }
-  if (!supabaseSecretKey) {
+  if (!supabaseSecretKey && !workerOnly) {
     throw new Error("SUPABASE_SECRET_KEY (or SUPABASE_SERVICE_ROLE_KEY) is required");
   }
 
@@ -281,17 +283,17 @@ export function loadServerEnv(
     );
   }
 
-  const sessionKeyRing = parseKeyRingJson(
+  const sessionKeyRing = workerOnly ? unavailableRing : parseKeyRingJson(
     raw.AUTH_SESSION_ENCRYPTION_KEYS_JSON,
     raw.AUTH_SESSION_ACTIVE_KEY_VERSION,
     "AUTH_SESSION_ENCRYPTION_KEYS_JSON"
   );
-  const inviteContextKeyRing = parseKeyRingJson(
+  const inviteContextKeyRing = workerOnly ? unavailableRing : parseKeyRingJson(
     raw.INVITE_CONTEXT_ENCRYPTION_KEYS_JSON,
     raw.INVITE_CONTEXT_ACTIVE_KEY_VERSION,
     "INVITE_CONTEXT_ENCRYPTION_KEYS_JSON"
   );
-  const mfaRecoveryPepperRing = parseKeyRingJson(
+  const mfaRecoveryPepperRing = workerOnly ? unavailableRing : parseKeyRingJson(
     raw.MFA_RECOVERY_PEPPERS_JSON,
     raw.MFA_RECOVERY_ACTIVE_PEPPER_VERSION,
     "MFA_RECOVERY_PEPPERS_JSON"
@@ -303,7 +305,7 @@ export function loadServerEnv(
 
   // Enforce independent cryptographic key material across purpose-specific rings
   const seenHex = new Set<string>();
-  for (const [purpose, buf] of [
+  if (!workerOnly) for (const [purpose, buf] of [
     ["session", sessionKeyRing.keys[sessionKeyRing.activeVersion]!],
     ["invite_context", inviteContextKeyRing.keys[inviteContextKeyRing.activeVersion]!],
     ["mfa_recovery", mfaRecoveryPepperRing.keys[mfaRecoveryPepperRing.activeVersion]!],
@@ -366,7 +368,7 @@ export function loadServerEnv(
     appOrigin,
     supabaseUrl,
     supabasePublishableKey,
-    supabaseSecretKey,
+    supabaseSecretKey: supabaseSecretKey || "",
     databaseUrl: raw.DATABASE_URL?.trim() || null,
     authEnabledProviders: ["google"],
     sessionKeyRing,
@@ -486,17 +488,17 @@ export function loadServerEnv(
         "AI_MAX_OUTPUT_TOKENS"
       ),
       providerTimeoutMs: parsePosInt(
-        raw.AI_PROVIDER_TIMEOUT_MS,
+        raw.VOYARA_AI_WORKER_PROCESS === "true" ? raw.AI_WORKER_PROVIDER_TIMEOUT_MS : raw.AI_PROVIDER_TIMEOUT_MS,
         60_000,
         2000,
-        120_000,
+        raw.VOYARA_AI_WORKER_PROCESS === "true" ? 600_000 : 120_000,
         "AI_PROVIDER_TIMEOUT_MS"
       ),
       turnTimeoutMs: parsePosInt(
-        raw.AI_TURN_TIMEOUT_MS,
+        raw.VOYARA_AI_WORKER_PROCESS === "true" ? raw.AI_WORKER_TURN_TIMEOUT_MS : raw.AI_TURN_TIMEOUT_MS,
         150_000,
         5000,
-        240_000,
+        raw.VOYARA_AI_WORKER_PROCESS === "true" ? 1_800_000 : 240_000,
         "AI_TURN_TIMEOUT_MS"
       ),
     },

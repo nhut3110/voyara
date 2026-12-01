@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Check, ChevronDown, Clock3, MapPin, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { RequiredMark } from "@/components/shared/required-mark";
 import { Label } from "@/components/ui/label";
 import {
   Popover,
@@ -40,6 +41,7 @@ export function SearchPicker({
   allowCustom = false,
   icon = "location",
   disabled = false,
+  required = false,
 }: {
   id: string;
   label: string;
@@ -52,6 +54,7 @@ export function SearchPicker({
   allowCustom?: boolean;
   icon?: "location" | "clock";
   disabled?: boolean;
+  required?: boolean;
 }) {
   const locale = useAppLocale();
   const isEn = locale === "en";
@@ -74,7 +77,7 @@ export function SearchPicker({
 
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <Label htmlFor={id}>{label}</Label>
+      <Label htmlFor={id}>{label}{required && <RequiredMark />}</Label>
       <Popover
         open={open}
         onOpenChange={(next) => {
@@ -88,6 +91,7 @@ export function SearchPicker({
             type="button"
             variant="outline"
             role="combobox"
+              aria-required={required || undefined}
             aria-expanded={open}
             disabled={disabled}
             className="relative h-11 w-full min-w-0 justify-start gap-2 rounded-xl pr-10 pl-3.5 text-base lg:text-sm font-normal"

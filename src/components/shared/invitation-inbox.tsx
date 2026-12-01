@@ -66,7 +66,7 @@ export function InvitationInbox({
       {invitations.map((inv) => (
         <div
           key={inv.id}
-          className="liquid-card flex flex-wrap items-center justify-between gap-4 rounded-3xl p-4"
+          className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-card p-4"
         >
           <div className="space-y-1">
             <div className="flex items-center gap-2">

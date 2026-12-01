@@ -9,7 +9,7 @@
 - [x] 1.7 Implement TOTP MFA, one-time recovery codes and direct-JWT assurance enforcement.
 - [x] 1.8 Implement profiles, space membership helpers and same-space foreign-key constraints.
 - [x] 1.9 Implement transactional create-space quota, setup fields and initial owner membership.
-- [x] 1.10 Prove denied direct REST/RPC requests and concurrent two-space quota invariants.
+- [x] 1.10 Prove denied direct REST/RPC requests and concurrent ten-space quota invariants.
 
 ## 2. Ledger and FX — P2
 

@@ -22,7 +22,7 @@ Mỗi hàng ánh xạ yêu cầu sản phẩm sang tài liệu chi tiết, capab
 | Bộ chart và CSV | 09 | analytics | Exact total/filter reconciliation, formula injection | P3 |
 | Google login/bootstrap/session/MFA; credential providers deferred | 04,06,20,25 | account-auth | AUTHV1-01..07, SESSION-01,02; direct JWT revocation | P1,P5 |
 | Partner invite và phân quyền | 04, 05 | collaboration | AUTHZ-01..06, INVITE-01, 02 | P1,P3 |
-| Tối đa hai owned spaces | 04, 05 | spaces-quota,collaboration | QUOTA-01, 02; create/restore/transfer races | P1,P3 |
+| Tối đa mười owned spaces | 04, 05 | spaces-quota,collaboration | QUOTA-01, 02; create/restore/transfer races | P1,P3 |
 | Cấm cố tình truy cập space khác | 04, 05, 06, 08, 07 | collaboration,private-media,ai-assistant,analytics | Real IDs/direct REST/RPC/Storage/AI/export denial | P1–P5 |
 | Docs/OpenSpec trước code | README, 11 | launch-voyara change | Strict document validation, all implementation tasks unchecked | P0 |
 

@@ -1,25 +1,9 @@
-import Ajv, { type ValidateFunction } from "ajv";
-import addFormats from "ajv-formats";
 import aiToolsContract from "@contracts/ai-tools.json";
-
-const ajv = new Ajv({
-  allErrors: true,
-  strict: false,
-  coerceTypes: false,
-  allowUnionTypes: true,
-});
-addFormats(ajv);
 
 // Preserve field descriptions: providers need filter and currency semantics.
 export const AI_TOOL_DEFINITIONS = aiToolsContract;
 
-const VALIDATORS = new Map<string, ValidateFunction>();
-
-for (const entry of aiToolsContract) {
-  const fnName = entry.function.name;
-  const validator = ajv.compile(entry.function.parameters);
-  VALIDATORS.set(fnName, validator);
-}
+import { VALIDATORS } from "./tool-validators-runtime";
 
 export const ALLOWED_AI_TOOL_NAMES: ReadonlySet<string> = new Set(
   VALIDATORS.keys()

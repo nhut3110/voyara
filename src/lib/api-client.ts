@@ -133,5 +133,31 @@ export async function apiFetch<T = unknown>(
     });
   }
 
+  if (typeof window !== "undefined" && method !== "GET") {
+    const isSignOut = path === "/api/v1/auth/sign-out" || path === "/api/v1/auth/sign-out-all";
+    const affectsTrips = path === "/api/v1/spaces" ||
+      /^\/api\/v1\/(?:invitations|ownership-transfers)(?:\/|$)/.test(path) ||
+      /^\/api\/v1\/spaces\/[^/]+(?:$|\/(?:expenses|archive|unarchive|restore|leave|members|ownership-transfers)(?:\/|$))/.test(path);
+    const spaceMatch = path.match(/^\/api\/v1\/spaces\/([^/?]+)(?:\/([^/?]+))?/);
+    const cacheChange = spaceMatch && !["realtime", "fx", "attachments", "page-data", "expense-previews"].includes(spaceMatch[2] ?? "");
+    if (cacheChange) {
+      const spaceId = decodeURIComponent(spaceMatch[1]!);
+      window.dispatchEvent(new CustomEvent("voyara:space-cache-changed", { detail: { spaceId } }));
+      if (typeof BroadcastChannel !== "undefined") {
+        const channel = new BroadcastChannel("voyara-cache");
+        channel.postMessage({ type: "space-changed", spaceId });
+        channel.close();
+      }
+    }
+    if (isSignOut || affectsTrips) {
+      const event = isSignOut ? "session-ended" : "trips-changed";
+      window.dispatchEvent(new Event(`voyara:${event}`));
+      if (typeof BroadcastChannel !== "undefined") {
+        const channel = new BroadcastChannel("voyara-cache");
+        channel.postMessage(event);
+        channel.close();
+      }
+    }
+  }
   return ((payload as { data: T })?.data ?? payload) as T;
 }

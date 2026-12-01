@@ -21,7 +21,7 @@ import {
 import { CategoryIcon } from "@/components/shared/category-icon";
 import { MoneyDisplay } from "@/components/shared/money-display";
 import { ExpenseStageBadge } from "@/components/shared/expense-stage-filter";
-import type { OnlineMember } from "@/components/shared/space-collaboration";
+import { useOnlineMembers } from "@/components/shared/space-collaboration";
 import {
   ExpenseForm,
   type ExistingExpenseForEdit,
@@ -61,24 +61,8 @@ export function ExpenseDetailClient({
 
   const [editing, setEditing] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
-  const [coViewers, setCoViewers] = React.useState<string[]>([]);
-
-  React.useEffect(() => {
-    const onPresence = (event: Event) => {
-      const detail = (
-        event as CustomEvent<{ spaceId?: string; members?: OnlineMember[] }>
-      ).detail;
-      if (!detail || detail.spaceId !== space.id) return;
-      const names = (detail.members ?? [])
-        .filter(
-          (m) => m.editing_expense_id === expense.id && m.user_id !== actorUserId
-        )
-        .map((m) => m.display_name);
-      setCoViewers(names);
-    };
-    window.addEventListener("voyara:presence", onPresence);
-    return () => window.removeEventListener("voyara:presence", onPresence);
-  }, [space.id, expense.id, actorUserId]);
+  const members = useOnlineMembers(space.id);
+  const coViewers = members.filter(member => member.editing_expense_id === expense.id && member.user_id !== actorUserId).map(member => member.display_name);
 
   const catLabel = getCategoryLabel(expense.category_slug, locale);
   const canMutate = expense.can_edit && space.status === "active";

@@ -20,6 +20,7 @@ const saveSettingsSchema = z.discriminatedUnion("mode", [
   }),
   z.object({
     mode: z.literal("custom"),
+    provider_name: z.string().trim().min(1).max(64).optional(),
     base_url: z.string().min(8).max(512),
     api_key: z.string().min(8).max(512),
     model_id: z.string().min(1).max(200),
@@ -32,7 +33,7 @@ const saveSettingsSchema = z.discriminatedUnion("mode", [
 
 export async function GET(
   request: NextRequest,
-  context: { params: Promise<{ spaceId: string }> }
+  context: { params: Promise<{ spaceId: string }> },
 ) {
   try {
     const session = await requireAuthenticatedSession(request);
@@ -50,7 +51,7 @@ export async function GET(
 
 export async function PUT(
   request: NextRequest,
-  context: { params: Promise<{ spaceId: string }> }
+  context: { params: Promise<{ spaceId: string }> },
 ) {
   try {
     const session = await requireAuthenticatedSession(request, {

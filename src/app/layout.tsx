@@ -1,4 +1,3 @@
-import { ViewTransition } from "react";
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import { Geist, Geist_Mono } from "next/font/google";
@@ -114,7 +113,7 @@ export default async function RootLayout({
             {messages.common.skipLink}
           </a>
           <OfflineBanner />
-          <ViewTransition name="page">{children}</ViewTransition>
+          {children}
           <Toaster />
         </AppProviders>
       </body>

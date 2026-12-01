@@ -1,0 +1,46 @@
+name: Deploy Voyara AI Worker
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'deploy/cloudflare/**'
+      - 'src/server/**'
+      - 'src/lib/**'
+      - 'docs/prompts/**'
+      - 'docs/contracts/**'
+      - 'config/supabase-ca.mjs'
+      - 'scripts/postgres-config.mjs'
+      - 'scripts/build-cloudflare-ai.mjs'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig.json'
+      - '.github/workflows/deploy-cloudflare-ai.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: voyara-ai-production
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Check AI security and queue contracts
+        run: npx vitest run tests/unit/cloudflare-ai-worker.test.ts tests/unit/env-and-crypto.test.ts tests/unit/ai-custom-provider.test.ts tests/unit/ai-credential-envelope.test.ts tests/unit/ai-provider-stream.test.ts tests/unit/ai-job-stream.test.ts tests/unit/ai-friendly-replies.test.ts
+      - run: npm run ai:cloudflare:build
+      - name: Validate Worker bundle
+        run: npx wrangler deploy --config deploy/cloudflare/wrangler.toml --dry-run
+      - name: Deploy Worker, preserving runtime secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_VOYARA_AI_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '62bf19682eb19ce8183f6b4033247e8f'
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo '::error::Missing CLOUDFLARE_VOYARA_AI_TOKEN'; exit 1; }
+          npx wrangler deploy --config deploy/cloudflare/wrangler.toml --keep-vars

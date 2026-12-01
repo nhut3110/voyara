@@ -90,7 +90,7 @@ const KNOWN_ERROR_MAP: Record<string, { status: number; message: string }> = {
   SPACE_QUOTA_EXCEEDED: {
     status: 409,
     message:
-      "Bạn đã sở hữu tối đa 2 space chưa xóa (tính cả space lưu trữ). Hãy xóa mềm hoặc chuyển quyền trước.",
+      "Bạn đã sở hữu tối đa 10 space chưa xóa (tính cả space lưu trữ). Hãy xóa mềm hoặc chuyển quyền trước.",
   },
   VERSION_CONFLICT: {
     status: 409,

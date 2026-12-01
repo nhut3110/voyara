@@ -29,6 +29,18 @@ export interface SpaceSummaryDto {
   destinations: Array<{ country_code: string; city_label: string | null }>;
 }
 
+/** Creation only needs capacity, not cards, joins or expense rows. RLS remains active. */
+export async function getOwnedSpaceQuota(params: { accessToken: string; userId: string }) {
+  const supabase = createUserSupabaseClient(params.accessToken);
+  const { count, error } = await supabase
+    .from("spaces")
+    .select("id", { count: "exact", head: true })
+    .eq("owner_id", params.userId)
+    .is("deleted_at", null);
+  if (error) throw new Error(error.message);
+  return { ownedCount: count ?? 0, ownedLimit: 10 };
+}
+
 export async function listSpacesForUser(params: {
   accessToken: string;
   userId: string;
@@ -36,7 +48,7 @@ export async function listSpacesForUser(params: {
   owned: SpaceSummaryDto[];
   shared: SpaceSummaryDto[];
   ownedCount: number;
-  ownedLimit: 2;
+  ownedLimit: 10;
 }> {
   const supabase = createUserSupabaseClient(params.accessToken);
   const { data: spaces, error } = await supabase
@@ -170,7 +182,7 @@ export async function listSpacesForUser(params: {
     owned,
     shared,
     ownedCount: owned.length,
-    ownedLimit: 2,
+    ownedLimit: 10,
   };
 }
 
