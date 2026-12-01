@@ -8,3 +8,8 @@ node_modules
 certificates
 tests
 docs/evidence
+.ai-worker
+.wrangler
+.dev.vars*
+deploy
+.github
