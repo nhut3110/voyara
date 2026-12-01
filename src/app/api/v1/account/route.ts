@@ -24,7 +24,6 @@ export async function DELETE(request: NextRequest) {
   try {
     const session = await requireAuthenticatedSession(request, {
       requireCsrf: true,
-      requireRecentReauth: true,
     });
 
     const { parsed } = await readBoundedJsonBody<{ confirm?: string }>(

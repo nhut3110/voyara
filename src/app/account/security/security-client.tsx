@@ -8,8 +8,6 @@ import {
   KeyRound,
   LogOut,
   Trash2,
-  RefreshCw,
-  CheckCircle2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -35,12 +33,10 @@ export function SecuritySettingsClient({
   initialDisplayName,
   mfaRequired,
   currentAal,
-  isRecentReauth,
 }: {
   initialDisplayName: string;
   mfaRequired: boolean;
   currentAal: "aal1" | "aal2";
-  isRecentReauth: boolean;
 }) {
   const router = useRouter();
   const tSec = useAppTranslations("security");
@@ -79,25 +75,6 @@ export function SecuritySettingsClient({
     }
   };
 
-  const handleRecentReauth = async () => {
-    setBusyAction(true);
-    try {
-      const res = await apiFetch<{ authorize_url: string }>(
-        "/api/v1/auth/reauth",
-        {
-          method: "POST",
-          body: { next_path: "/account/security" },
-        }
-      );
-      window.location.assign(res.authorize_url);
-    } catch (err) {
-      toast.error(
-        err instanceof Error ? err.message : "Không thể khởi tạo xác thực lại."
-      );
-      setBusyAction(false);
-    }
-  };
-
   const handleStartMfaEnroll = async () => {
     setBusyAction(true);
     try {
@@ -121,7 +98,7 @@ export function SecuritySettingsClient({
       toast.error(
         err instanceof Error
           ? err.message
-          : "Cần xác thực lại với Google trước khi đăng ký TOTP."
+          : "Không thể bắt đầu thiết lập TOTP."
       );
     } finally {
       setBusyAction(false);
@@ -166,7 +143,7 @@ export function SecuritySettingsClient({
       toast.error(
         err instanceof Error
           ? err.message
-          : "Cần xác thực lại với Google trong 5 phút gần nhất."
+          : "Không thể tạo mã khôi phục."
       );
     } finally {
       setBusyAction(false);
@@ -233,38 +210,6 @@ export function SecuritySettingsClient({
               {savingProfile ? tCommon("saving") : tCommon("save")}
             </Button>
           </form>
-        </CardContent>
-      </Card>
-
-      {/* Recent Reauth Gate */}
-      <Card elevation="glass" className="rounded-3xl">
-        <CardHeader className="pb-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <CardTitle className="text-base font-semibold">
-              {tSec("reauthTitle")}
-            </CardTitle>
-            {isRecentReauth ? (
-              <Badge variant="success" className="gap-1">
-                <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                {tSec("reauthValid")}
-              </Badge>
-            ) : (
-              <Badge variant="outline">{tSec("reauthNone")}</Badge>
-            )}
-          </div>
-          <CardDescription>{tSec("reauthDesc")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={busyAction}
-            onClick={() => void handleRecentReauth()}
-            className="gap-2 rounded-full"
-          >
-            <RefreshCw className="size-4" aria-hidden="true" />
-            <span>{tSec("reauthBtn")}</span>
-          </Button>
         </CardContent>
       </Card>
 

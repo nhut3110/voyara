@@ -216,10 +216,10 @@ export async function challengeAndVerifyTotpFactor(params: {
 export async function regenerateMfaRecoveryCodes(
   session: AuthenticatedWebSession
 ): Promise<string[]> {
-  if (!session.mfaRequired || session.aal !== "aal2" || !session.isRecentReauth) {
+  if (!session.mfaRequired || session.aal !== "aal2") {
     throw new AppError({
-      code: "REAUTH_REQUIRED",
-      message: "Cần xác thực lại Google và TOTP AAL2 để tạo bộ mã khôi phục mới.",
+      code: "MFA_CHALLENGE_REQUIRED",
+      message: "Cần xác thực TOTP để tạo bộ mã khôi phục mới.",
       status: 403,
     });
   }
@@ -254,10 +254,10 @@ export async function unenrollTotpFactor(params: {
   session: AuthenticatedWebSession;
   factorId: string;
 }): Promise<void> {
-  if (params.session.aal !== "aal2" || !params.session.isRecentReauth) {
+  if (params.session.aal !== "aal2") {
     throw new AppError({
-      code: "REAUTH_REQUIRED",
-      message: "Cần xác thực lại Google trong 5 phút và TOTP AAL2 trước khi tắt MFA.",
+      code: "MFA_CHALLENGE_REQUIRED",
+      message: "Cần xác thực TOTP trước khi tắt MFA.",
       status: 403,
     });
   }
@@ -303,13 +303,6 @@ export async function consumeRecoveryCodeAndEnterRecoveryMode(params: {
   recoveryCode: string;
   ipKey: string;
 }): Promise<void> {
-  if (!params.session.isRecentReauth) {
-    throw new AppError({
-      code: "REAUTH_REQUIRED",
-      message: "Khôi phục MFA yêu cầu xác thực lại với Google đúng tài khoản trước.",
-      status: 403,
-    });
-  }
 
   const env = getServerEnv();
   const pool = getPrivatePgPool();

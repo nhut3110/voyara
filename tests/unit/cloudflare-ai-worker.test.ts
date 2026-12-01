@@ -30,7 +30,7 @@ describe("Cloudflare queue boundary",()=>{
   it("rejects null JSON and oversized body without dispatching a queue message",async()=>{
     const queue={send:vi.fn()};
     const env={AI_QUEUE:queue,AI_WORKER_DISPATCH_SECRET:'a'.repeat(48)};
-    for(const [body,status] of [['null',400],['x'.repeat(257),413]]){
+    for(const [body,status] of [['null',400],['x'.repeat(257),413]] as const){
       const response=await worker.fetch(new Request('https://example.workers.dev/wake',{method:'POST',headers:{Authorization:'Bearer '+'a'.repeat(48)},body}),env);
       expect(response.status).toBe(status);
     }

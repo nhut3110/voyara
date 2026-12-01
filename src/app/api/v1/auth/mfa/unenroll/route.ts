@@ -16,7 +16,6 @@ export async function POST(request: NextRequest) {
   try {
     const session = await requireAuthenticatedSession(request, {
       requireCsrf: true,
-      requireRecentReauth: true,
     });
     const { parsed } = await readBoundedJsonBody<{ factor_id: string }>(
       request,

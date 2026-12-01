@@ -45,3 +45,7 @@ Live local-to-cloud checks completed: 17+25 returned42; one expense was created 
 The repository deploy token is installed and GitHub Actions has completed successfully. The final Hyperdrive binding release is checked again by CI. AI_BACKGROUND_JOBS_ENABLED is true in Vercel Production; the final web deployment and production UI check are recorded in docs/evidence/production-deployment-2026-12-01.json after verification.
 
 Final release: Vercel production dpl_CQJDp32i8FCcbDsAVTvyugFy4kkH is READY with AI background enabled. GitHub workflow46654419062 succeeded for19d4040. Worker Secrets metadata and origin verify-full TLS were reviewed; production delegated tokens are scrubbed on completion. Further functional testing was stopped at the user request; no additional functional tests were run afterwards. See release evidence JSON.
+
+## Xác nhận thao tác
+
+Bỏ yêu cầu xác thực lại Google trong 5 phút tại API và các RPC liên quan; các thay đổi vẫn cần phiên hợp lệ và quyền phù hợp. Giữ hộp xác nhận cho các thao tác nhạy cảm, thêm xác nhận khi lưu cấu hình AI. Xác thực bổ sung qua OTP/email được đưa vào roadmap, chưa triển khai. Google Sheets vẫn có thể yêu cầu cấp lại quyền Google nếu grant hết hạn.

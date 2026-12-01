@@ -31,7 +31,6 @@ export async function DELETE(
   try {
     const session = await requireAuthenticatedSession(request, {
       requireCsrf: true,
-      requireRecentReauth: true,
     });
     const { spaceId } = await context.params;
     const result = await disconnectOwnerGoogleSheets({

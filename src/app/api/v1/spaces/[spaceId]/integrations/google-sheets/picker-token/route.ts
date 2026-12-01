@@ -10,7 +10,6 @@ export async function POST(
   try {
     const session = await requireAuthenticatedSession(request, {
       requireCsrf: true,
-      requireRecentReauth: true,
     });
     const { spaceId } = await context.params;
     const token = await issueOwnerGoogleSheetsPickerToken({

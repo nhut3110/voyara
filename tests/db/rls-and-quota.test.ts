@@ -225,21 +225,23 @@ describe("Database RLS, Grants, Direct-JWT Assurance, Quota Concurrency & Collab
       ),
     ).rejects.toThrowError(/SPACE_QUOTA_EXCEEDED/);
 
-    // Soft-delete 2nd space (now version 2) -> frees slot
-    await expect(
-      asUser(ALICE, SESSION_ALICE, (c) =>
-        c.query(`SELECT public.rpc_soft_delete_space($1, 2)`, [secondSpaceId]),
-      ),
-    ).rejects.toThrow(/REAUTH_REQUIRED/);
-    // Only the trusted server/DB administrator can create this reauth proof.
+    // A live session is still required for realtime authorization; no reauth proof.
     await pool.query(
       `INSERT INTO private.web_sessions
       (session_hash,user_id,auth_session_id,ciphertext_tokens,encryption_key_version,csrf_hash,
-       reauth_verified_at,idle_expires_at,absolute_expires_at)
-      VALUES ('fixture-reauth-alice',$1,$2,'fixture','v1','fixture',now(),now()+interval '1 hour',now()+interval '1 day')
-      ON CONFLICT (session_hash) DO UPDATE SET reauth_verified_at=now()`,
+       idle_expires_at,absolute_expires_at)
+      VALUES ('fixture-reauth-alice',$1,$2,'fixture','v1','fixture',now()+interval '1 hour',now()+interval '1 day')
+      ON CONFLICT (session_hash) DO UPDATE SET revoked_at=NULL, reauth_verified_at=NULL`,
       [ALICE, SESSION_ALICE],
     );
+    // A different user cannot delete the owner's space even without reauth.
+    await expect(
+      asUser(BOB, SESSION_BOB, (c) =>
+        c.query(`SELECT public.rpc_soft_delete_space($1, 2)`, [secondSpaceId]),
+      ),
+    ).rejects.toThrow(/FORBIDDEN|NOT_FOUND/);
+
+    // Soft-delete 2nd space (now version 2) -> frees slot
     await asUser(ALICE, SESSION_ALICE, (c) =>
       c.query(`SELECT public.rpc_soft_delete_space($1, 2)`, [secondSpaceId]),
     );

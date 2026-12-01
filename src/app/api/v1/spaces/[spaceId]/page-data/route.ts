@@ -55,6 +55,6 @@ export async function GET(request: NextRequest, context: { params: Promise<{ spa
     }
     const [aiSettings, sheetsStatus] = space.role === "owner" ? await Promise.all([getOwnerSpaceAiSettings(base), getOwnerGoogleSheetsStatus(base)]) : [null, null];
     // Actual writes always re-check recent authentication on the server.
-    return jsonSuccess({ ...baseData, section, aiSettings, sheetsStatus, reauthValidUntil: session.isRecentReauth && session.reauthVerifiedAt ? session.reauthVerifiedAt.getTime() + 300_000 : null }, { requestId });
+    return jsonSuccess({ ...baseData, section, aiSettings, sheetsStatus }, { requestId });
   } catch (error) { return jsonError(error, requestId); }
 }

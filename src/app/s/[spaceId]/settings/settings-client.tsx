@@ -7,9 +7,7 @@ import {
   Archive,
   Trash2,
   LogOut,
-  ShieldCheck,
   Sparkles,
-  RefreshCw,
   FileSpreadsheet,
   UserMinus,
   Loader2,
@@ -136,13 +134,11 @@ interface OwnerSheetsStatusPayload {
 export function SpaceSettingsClient({
   space,
   actorUserId,
-  isRecentReauth,
   initialAiSettings,
   initialSheetsStatus,
 }: {
   space: SpaceDetailForSettings;
   actorUserId: string;
-  isRecentReauth: boolean;
   initialAiSettings: OwnerAiSettingsPayload | null;
   initialSheetsStatus: OwnerSheetsStatusPayload | null;
 }) {
@@ -270,17 +266,6 @@ export function SpaceSettingsClient({
     } finally {
       setSheetsBusy(false);
     }
-  };
-
-  const handleTriggerReauth = async () => {
-    const res = await apiFetch<{ authorize_url: string }>(
-      "/api/v1/auth/reauth",
-      {
-        method: "POST",
-        body: { return_path: `/s/${space.id}/settings?tab=${activeTab}` },
-      },
-    );
-    window.location.assign(res.authorize_url);
   };
 
   const handleSaveGeneral = async (
@@ -584,8 +569,8 @@ export function SpaceSettingsClient({
         err instanceof Error
           ? err.message
           : isEn
-            ? "Google re-authentication within the last 5 minutes is required to delete a space."
-            : "Cần xác thực lại với Google trong 5 phút gần nhất để xóa space.",
+            ? "Could not move this trip to trash."
+            : "Không thể chuyển chuyến đi vào thùng rác.",
       );
       setLifecycleBusy(false);
     }
@@ -1127,36 +1112,7 @@ export function SpaceSettingsClient({
                 </Button>
               </OptionalFields>
 
-              {!isRecentReauth && (
-                <Alert className="bg-info text-info-foreground">
-                  <ShieldCheck className="size-4" />
-                  <AlertTitle>
-                    {isEn
-                      ? "Recent Google verification required (last 5 min)"
-                      : "Cần xác thực Google trong 5 phút gần nhất"}
-                  </AlertTitle>
-                  <AlertDescription className="mt-2 flex flex-col gap-2">
-                    <span>
-                      {isEn
-                        ? "Re-verify your Google session before changing AI provider keys."
-                        : "Xác thực lại trước khi đổi cấu hình hoặc khóa API."}
-                    </span>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      onClick={() => void handleTriggerReauth()}
-                      className="min-h-11 w-fit gap-1.5 rounded-full"
-                    >
-                      <RefreshCw className="size-4" aria-hidden="true" />
-                      <span>
-                        {isEn
-                          ? "Re-authenticate with Google"
-                          : "Xác thực lại với Google"}
-                      </span>
-                    </Button>
-                  </AlertDescription>
-                </Alert>
-              )}
+
 
               <div className="flex flex-col gap-2">
                 <Label htmlFor="ai-mode-select">
@@ -1220,7 +1176,7 @@ export function SpaceSettingsClient({
                       <Button
                         type="button"
                         variant="outline"
-                        disabled={aiBusy || !isRecentReauth}
+                        disabled={aiBusy}
                         onClick={async () => {
                           setAiBusy(true);
                           try {
@@ -1256,7 +1212,7 @@ export function SpaceSettingsClient({
                             type="button"
                             size="icon"
                             variant="ghost"
-                            disabled={aiBusy || !isRecentReauth}
+                            disabled={aiBusy}
                             aria-label={`${isEn ? "Delete" : "Xóa"} ${profile.label}`}
                           >
                             <Trash2 className="size-4" />
@@ -1457,14 +1413,13 @@ export function SpaceSettingsClient({
                 />
               </div>
 
-              <Button
-                type="button"
-                disabled={aiBusy}
-                onClick={() => void handleSaveAiSettings()}
-                className="h-12 w-full rounded-full px-6 sm:w-fit"
-              >
-                {isEn ? "Save AI settings" : "Lưu cấu hình AI"}
-              </Button>
+              <AlertDialog>
+                <AlertDialogTrigger asChild><Button type="button" disabled={aiBusy} className="h-12 w-full rounded-full px-6 sm:w-fit">{isEn ? "Save AI settings" : "Lưu cấu hình AI"}</Button></AlertDialogTrigger>
+                <AlertDialogContent><AlertDialogHeader>
+                  <AlertDialogTitle>{isEn ? "Save AI settings?" : "Lưu cấu hình AI?"}</AlertDialogTitle>
+                  <AlertDialogDescription>{isEn ? "The selected provider and permissions will apply to this trip." : "Nhà cung cấp và quyền được chọn sẽ áp dụng cho chuyến đi này."}</AlertDialogDescription>
+                </AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>{isEn ? "Cancel" : "Hủy"}</AlertDialogCancel><AlertDialogAction onClick={() => void handleSaveAiSettings()}>{isEn ? "Save" : "Lưu"}</AlertDialogAction></AlertDialogFooter></AlertDialogContent>
+              </AlertDialog>
             </CardContent>
           </Card>
         </TabsContent>
@@ -1510,32 +1465,7 @@ export function SpaceSettingsClient({
               <p className="rounded-2xl bg-muted/60 p-3 text-xs leading-relaxed text-muted-foreground">
                 {sheetsAclDisclosure}
               </p>
-              {!isRecentReauth && initialSheetsStatus.feature_enabled && (
-                <Alert>
-                  <AlertTitle>
-                    {isEn
-                      ? "Recent Google verification required (last 5 min)"
-                      : "Cần xác thực Google trong 5 phút gần nhất"}
-                  </AlertTitle>
-                  <AlertDescription className="mt-1.5 flex flex-col items-start gap-2.5">
-                    <span>
-                      {isEn
-                        ? "Re-authenticate before connecting or disconnecting Google Sheets."
-                        : "Xác thực lại để kết nối hoặc ngắt Google Sheets."}
-                    </span>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => void handleTriggerReauth()}
-                      className="min-h-11 rounded-full"
-                    >
-                      {isEn
-                        ? "Re-authenticate with Google"
-                        : "Xác thực lại với Google"}
-                    </Button>
-                  </AlertDescription>
-                </Alert>
-              )}
+
               {sheetsError && (
                 <Alert variant="destructive">
                   <AlertDescription>{sheetsError}</AlertDescription>
@@ -1595,8 +1525,7 @@ export function SpaceSettingsClient({
                         type="button"
                         disabled={
                           sheetsBusy ||
-                          !isRecentReauth ||
-                          space.status !== "active"
+                                                    space.status !== "active"
                         }
                         onClick={() =>
                           void sheetAction("PUT", "/destination", {
@@ -1618,8 +1547,7 @@ export function SpaceSettingsClient({
                         spaceId={space.id}
                         disabled={
                           sheetsBusy ||
-                          !isRecentReauth ||
-                          space.status !== "active"
+                                                    space.status !== "active"
                         }
                         onSelected={(file) =>
                           sheetAction("PUT", "/destination", {
@@ -1639,7 +1567,7 @@ export function SpaceSettingsClient({
                     <Switch
                       id="sheets-notes"
                       checked={initialSheetsStatus.connection.include_notes}
-                      disabled={sheetsBusy || !isRecentReauth}
+                      disabled={sheetsBusy}
                       onCheckedChange={(value) =>
                         void sheetAction("PATCH", "/settings", {
                           include_notes: value,
@@ -1676,7 +1604,7 @@ export function SpaceSettingsClient({
                         <Button
                           type="button"
                           variant="outline"
-                          disabled={sheetsBusy || !isRecentReauth}
+                          disabled={sheetsBusy}
                           className="min-h-11 rounded-full"
                         >
                           {isEn ? "Disconnect" : "Ngắt kết nối"}

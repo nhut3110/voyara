@@ -25,7 +25,7 @@ type Space = Awaited<ReturnType<typeof getAuthorizedSpaceDetail>>;
 type ExpenseResult = Awaited<ReturnType<typeof listExpensesForSpace>>;
 type Report = Awaited<ReturnType<typeof getSpaceAnalyticsReport>>;
 type Section = "overview" | "expenses" | "analytics" | "assistant" | "settings" | "expense-new" | "expense-detail";
-type Dashboard = { frequentCategories?: string[]; userId: string; space: Space; section: Section; analytics: Report; recentExpenses: ExpenseResult; initialPage: ExpenseResult; validStage: React.ComponentProps<typeof ExpensesListClient>["initialStage"] | null; category: string; currency: string; query: string; initialReport: Report; initialStatus: React.ComponentProps<typeof AssistantClient>["initialStatus"]; conversations: React.ComponentProps<typeof AssistantClient>["initialConversations"]; aiSettings: React.ComponentProps<typeof SpaceSettingsClient>["initialAiSettings"]; sheetsStatus: React.ComponentProps<typeof SpaceSettingsClient>["initialSheetsStatus"]; reauthValidUntil: number | null; today: string; expense: React.ComponentProps<typeof ExpenseDetailClient>["expense"] };
+type Dashboard = { frequentCategories?: string[]; userId: string; space: Space; section: Section; analytics: Report; recentExpenses: ExpenseResult; initialPage: ExpenseResult; validStage: React.ComponentProps<typeof ExpensesListClient>["initialStage"] | null; category: string; currency: string; query: string; initialReport: Report; initialStatus: React.ComponentProps<typeof AssistantClient>["initialStatus"]; conversations: React.ComponentProps<typeof AssistantClient>["initialConversations"]; aiSettings: React.ComponentProps<typeof SpaceSettingsClient>["initialAiSettings"]; sheetsStatus: React.ComponentProps<typeof SpaceSettingsClient>["initialSheetsStatus"]; today: string; expense: React.ComponentProps<typeof ExpenseDetailClient>["expense"] };
 
 export function SpaceSections({ userId, spaceId, section, expenseId }: { userId: string; spaceId: string; section: Section; expenseId?: string }) {
   const params = useSearchParams();
@@ -34,14 +34,6 @@ export function SpaceSections({ userId, spaceId, section, expenseId }: { userId:
   const ta = useAppTranslations("analytics");
   const ts = useAppTranslations("settings");
   const query = useQuery(spaceSectionOptions<Dashboard>(userId, spaceId, section, filter));
-  const [reauthNow, setReauthNow] = React.useState(Date.now);
-  React.useEffect(() => {
-    const expiry = query.data?.reauthValidUntil;
-    if (!expiry) return;
-    const delay = Math.max(0, expiry - Date.now());
-    const timer = window.setTimeout(() => setReauthNow(Date.now()), Math.min(delay + 1, 2_147_483_647));
-    return () => window.clearTimeout(timer);
-  }, [query.data?.reauthValidUntil]);
   if (query.error instanceof ClientApiError && [401, 403, 404].includes(query.error.status)) return <div role="alert" className="p-4">{query.error.status === 401 ? <a href="/sign-in">Sign in / Đăng nhập</a> : "This trip is unavailable / Chuyến đi không còn khả dụng."}</div>;
   if (!query.data) return query.isError ? <div role="alert" className="space-y-3"><p>Unable to load / Chưa tải được nội dung.</p><Button onClick={() => void query.refetch()}>Retry / Thử lại</Button></div> : <SpaceContentSkeleton kind={section} />;
   const d = query.data;
@@ -54,5 +46,5 @@ export function SpaceSections({ userId, spaceId, section, expenseId }: { userId:
   }
   if (section === "analytics") return <div className="mx-auto flex max-w-4xl flex-col gap-4"><h1 className="text-xl font-bold sm:text-2xl">{ta("title")}</h1><AnalyticsClient spaceId={spaceId} initialReport={d.initialReport} /></div>;
   if (section === "assistant") return <div className="mx-auto flex w-full min-w-0 max-w-3xl flex-col"><AssistantClient spaceId={spaceId} homeCurrencyCode={d.space.home_currency_code} role={d.space.role} initialStatus={d.initialStatus} initialConversations={d.conversations} /></div>;
-  return <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-4 sm:gap-5"><h1 className="text-xl font-bold sm:text-2xl">{ts("title")}</h1><SpaceSettingsClient space={d.space} actorUserId={userId} isRecentReauth={Boolean(d.reauthValidUntil && d.reauthValidUntil > reauthNow)} initialAiSettings={d.aiSettings} initialSheetsStatus={d.sheetsStatus} /></div>;
+  return <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-4 sm:gap-5"><h1 className="text-xl font-bold sm:text-2xl">{ts("title")}</h1><SpaceSettingsClient space={d.space} actorUserId={userId} initialAiSettings={d.aiSettings} initialSheetsStatus={d.sheetsStatus} /></div>;
 }

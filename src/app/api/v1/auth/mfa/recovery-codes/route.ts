@@ -16,15 +16,14 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * POST /api/v1/auth/mfa/recovery-codes -> Regenerates 10 one-time recovery codes (requires AAL2 + recent reauth)
- * PUT  /api/v1/auth/mfa/recovery-codes -> Consumes 1 recovery code during MFA recovery (requires recent Google reauth)
+ * POST /api/v1/auth/mfa/recovery-codes -> Regenerates 10 one-time recovery codes (requires AAL2)
+ * PUT  /api/v1/auth/mfa/recovery-codes -> Consumes 1 recovery code during MFA recovery (requires a valid recovery code)
  */
 export async function POST(request: NextRequest) {
   const requestId = createRequestId();
   try {
     const session = await requireAuthenticatedSession(request, {
       requireCsrf: true,
-      requireRecentReauth: true,
     });
     const codes = await regenerateMfaRecoveryCodes(session);
     return jsonSuccess({ recovery_codes: codes }, { status: 201, requestId });
@@ -38,7 +37,6 @@ export async function PUT(request: NextRequest) {
   try {
     const session = await requireAuthenticatedSession(request, {
       requireCsrf: true,
-      requireRecentReauth: true,
       allowPendingMfaChallenge: true,
       allowRecoveryScoped: true,
     });

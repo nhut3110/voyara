@@ -67,7 +67,6 @@ export default async function AccountSecurityPage() {
           initialDisplayName={profile.display_name}
           mfaRequired={session.mfaRequired}
           currentAal={session.aal}
-          isRecentReauth={session.isRecentReauth}
         />
       </main>
     </div>
