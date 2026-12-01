@@ -1,27 +1,57 @@
 {
   "date": "2026-12-01",
   "web": {
-    "release_commit": "c14b342cd41949eebed01fe5cdd87e606e43f551",
-    "deployment_id": "dpl_6NdR4VZUAVpAuyWdchinSaCFMheS",
+    "release_commit": "19d4040618d6bfb16bdfca40160a3c49ae14df17",
+    "deployment_id": "dpl_CQJDp32i8FCcbDsAVTvyugFy4kkH",
     "state": "READY",
     "url": "https://voyara-nhut3110.vercel.app",
-    "http_checks": {
-      "/": 200,
-      "/sign-in": 200,
-      "/spaces": 200
-    },
-    "csp_present": true,
-    "ai_background_enabled": false
+    "ai_background_enabled": true,
+    "production_browser_queue_verified_before_user_stopped_functional_testing": true
   },
-  "source_main": "25948db",
   "cloudflare": {
     "worker": "voyara-ai",
     "queue": "voyara-ai-jobs",
-    "version_id": "471560cf-fd22-4d90-9a87-9dd27c4e8811",
-    "secrets_provisioned": false,
-    "live_ai_turn_verified": false,
+    "hyperdrive": {
+      "id": "5eefe603271a4bcf9075ff1e1e970e40",
+      "name": "voyara-ai-db",
+      "sslmode": "verify-full",
+      "ca_certificate_id": "87f49862-5b2d-4721-b4ee-622208e24175",
+      "query_cache_disabled": true,
+      "origin_connection_limit": 5
+    },
+    "secrets_provisioned": true,
+    "encrypted_secret_count": 31,
+    "web_auth_invite_mfa_service_role_keys_present": false,
+    "database_url_secret_present": false,
     "unauthenticated_health_status": 404,
-    "cron_dormant_without_secrets": true
+    "authenticated_health_status": 200,
+    "live_ai_turn_verified": true,
+    "test_jobs": [
+      {
+        "id": "a6088923-5c9e-4e35-9a55-13379e6c68f0",
+        "case": "17+25",
+        "status": "completed",
+        "delegated_token_scrubbed": true
+      },
+      {
+        "id": "7557ddb4-a6d9-4438-bb2b-a49413be3a39",
+        "case": "expense 2 CNY paid 8000 VND, rate 4000",
+        "status": "completed",
+        "delegated_token_scrubbed": true
+      }
+    ],
+    "test_expense": {
+      "id": "75570150-d0f0-401d-9b06-cb21af006882",
+      "soft_deleted": true
+    },
+    "reload_resume_verified": true,
+    "readable_tool_steps_verified": true,
+    "production_job": {
+      "id": "d05a2f49-cbb7-4daf-8d4a-3c19701fd8d4",
+      "status": "completed",
+      "queue_owned": true,
+      "delegated_token_scrubbed": true
+    }
   },
   "checks": {
     "lint": "passed",
@@ -35,15 +65,32 @@
     "secret_leaks": 0
   },
   "github_actions": {
-    "run_id": 46642596756,
-    "install_tests_build_dry_run": "passed",
-    "deployment": "pending repository token; first run failed at deploy step"
+    "run_id": 46654419062,
+    "commit": "19d4040618d6bfb16bdfca40160a3c49ae14df17",
+    "conclusion": "success",
+    "ci_secret": "CLOUDFLARE_VOYARA_AI_TOKEN",
+    "ssl_certificate_permission_added_to_ci": false
   },
-  "pending": [
-    "Explicit approval to provision minimal Worker secret set",
-    "Explicit approval to create account-scoped Cloudflare CI token and store in repository secrets",
-    "Authenticated Worker health + queued AI runtime check",
-    "Enable background mode only after live readiness"
-  ],
-  "identity": "Vo Minh Nhut <nhut3110@users.noreply.github.com>; existing personal helper verified nhut3110; no global Git changes"
+  "pending": [],
+  "identity": "Vo Minh Nhut <nhut3110@users.noreply.github.com>; existing personal helper verified nhut3110; no global Git changes",
+  "source_main_at_verification": "19d4040618d6bfb16bdfca40160a3c49ae14df17",
+  "approvals": {
+    "minimal_worker_secret_set": true,
+    "github_actions_token": true,
+    "public_supabase_ca_upload": true
+  },
+  "last_updated_utc": "2026-12-01T13:22:56.476Z",
+  "security_review": {
+    "worker_secrets_encrypted": true,
+    "worker_auth_invite_mfa_service_role_roots_absent": true,
+    "hyperdrive_origin_password_not_returned_to_worker": true,
+    "tls_verify_full": true,
+    "query_cache_disabled": true,
+    "queue_metadata_only": true,
+    "private_actor_websocket_and_tool_authorization_retained": true,
+    "request_body_bounded": true,
+    "production_job_token_scrubbed": true,
+    "known_boundary": "Compute/CI administrators remain trusted; not zero-knowledge. Origin DB role remains administrative as explicitly approved.",
+    "functional_testing_stopped_at_user_request": true
+  }
 }
