@@ -1,12 +1,12 @@
-# Voyara design system — v1
+# Voyara design system — v2 (Spatial Frosted Bento)
 
-Đây là chuẩn bắt buộc khi implement, không phải giao diện đã dựng. Token máy đọc được ở [design-tokens.json](contracts/design-tokens.json); quy tắc cho coding agent ở [AGENTS.md](../AGENTS.md). Mọi thay đổi foundation phải cập nhật cả hai cùng spec và component gallery. Không tự chọn palette/font/radius riêng cho từng màn.
+Đây là chuẩn bắt buộc khi implement. Token máy đọc được ở [design-tokens.json](contracts/design-tokens.json); quy tắc cho coding agent ở [AGENTS.md](../AGENTS.md). Mọi thay đổi foundation phải cập nhật cả hai cùng spec và component gallery. Không tự chọn palette/font/radius riêng cho từng màn.
 
-## 1. Hướng hình ảnh
+## 1. Hướng hình ảnh & Đa chế độ Sáng/Tối
 
-Travel journal hiện đại, sáng, gọn và chỉn chu: nền ivory, chữ ink, teal cho thao tác chính, terracotta làm điểm nhấn phụ. Nội dung tiền và chuyến đi là trọng tâm. Dùng khoảng trắng, thứ bậc chữ và ảnh bìa để tạo cá tính; không phủ gradient, glassmorphism, bóng lớn hoặc nhiều card lồng nhau lên mọi khu vực. Một vùng thao tác có một CTA chính; destructive phải khác primary và có xác nhận khi mất dữ liệu.
+Ngôn ngữ **Spatial Frosted Bento** (cảm hứng Apple Wallet × Polarsteps × Mercury): nền Cool Spatial Mist (`#F2F5F8`) ở Light mode và Deep Spatial Obsidian (`#080C12`) ở Dark mode; thẻ Bento bo mềm (`20px`) và thanh điều hướng kính mờ có cạnh khúc xạ 1px (`.glass-surface`), tự hạ về nền đặc trên thiết bị yếu (`data-perf="lite"`) hoặc `prefers-reduced-transparency: reduce`.
 
-V1 triển khai **light theme hoàn chỉnh**. Chưa có dark switch; chỉ bật dark sau khi có đủ token, chart và kiểm tra contrast tương đương. Không để component nhập từ ngoài tự bật dark hoặc theo system theme khi chưa có palette được duyệt.
+Hỗ trợ đầy đủ **Light / Dark / System mode** qua `next-themes` và CSS `color-scheme: light dark`, kiểm định tương phản tự động WCAG AA cho cả `colors` và `colorsDark` trong `design-tokens.json`. Đa ngôn ngữ **`vi` + `en`** qua `next-intl` (cookie `VOYARA_LOCALE`, không thêm tiền tố URL để bảo toàn OAuth callbacks và link mời).
 
 ## 2. Nền tảng shadcn/ui
 
@@ -91,6 +91,11 @@ Mỗi component mới định nghĩa: purpose, typed API, sizes/variants (CVA kh
 Dùng chart series cố định: #176B63, #28588D, #8A402B, #71528B, #22643D, #805500, #9F4567, #56645F. Map series/category bằng slug ổn định, không theo vị trí sau filter và không random mỗi lần render. Khi >8 category hoặc màu khó phân biệt, dùng label, pattern/shape và bảng thay vì giả định màu đủ phân biệt. Tooltip có tên, amount, code và phần trăm với precision nhất quán; legend toggle dùng được bằng keyboard. Không dùng green/red đơn độc để biểu diễn tăng/giảm. Category icon có nền tint và glyph tương phản; không lấy hex tùy ý từ API/model.
 
 ## 8. Motion
+
+Welcome footer uses the shared `footer` / `footer-foreground` semantic pair (#093D50 / #F1F5F9)
+in both themes, keeping the illustrated night scene and closing CTA visually continuous.
+Use the inverse pair for its primary button. This pair is included in the token contrast checks;
+illustration colors stay inside the project-owned SVG asset.
 
 Feedback ngắn120ms, transition chuẩn180ms, sheet/dialog240ms; easing `cubic-bezier(0.2, 0, 0, 1)`. Ưu tiên opacity/transform, không animate amount tạo số tiền trung gian sai hoặc layout shift. `prefers-reduced-motion` bỏ translate/scale và skeleton shimmer; trạng thái vẫn rõ. Không thêm GSAP/framer-motion chỉ để animate button/modal đã có primitive CSS.
 

@@ -13,6 +13,8 @@ export function proxy(request: NextRequest) {
     "font-src 'self'",
     `connect-src 'self' https://challenges.cloudflare.com https://www.googleapis.com https://content.googleapis.com ${realtimeConnectSources(process.env.SUPABASE_URL).join(" ")}`,
     "frame-src https://challenges.cloudflare.com https://docs.google.com",
+    "worker-src 'self'",
+    "manifest-src 'self'",
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "object-src 'none'",

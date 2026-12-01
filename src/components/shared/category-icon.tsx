@@ -14,6 +14,7 @@ import {
   Coffee,
   CupSoda,
   Drama,
+  Droplets,
   FerrisWheel,
   Fuel,
   Gift,
@@ -42,7 +43,6 @@ import {
   Utensils,
   WashingMachine,
   Wifi,
-  Droplets,
   type LucideIcon,
 } from "lucide-react";
 import { getCategoryBySlug } from "@/lib/catalogs";
@@ -94,17 +94,17 @@ const ICON_BY_NAME: Record<string, LucideIcon> = {
   "circle-ellipsis": CircleEllipsis,
 };
 
-const COLOR_SURFACE_CLASSES: Record<string, string> = {
-  terracotta: "bg-accent text-accent-foreground",
-  teal: "bg-secondary text-secondary-foreground",
-  indigo: "bg-info text-info-foreground",
-  sky: "bg-info text-info-foreground",
-  ochre: "bg-warning text-warning-foreground",
-  emerald: "bg-success text-success-foreground",
-  rose: "bg-accent text-accent-foreground",
-  violet: "bg-muted text-foreground",
-  slate: "bg-muted text-foreground",
-  neutral: "bg-muted text-muted-foreground",
+const COLOR_BADGE_STYLES: Record<string, React.CSSProperties> = {
+  terracotta: { backgroundColor: "var(--cat-terracotta)" },
+  teal: { backgroundColor: "var(--cat-teal)" },
+  indigo: { backgroundColor: "var(--cat-indigo)" },
+  sky: { backgroundColor: "var(--cat-sky)" },
+  ochre: { backgroundColor: "var(--cat-ochre)" },
+  emerald: { backgroundColor: "var(--cat-emerald)" },
+  rose: { backgroundColor: "var(--cat-rose)" },
+  violet: { backgroundColor: "var(--cat-violet)" },
+  slate: { backgroundColor: "var(--cat-slate)" },
+  neutral: { backgroundColor: "var(--cat-slate)" },
 };
 
 interface CategoryIconProps {
@@ -121,31 +121,31 @@ export function CategoryIcon({
   const cat = getCategoryBySlug(categorySlug);
   const IconComp =
     (cat ? ICON_BY_NAME[cat.icon] : undefined) ?? CircleEllipsis;
-  const surfaceClass =
-    (cat ? COLOR_SURFACE_CLASSES[cat.color_token] : undefined) ??
-    "bg-muted text-foreground";
+  const badgeStyle =
+    (cat ? COLOR_BADGE_STYLES[cat.color_token] : undefined) ??
+    COLOR_BADGE_STYLES.slate;
 
   const boxSize =
     size === "sm"
-      ? "size-8 rounded-md"
+      ? "size-8 rounded-full"
       : size === "lg"
-        ? "size-12 rounded-lg"
-        : "size-10 rounded-md";
+        ? "size-12 rounded-full"
+        : "size-10 rounded-full";
 
   const glyphSize =
-    size === "sm" ? "size-4" : size === "lg" ? "size-6" : "size-5";
+    size === "sm" ? "size-4" : size === "lg" ? "size-5" : "size-[18px]";
 
   return (
     <span
       aria-hidden="true"
+      style={badgeStyle}
       className={cn(
-        "inline-flex shrink-0 items-center justify-center",
+        "inline-flex shrink-0 items-center justify-center text-white shadow-[inset_0_1.5px_1px_rgb(255_255_255/0.38),0_2px_6px_rgb(11_21_32/0.16)]",
         boxSize,
-        surfaceClass,
         className
       )}
     >
-      <IconComp className={glyphSize} strokeWidth={2} />
+      <IconComp className={glyphSize} strokeWidth={2.1} />
     </span>
   );
 }

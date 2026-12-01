@@ -2,7 +2,13 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Loader2, Check } from "lucide-react";
+import {
+  AlertTriangle,
+  Loader2,
+  Check,
+  CalendarDays,
+  ImagePlus,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,10 +32,9 @@ import {
   type FxConversionState,
   type ScopedFxQuoteResponse,
 } from "@/components/shared/fx-conversion-fields";
-import { Reveal } from "@/components/motion/reveal";
 import { OptionalFields } from "@/components/shared/optional-fields";
 import { ImageCaptureField } from "@/components/shared/image-capture-field";
-import { EXPENSE_STAGE_LABELS_VI } from "@/components/shared/expense-stage-filter";
+import { useAppLocale, useAppTranslations } from "@/i18n/client";
 import {
   apiFetch,
   ClientApiError,
@@ -82,7 +87,7 @@ export interface ExistingExpenseForEdit {
 function inferDefaultStage(
   todayYmd: string,
   startDate: string,
-  endDate: string,
+  endDate: string
 ): ExpenseStage {
   if (todayYmd < startDate) return "preparation";
   if (todayYmd > endDate) return "after_trip";
@@ -103,6 +108,10 @@ export function ExpenseForm({
   onSuccess?: (expenseId: string) => void;
 }) {
   const router = useRouter();
+  const locale = useAppLocale();
+  const isEn = locale === "en";
+  const tExp = useAppTranslations("expenses");
+  const tCommon = useAppTranslations("common");
   const amountInputRef = React.useRef<HTMLInputElement>(null);
 
   const initialStage =
@@ -120,27 +129,27 @@ export function ExpenseForm({
   const [foreignCurrency, setForeignCurrency] =
     React.useState<string>(initialCurrency);
   const [currencyTouchedByUser, setCurrencyTouchedByUser] = React.useState(
-    Boolean(existing),
+    Boolean(existing)
   );
 
   const [amountRaw, setAmountRaw] = React.useState(() =>
     existing
       ? minorToMajorDecimalString(
           existing.amount_foreign_minor,
-          existing.foreign_currency_scale,
+          existing.foreign_currency_scale
         )
-      : "",
+      : ""
   );
   const [amountMinor, setAmountMinor] = React.useState<string | null>(
-    existing?.amount_foreign_minor ?? null,
+    existing?.amount_foreign_minor ?? null
   );
 
   const [categorySlug, setCategorySlug] = React.useState(
-    existing?.category_slug ?? "restaurants",
+    existing?.category_slug ?? "restaurants"
   );
   const [title, setTitle] = React.useState(existing?.title ?? "");
   const [expenseDate, setExpenseDate] = React.useState(
-    existing?.expense_date ?? todayInSpaceTimezone,
+    existing?.expense_date ?? todayInSpaceTimezone
   );
 
   const [payer, setPayer] = React.useState<PayerInputWire>(() => {
@@ -166,7 +175,7 @@ export function ExpenseForm({
         activeSource: "home_paid",
         homePaidRaw: minorToMajorDecimalString(
           existing.amount_home_minor,
-          space.home_currency_scale,
+          space.home_currency_scale
         ),
         manualRateRaw: "",
         acceptStale: false,
@@ -193,10 +202,11 @@ export function ExpenseForm({
   const [quoteError, setQuoteError] = React.useState<string | null>(null);
 
   const [attachmentId, setAttachmentId] = React.useState<string | null>(
-    existing?.attachment_id ?? null,
+    existing?.attachment_id ?? null
   );
   const [note, setNote] = React.useState(existing?.note ?? "");
   const [ackStageMismatch, setAckStageMismatch] = React.useState(false);
+  const [detailsOpen, setDetailsOpen] = React.useState(Boolean(existing));
 
   const [submitting, setSubmitting] = React.useState(false);
   const [submitError, setSubmitError] = React.useState<string | null>(null);
@@ -204,7 +214,6 @@ export function ExpenseForm({
     React.useState<ExistingExpenseForEdit | null>(null);
   const idempotencyKeyRef = React.useRef<string>(createClientIdempotencyKey());
 
-  // Fetch Frankfurter quote automatically when foreign != home
   const fetchQuote = React.useCallback(async () => {
     const f = foreignCurrency.toUpperCase();
     const h = space.home_currency_code.toUpperCase();
@@ -219,7 +228,10 @@ export function ExpenseForm({
     try {
       const res = await apiFetch<{ quote: ScopedFxQuoteResponse }>(
         `/api/v1/spaces/${encodeURIComponent(space.id)}/fx/quotes`,
-        { method: "POST", body: { foreign_currency: f, expense_date: expenseDate } },
+        {
+          method: "POST",
+          body: { foreign_currency: f, expense_date: expenseDate },
+        }
       );
       setQuote(res.quote);
     } catch (err) {
@@ -227,7 +239,7 @@ export function ExpenseForm({
       setQuoteError(
         err instanceof Error
           ? err.message
-          : "Không lấy được tỉ giá tham khảo tự động.",
+          : "Không lấy được tỉ giá tham khảo tự động."
       );
     } finally {
       setQuoteLoading(false);
@@ -250,7 +262,10 @@ export function ExpenseForm({
       try {
         const res = await apiFetch<{ quote: ScopedFxQuoteResponse }>(
           `/api/v1/spaces/${encodeURIComponent(space.id)}/fx/quotes`,
-          { method: "POST", body: { foreign_currency: f, expense_date: expenseDate } },
+          {
+            method: "POST",
+            body: { foreign_currency: f, expense_date: expenseDate },
+          }
         );
         if (!cancelled) setQuote(res.quote);
       } catch (err) {
@@ -259,7 +274,7 @@ export function ExpenseForm({
           setQuoteError(
             err instanceof Error
               ? err.message
-              : "Không lấy được tỉ giá tham khảo tự động.",
+              : "Không lấy được tỉ giá tham khảo tự động."
           );
         }
       } finally {
@@ -272,7 +287,6 @@ export function ExpenseForm({
     };
   }, [foreignCurrency, space.home_currency_code, space.id, expenseDate]);
 
-  // Stage-date mismatch check (soft warning, never forced!)
   const hasStageDateMismatch =
     (expenseStage === "during_trip" &&
       (expenseDate < space.start_date || expenseDate > space.end_date)) ||
@@ -285,23 +299,33 @@ export function ExpenseForm({
       setForeignCurrency(
         nextStage === "during_trip"
           ? space.default_currency_code
-          : space.home_currency_code,
+          : space.home_currency_code
       );
     }
   };
 
   const executeSave = async (overrideVersion?: number) => {
     if (!amountMinor) {
-      setSubmitError("Vui lòng nhập số tiền hợp lệ lớn hơn 0.");
+      setSubmitError(
+        isEn
+          ? "Please enter a valid amount greater than 0."
+          : "Vui lòng nhập số tiền hợp lệ lớn hơn 0."
+      );
+      amountInputRef.current?.focus();
       return;
     }
     if (!title.trim()) {
-      setSubmitError("Vui lòng nhập tên khoản chi.");
+      setSubmitError(
+        isEn ? "Please enter an expense title." : "Vui lòng nhập tên khoản chi."
+      );
       return;
     }
     if (hasStageDateMismatch && !ackStageMismatch) {
+      setDetailsOpen(true);
       setSubmitError(
-        "Vui lòng tích xác nhận khoản chi nằm ngoài khoảng ngày lịch trình dự kiến.",
+        isEn
+          ? "This date falls outside your trip schedule. Please confirm the stage below."
+          : "Khoản chi nằm ngoài ngày lịch trình. Vui lòng tích xác nhận bên dưới."
       );
       return;
     }
@@ -338,7 +362,9 @@ export function ExpenseForm({
     } else {
       if (!quote?.quote_id) {
         setSubmitError(
-          "Chưa có tỉ giá tham khảo tự động. Vui lòng nhập tỉ giá hoặc số tiền thực trả.",
+          isEn
+            ? "Automatic FX rate unavailable. Expand conversion settings to enter a rate manually."
+            : "Chưa có tỉ giá tự động. Hãy mở mục Tùy chỉnh tỉ giá để nhập tay."
         );
         return;
       }
@@ -372,12 +398,12 @@ export function ExpenseForm({
               attachment_id: attachmentId,
               note: note.trim() || null,
             },
-          },
+          }
         );
-        toast.success("Đã cập nhật khoản chi.");
+        toast.success(isEn ? "Expense updated." : "Đã cập nhật khoản chi.");
         onSuccess?.(updated.expense.id);
         router.push(
-          `/s/${encodeURIComponent(space.id)}/expenses/${encodeURIComponent(updated.expense.id)}`,
+          `/s/${encodeURIComponent(space.id)}/expenses/${encodeURIComponent(updated.expense.id)}`
         );
         router.refresh();
       } else {
@@ -399,9 +425,9 @@ export function ExpenseForm({
               attachment_id: attachmentId,
               note: note.trim() || null,
             },
-          },
+          }
         );
-        toast.success("Đã lưu khoản chi vào sổ!");
+        toast.success(isEn ? "Expense saved!" : "Đã lưu khoản chi!");
         idempotencyKeyRef.current = createClientIdempotencyKey();
         onSuccess?.(created.expense.id);
         router.push(`/s/${encodeURIComponent(space.id)}/expenses`);
@@ -415,7 +441,7 @@ export function ExpenseForm({
       ) {
         try {
           const latest = await apiFetch<{ expense: ExistingExpenseForEdit }>(
-            `/api/v1/spaces/${encodeURIComponent(space.id)}/expenses/${encodeURIComponent(existing.id)}`,
+            `/api/v1/spaces/${encodeURIComponent(space.id)}/expenses/${encodeURIComponent(existing.id)}`
           );
           setVersionConflictLatest(latest.expense);
         } catch {
@@ -425,7 +451,9 @@ export function ExpenseForm({
       setSubmitError(
         err instanceof Error
           ? err.message
-          : "Không thể lưu khoản chi. Dữ liệu bạn nhập vẫn được giữ nguyên.",
+          : isEn
+            ? "Unable to save expense. Your input has been preserved."
+            : "Không thể lưu khoản chi. Dữ liệu bạn nhập vẫn được giữ nguyên."
       );
     } finally {
       setSubmitting(false);
@@ -434,248 +462,259 @@ export function ExpenseForm({
 
   const quickCurrencyCodes = Array.from(
     new Set([
-      space.home_currency_code,
       space.default_currency_code,
+      space.home_currency_code,
       ...space.trip_currencies,
-    ]),
+    ])
   );
 
+  const stageLabels: Record<ExpenseStage, string> = {
+    preparation: tCommon("stagePrep"),
+    during_trip: tCommon("stageDuring"),
+    after_trip: tCommon("stageAfter"),
+  };
+
+  const payerSummary =
+    payer.kind === "external"
+      ? payer.name?.trim() || tCommon("other")
+      : payer.member_user_id === actorUserId
+        ? tCommon("you")
+        : space.members.find((m) => m.user_id === payer.member_user_id)
+            ?.display_name ?? "";
+
+  const dateSummary =
+    expenseDate === todayInSpaceTimezone ? tCommon("today") : expenseDate;
+  const mediaSummary = attachmentId
+    ? note.trim()
+      ? `${tExp("hasReceipt")} · ${tExp("hasNote")}`
+      : tExp("hasReceipt")
+    : note.trim()
+      ? tExp("hasNote")
+      : tExp("noExtras");
+
   return (
-    <Reveal className="max-w-[640px]">
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void executeSave();
-        }}
-        className="flex max-w-[640px] flex-col gap-5"
-      >
-        {/* 1. Amount + Currency */}
-        <div
-          data-reveal
-          className="flex flex-col gap-5 rounded-2xl border border-border bg-card p-5 sm:p-6"
-        >
-          <MoneyInput
-            id="expense-amount"
-            label="Bạn đã chi bao nhiêu?"
-            currencyCode={foreignCurrency}
-            value={amountRaw}
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        void executeSave();
+      }}
+      className="flex max-w-[600px] flex-col gap-3.5"
+    >
+      {/* Priority Zone: Amount, Currency, Title, Category */}
+      <div className="liquid-glass liquid-interactive flex flex-col gap-4 rounded-3xl p-4 sm:p-5">
+        <MoneyInput
+          id="expense-amount"
+          label={tExp("amountLabel")}
+          currencyCode={foreignCurrency}
+          value={amountRaw}
+          required
+          hero
+          validateEmptyOnBlur={false}
+          inputRef={amountInputRef}
+          onChange={(raw, minor) => {
+            setAmountRaw(raw);
+            setAmountMinor(minor);
+            if (submitError) setSubmitError(null);
+          }}
+        />
+
+        <CurrencyCombobox
+          id="expense-currency"
+          label={tExp("currencyLabel")}
+          value={foreignCurrency}
+          quickCodes={quickCurrencyCodes}
+          onChange={(code) => {
+            setCurrencyTouchedByUser(true);
+            setForeignCurrency(code);
+          }}
+        />
+
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="expense-title">{tExp("titleLabel")} *</Label>
+          <Input
+            id="expense-title"
             required
-            autoFocus={!existing}
-            inputRef={amountInputRef}
-            onChange={(raw, minor) => {
-              setAmountRaw(raw);
-              setAmountMinor(minor);
-            }}
+            maxLength={160}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder={tExp("titlePlaceholder")}
           />
-
-          <CurrencyCombobox
-            id="expense-currency"
-            label="Thanh toán bằng"
-            value={foreignCurrency}
-            quickCodes={quickCurrencyCodes}
-            onChange={(code) => {
-              setCurrencyTouchedByUser(true);
-              setForeignCurrency(code);
-            }}
-          />
-
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="expense-stage">Giai đoạn chuyến đi</Label>
-            <Select
-              value={expenseStage}
-              onValueChange={(v) => handleStageChange(v as ExpenseStage)}
-            >
-              <SelectTrigger id="expense-stage" className="min-h-11 text-base">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {(["preparation", "during_trip", "after_trip"] as const).map(
-                  (st) => (
-                    <SelectItem key={st} value={st}>
-                      {EXPENSE_STAGE_LABELS_VI[st]}
-                    </SelectItem>
-                  ),
-                )}
-              </SelectContent>
-            </Select>
-          </div>
         </div>
 
-        {/* 2. Category + Title */}
-        <div
-          data-reveal
-          className="flex flex-col gap-5 rounded-2xl border border-border bg-card p-5 sm:p-6"
-        >
-          <CategoryPicker
-            id="expense-category"
-            value={categorySlug}
-            onChange={setCategorySlug}
-            onPickedFocusAmount={() => {
-              if (!amountRaw.trim()) {
-                amountInputRef.current?.focus();
-              }
-            }}
-          />
+        <CategoryPicker
+          id="expense-category"
+          value={categorySlug}
+          onChange={setCategorySlug}
+          onPickedFocusAmount={() => {
+            if (!amountRaw.trim()) {
+              amountInputRef.current?.focus();
+            }
+          }}
+        />
+      </div>
 
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="expense-title">Tên khoản chi *</Label>
-            <Input
-              id="expense-title"
-              required
-              maxLength={160}
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Bữa tối, vé tàu, một ly cà phê…"
-              className="min-h-11 text-base"
-            />
-          </div>
-        </div>
+      {/* Collapsible FX Conversion Strip (auto-opens on override/error/stale) */}
+      <FxConversionFields
+        collapsible
+        foreignCurrency={foreignCurrency}
+        homeCurrency={space.home_currency_code}
+        amountForeignMinor={amountMinor}
+        quote={quote}
+        quoteLoading={quoteLoading}
+        quoteError={quoteError}
+        onRetryQuote={() => void fetchQuote()}
+        state={fxState}
+        onStateChange={setFxState}
+      />
 
-        {/* 3. Date + Payer */}
-        <div
-          data-reveal
-          className="flex flex-col gap-5 rounded-2xl border border-border bg-card p-5 sm:p-6"
-        >
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="expense-date">Ngày thanh toán</Label>
+      {/* Accordion 1: Date, Payer & Stage (smart defaults already filled!) */}
+      <OptionalFields
+        title={tExp("datePayerStage")}
+        icon={<CalendarDays className="size-4" />}
+        summary={`${dateSummary} · ${payerSummary} · ${stageLabels[expenseStage]}`}
+        open={detailsOpen || hasStageDateMismatch}
+        onOpenChange={setDetailsOpen}
+      >
+        <div className="grid gap-3.5 sm:grid-cols-2">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="expense-date">{tExp("dateLabel")}</Label>
             <Input
               id="expense-date"
               type="date"
               max={todayInSpaceTimezone}
               value={expenseDate}
               onChange={(e) => setExpenseDate(e.target.value)}
-              className="min-h-11 text-base"
             />
           </div>
 
-          {hasStageDateMismatch && (
-            <div className="flex items-start gap-3 rounded-xl border border-warning-foreground/30 bg-warning p-3.5 text-sm text-warning-foreground">
-              <Checkbox
-                id="ack-stage-mismatch"
-                checked={ackStageMismatch}
-                onCheckedChange={(c) => setAckStageMismatch(Boolean(c))}
-              />
-              <Label
-                htmlFor="ack-stage-mismatch"
-                className="cursor-pointer leading-snug font-medium"
-              >
-                Ngày {expenseDate} nằm ngoài khoảng lịch trình dự kiến (
-                {space.start_date} → {space.end_date}) cho giai đoạn{" "}
-                <strong>{EXPENSE_STAGE_LABELS_VI[expenseStage]}</strong>. Tôi
-                xác nhận lưu đúng giai đoạn này.
-              </Label>
-            </div>
-          )}
-
-          <PayerPicker
-            id="expense-payer"
-            actorUserId={actorUserId}
-            members={space.members}
-            value={payer}
-            onChange={setPayer}
-          />
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="expense-stage">{tExp("stageLabel")}</Label>
+            <Select
+              value={expenseStage}
+              onValueChange={(v) => handleStageChange(v as ExpenseStage)}
+            >
+              <SelectTrigger id="expense-stage">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {(["preparation", "during_trip", "after_trip"] as const).map(
+                  (st) => (
+                    <SelectItem key={st} value={st}>
+                      {stageLabels[st]}
+                    </SelectItem>
+                  )
+                )}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
 
-        {/* 4. FX Conversion */}
-        <FxConversionFields
-          foreignCurrency={foreignCurrency}
-          homeCurrency={space.home_currency_code}
-          amountForeignMinor={amountMinor}
-          quote={quote}
-          quoteLoading={quoteLoading}
-          quoteError={quoteError}
-          onRetryQuote={() => void fetchQuote()}
-          state={fxState}
-          onStateChange={setFxState}
+        {hasStageDateMismatch && (
+          <div className="flex items-start gap-3 rounded-2xl border border-warning-foreground/30 bg-warning p-3 text-sm text-warning-foreground">
+            <Checkbox
+              id="ack-stage-mismatch"
+              checked={ackStageMismatch}
+              onCheckedChange={(c) => setAckStageMismatch(Boolean(c))}
+            />
+            <Label
+              htmlFor="ack-stage-mismatch"
+              className="cursor-pointer leading-snug font-medium"
+            >
+              {expenseDate} ({space.start_date} – {space.end_date}) ·{" "}
+              <strong>{stageLabels[expenseStage]}</strong>
+            </Label>
+          </div>
+        )}
+
+        <PayerPicker
+          id="expense-payer"
+          actorUserId={actorUserId}
+          members={space.members}
+          value={payer}
+          onChange={setPayer}
+        />
+      </OptionalFields>
+
+      {/* Accordion 2: Photo & Note */}
+      <OptionalFields
+        title={tExp("receiptNote")}
+        icon={<ImagePlus className="size-4" />}
+        summary={mediaSummary}
+        defaultOpen={Boolean(attachmentId || note.trim())}
+      >
+        <ImageCaptureField
+          spaceId={space.id}
+          purpose="expense_memory"
+          attachmentId={attachmentId}
+          onChange={setAttachmentId}
+          onSaveWithoutPhotoRequested={() => void executeSave()}
         />
 
-        {/* 5. Attachment & Note */}
-        <OptionalFields
-          title="Thêm ảnh & ghi chú"
-          defaultOpen={Boolean(attachmentId || note.trim())}
-        >
-          <ImageCaptureField
-            spaceId={space.id}
-            purpose="expense_memory"
-            attachmentId={attachmentId}
-            onChange={setAttachmentId}
-            onSaveWithoutPhotoRequested={() => void executeSave()}
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="expense-note">{tExp("noteLabel")}</Label>
+          <Textarea
+            id="expense-note"
+            maxLength={2000}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder={tExp("notePlaceholder")}
           />
-
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="expense-note">Ghi chú thêm (tùy chọn)</Label>
-            <Textarea
-              id="expense-note"
-              maxLength={2000}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="Ghi chú riêng về món ăn, địa điểm, hoặc lưu ý chia tiền..."
-              className="min-h-24 text-base"
-            />
-          </div>
-        </OptionalFields>
-
-        {/* Version conflict resolution banner preserving user draft */}
-        {versionConflictLatest && (
-          <Alert className="border-warning-foreground/30 bg-warning text-warning-foreground">
-            <AlertTriangle className="size-4" />
-            <AlertTitle>
-              Khoản chi vừa được cập nhật lên phiên bản v
-              {versionConflictLatest.version}
-            </AlertTitle>
-            <AlertDescription className="mt-2 flex flex-col gap-2.5 text-sm">
-              <span>
-                Bản trên máy chủ hiện có tiêu đề{" "}
-                <strong>{versionConflictLatest.title}</strong> (
-                {versionConflictLatest.expense_date}). Dữ liệu bạn đang sửa trên
-                màn hình vẫn được giữ nguyên.
-              </span>
-              <Button
-                type="button"
-                variant="default"
-                onClick={() => void executeSave(versionConflictLatest.version)}
-                className="min-h-11 w-fit"
-              >
-                Áp dụng bản đang sửa đè lên v{versionConflictLatest.version}
-              </Button>
-            </AlertDescription>
-          </Alert>
-        )}
-
-        {submitError && (
-          <Alert variant="destructive">
-            <AlertTriangle className="size-4" />
-            <AlertTitle>Chưa thể lưu khoản chi</AlertTitle>
-            <AlertDescription>{submitError}</AlertDescription>
-          </Alert>
-        )}
-
-        <div className="flex items-center justify-end gap-3 pt-1">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={submitting}
-            onClick={() => router.back()}
-            className="min-h-12 px-5 border-input bg-card"
-          >
-            Hủy
-          </Button>
-          <Button
-            type="submit"
-            size="lg"
-            disabled={submitting}
-            aria-busy={submitting}
-            className="min-h-12 gap-2 px-7 text-base"
-          >
-            {submitting ? (
-              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <Check className="size-4" aria-hidden="true" />
-            )}
-            <span>{existing ? "Lưu thay đổi" : "Lưu khoản chi"}</span>
-          </Button>
         </div>
-      </form>
-    </Reveal>
+      </OptionalFields>
+
+      {versionConflictLatest && (
+        <Alert className="rounded-2xl border-warning-foreground/30 bg-warning text-warning-foreground">
+          <AlertTriangle className="size-4" />
+          <AlertTitle>v{versionConflictLatest.version}</AlertTitle>
+          <AlertDescription className="mt-2 flex flex-col gap-2 text-sm">
+            <span>
+              <strong>{versionConflictLatest.title}</strong> (
+              {versionConflictLatest.expense_date})
+            </span>
+            <Button
+              type="button"
+              variant="default"
+              onClick={() => void executeSave(versionConflictLatest.version)}
+              className="w-fit rounded-full"
+            >
+              v{versionConflictLatest.version}
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {submitError && (
+        <Alert variant="destructive" className="rounded-2xl">
+          <AlertTriangle className="size-4" />
+          <AlertDescription>{submitError}</AlertDescription>
+        </Alert>
+      )}
+
+      <div className="grid grid-cols-3 gap-2.5 pt-1 sm:flex sm:justify-end">
+        <Button
+          type="button"
+          variant="outline"
+          disabled={submitting}
+          onClick={() => router.back()}
+          className="col-span-1 min-h-12 rounded-full sm:px-5"
+        >
+          {tCommon("cancel")}
+        </Button>
+        <Button
+          type="submit"
+          size="lg"
+          disabled={submitting}
+          aria-busy={submitting}
+          className="col-span-2 min-h-12 gap-2 rounded-full text-base shadow-md sm:px-7"
+        >
+          {submitting ? (
+            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <Check className="size-4" aria-hidden="true" />
+          )}
+          <span>{existing ? tExp("saveUpdate") : tExp("saveCreate")}</span>
+        </Button>
+      </div>
+    </form>
   );
 }

@@ -9,7 +9,7 @@ function Skeleton({
     <div
       aria-hidden="true"
       className={cn(
-        "animate-pulse rounded-md bg-muted motion-reduce:animate-none",
+        "animate-pulse rounded-xl bg-muted/85 motion-reduce:animate-none",
         className
       )}
       {...props}

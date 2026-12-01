@@ -58,6 +58,13 @@ describe("Production Next.js HTTP Runtime, Security Headers, Brand Assets & Dev 
 
     const html = await res.text();
     expect(html).toContain(`nonce="${nonce}"`);
+    // Theme initialization is an inline provider script too, not a Next.js
+    // framework script. It must receive the request nonce under strict CSP.
+    for (const script of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
+      if (!script[1]?.includes("src=") && script[2]?.trim()) {
+        expect(script[1]).toContain(`nonce="${nonce}"`);
+      }
+    }
     expect(html).toContain('lang="vi"');
     expect(html).toContain("Voyara — Quản lý chi tiêu du lịch");
     expect(html).toContain("/og/voyara-og.png");

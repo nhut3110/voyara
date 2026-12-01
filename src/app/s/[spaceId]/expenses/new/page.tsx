@@ -3,6 +3,7 @@ import { getOptionalAuthenticatedSession } from "@/server/auth/session";
 import { getAuthorizedSpaceDetail } from "@/server/spaces/service";
 import { getTodayInTimezone } from "@/server/fx/frankfurter";
 import { ExpenseForm } from "@/features/expenses/components/expense-form";
+import { getServerI18n } from "@/i18n/server";
 
 export default async function NewExpensePage({
   params,
@@ -12,7 +13,9 @@ export default async function NewExpensePage({
   const { spaceId } = await params;
   const session = await getOptionalAuthenticatedSession();
   if (!session) {
-    redirect(`/sign-in?next=${encodeURIComponent(`/s/${spaceId}/expenses/new`)}`);
+    redirect(
+      `/sign-in?next=${encodeURIComponent(`/s/${spaceId}/expenses/new`)}`
+    );
   }
 
   let space;
@@ -30,18 +33,16 @@ export default async function NewExpensePage({
     redirect(`/s/${encodeURIComponent(space.id)}/expenses`);
   }
 
-  const todayInSpaceTz = getTodayInTimezone(space.timezone);
+  const [{ t }, todayInSpaceTz] = await Promise.all([
+    getServerI18n("expenses"),
+    Promise.resolve(getTodayInTimezone(space.timezone)),
+  ]);
 
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-[1.75rem] leading-9 font-semibold text-foreground">
-          Thêm khoản chi
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Nhập nhanh số tiền, danh mục và cách quy đổi. Mọi chữ số gốc được lưu chính xác.
-        </p>
-      </div>
+    <div className="mx-auto flex max-w-[600px] flex-col gap-4">
+      <h1 className="text-xl leading-7 font-bold tracking-tight text-foreground sm:text-2xl">
+        {t("newTitle")}
+      </h1>
 
       <ExpenseForm
         space={space}

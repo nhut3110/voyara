@@ -58,11 +58,11 @@ const SWATCHES = [
 ];
 
 const SAMPLE_CHART_SERIES = [
-  { label: "Ăn uống", value: 4200000, hex: "#176B63", pct: "38,2%" },
-  { label: "Lưu trú", value: 3100000, hex: "#28588D", pct: "28,1%" },
-  { label: "Di chuyển", value: 1950000, hex: "#8A402B", pct: "17,7%" },
-  { label: "Tham quan", value: 1100000, hex: "#71528B", pct: "10,0%" },
-  { label: "Kết nối", value: 650000, hex: "#22643D", pct: "6,0%" },
+  { label: "Ăn uống", value: 4200000, hex: "var(--chart-1)", pct: "38,2%" },
+  { label: "Lưu trú", value: 3100000, hex: "var(--chart-2)", pct: "28,1%" },
+  { label: "Di chuyển", value: 1950000, hex: "var(--chart-3)", pct: "17,7%" },
+  { label: "Tham quan", value: 1100000, hex: "var(--chart-4)", pct: "10,0%" },
+  { label: "Kết nối", value: 650000, hex: "var(--chart-5)", pct: "6,0%" },
 ];
 
 export function DesignSystemGalleryClient() {
@@ -380,7 +380,7 @@ export function DesignSystemGalleryClient() {
                       type="category"
                       dataKey="label"
                       width={96}
-                      tick={{ fill: "#182E35", fontSize: 13 }}
+                      tick={{ fill: "var(--foreground)", fontSize: 13 }}
                     />
                     <Bar dataKey="value" radius={[0, 6, 6, 0]}>
                       {SAMPLE_CHART_SERIES.map((s) => (

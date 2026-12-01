@@ -17,22 +17,25 @@ const SheetOverlay = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <SheetPrimitive.Overlay
     ref={ref}
-    className={cn("fixed inset-0 z-50 bg-foreground/45", className)}
+    className={cn(
+      "animate-fade-in fixed inset-0 z-50 bg-black/50 backdrop-blur-[3px]",
+      className
+    )}
     {...props}
   />
 ));
 SheetOverlay.displayName = SheetPrimitive.Overlay.displayName;
 
 const sheetVariants = cva(
-  "fixed z-50 flex flex-col gap-4 bg-card text-card-foreground shadow-[var(--shadow-overlay)] border-border p-5 md:p-6 overflow-y-auto",
+  "fixed z-50 flex flex-col gap-4 bg-popover text-popover-foreground shadow-[var(--glass-highlight),var(--shadow-overlay)] border-hairline p-5 md:p-6 overflow-y-auto",
   {
     variants: {
       side: {
         bottom:
-          "inset-x-0 bottom-0 max-h-[92dvh] rounded-t-xl border-t pb-[max(1.25rem,env(safe-area-inset-bottom,0px))]",
+          "animate-fade-up inset-x-0 bottom-0 max-h-[92dvh] rounded-t-3xl border-t pb-[max(1.25rem,env(safe-area-inset-bottom,0px))]",
         right:
-          "inset-y-0 right-0 h-full w-full max-w-md border-l",
-        left: "inset-y-0 left-0 h-full w-4/5 max-w-xs border-r",
+          "animate-fade-in inset-y-0 right-0 h-full w-full max-w-md border-l",
+        left: "animate-fade-in inset-y-0 left-0 h-full w-4/5 max-w-xs border-r",
       },
     },
     defaultVariants: {
@@ -56,12 +59,18 @@ const SheetContent = React.forwardRef<
       className={cn(sheetVariants({ side }), className)}
       {...props}
     >
+      {side === "bottom" && (
+        <div
+          aria-hidden="true"
+          className="mx-auto -mt-1 mb-1 h-1.5 w-10 rounded-full bg-border"
+        />
+      )}
       {children}
       <SheetPrimitive.Close
-        aria-label="Đóng ngăn"
-        className="absolute top-3.5 right-3.5 inline-flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer"
+        aria-label="Close"
+        className="absolute top-3.5 right-3.5 inline-flex min-h-10 min-w-10 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground cursor-pointer"
       >
-        <X className="size-5" aria-hidden="true" />
+        <X className="size-4" aria-hidden="true" />
       </SheetPrimitive.Close>
     </SheetPrimitive.Content>
   </SheetPortal>
@@ -72,7 +81,7 @@ const SheetHeader = ({
   className,
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div className={cn("flex flex-col gap-1.5 pr-10", className)} {...props} />
+  <div className={cn("flex flex-col gap-1 pr-10", className)} {...props} />
 );
 
 const SheetTitle = React.forwardRef<
@@ -81,7 +90,7 @@ const SheetTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <SheetPrimitive.Title
     ref={ref}
-    className={cn("text-lg leading-[26px] font-semibold", className)}
+    className={cn("text-lg leading-6 font-semibold tracking-tight", className)}
     {...props}
   />
 ));

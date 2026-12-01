@@ -4,6 +4,7 @@ import * as React from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getCurrencyByCode } from "@/lib/catalogs";
+import { useAppLocale } from "@/i18n/client";
 import { formatMinorAmount, parseMajorInputToMinor } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
@@ -18,6 +19,13 @@ interface MoneyInputProps {
   errorMessage?: string | null;
   badgeText?: string | null;
   required?: boolean;
+  /**
+   * When false, leaving an untouched empty field does not flash a red error
+   * until the user types an invalid value or attempts to submit the form.
+   * Defaults to true for standalone field validation compatibility.
+   */
+  validateEmptyOnBlur?: boolean;
+  hero?: boolean;
   disabled?: boolean;
   autoFocus?: boolean;
   inputRef?: React.Ref<HTMLInputElement>;
@@ -35,12 +43,18 @@ export function MoneyInput({
   errorMessage,
   badgeText,
   required,
+  validateEmptyOnBlur = true,
+  hero = false,
   disabled,
   autoFocus,
   inputRef,
   className,
 }: MoneyInputProps) {
+  const locale = useAppLocale();
+  const isEn = locale === "en";
   const [blurError, setBlurError] = React.useState<string | null>(null);
+  const [dirty, setDirty] = React.useState(false);
+
   const currency = getCurrencyByCode(currencyCode);
   const scale = currency?.minor_units ?? 2;
 
@@ -50,7 +64,11 @@ export function MoneyInput({
       if (!trimmed) {
         return {
           minor: null,
-          error: required ? "Vui lòng nhập số tiền lớn hơn 0." : null,
+          error: required
+            ? isEn
+              ? "Please enter an amount greater than 0."
+              : "Vui lòng nhập số tiền lớn hơn 0."
+            : null,
         };
       }
       try {
@@ -64,7 +82,9 @@ export function MoneyInput({
         if (msg.includes("AMBIGUOUS")) {
           return {
             minor: null,
-            error: `Định dạng "${trimmed}" gây nhầm lẫn giữa phần nghìn và thập phân. Dùng dấu chấm tách nghìn (vd: 3.500) hoặc dấu phẩy thập phân (vd: 38,50).`,
+            error: isEn
+              ? `"${trimmed}" is ambiguous between thousands and decimals. Use dots for thousands (e.g. 3.500) or a comma for decimals (e.g. 38,50).`
+              : `Định dạng "${trimmed}" gây nhầm lẫn giữa phần nghìn và thập phân. Dùng dấu chấm tách nghìn (vd: 3.500) hoặc dấu phẩy thập phân (vd: 38,50).`,
           };
         }
         if (msg.includes("PRECISION")) {
@@ -72,17 +92,23 @@ export function MoneyInput({
             minor: null,
             error:
               scale === 0
-                ? `${currencyCode} không có chữ số thập phân.`
-                : `${currencyCode} tối đa ${scale} chữ số thập phân.`,
+                ? isEn
+                  ? `${currencyCode} does not use decimal places.`
+                  : `${currencyCode} không có chữ số thập phân.`
+                : isEn
+                  ? `${currencyCode} supports up to ${scale} decimal places.`
+                  : `${currencyCode} tối đa ${scale} chữ số thập phân.`,
           };
         }
         return {
           minor: null,
-          error: "Số tiền không hợp lệ. Chỉ nhập số dương hợp lệ.",
+          error: isEn
+            ? "Invalid amount. Enter a positive number."
+            : "Số tiền không hợp lệ. Chỉ nhập số dương hợp lệ.",
         };
       }
     },
-    [currencyCode, required, scale]
+    [currencyCode, isEn, required, scale]
   );
 
   const parsedPreview = React.useMemo(() => {
@@ -103,7 +129,18 @@ export function MoneyInput({
   const errorId = `${id}-error`;
 
   const examplePlaceholder =
-    placeholder ?? (scale === 0 ? "Ví dụ: 150.000" : "Ví dụ: 800 hoặc 38,50");
+    placeholder ??
+    (hero
+      ? scale === 0
+        ? "0"
+        : "0,00"
+      : isEn
+        ? scale === 0
+          ? "e.g. 150.000"
+          : "e.g. 800 or 38,50"
+        : scale === 0
+          ? "Ví dụ: 150.000"
+          : "Ví dụ: 800 hoặc 38,50");
 
   return (
     <div className={cn("flex flex-col gap-2", className)}>
@@ -132,30 +169,50 @@ export function MoneyInput({
           placeholder={examplePlaceholder}
           aria-invalid={Boolean(effectiveError)}
           aria-describedby={
-            effectiveError ? errorId : helperText || parsedPreview ? helperId : undefined
+            effectiveError
+              ? errorId
+              : helperText || parsedPreview
+                ? helperId
+                : undefined
           }
           onChange={(e) => {
             const next = e.target.value;
+            setDirty(true);
             if (blurError) setBlurError(null);
             const res = tryParseMinor(next);
             onChange(next, res.minor);
           }}
           onBlur={() => {
+            if (!value.trim() && !validateEmptyOnBlur && !dirty) {
+              return;
+            }
+            if (!value.trim() && !validateEmptyOnBlur) {
+              setBlurError(null);
+              return;
+            }
             const res = tryParseMinor(value);
             setBlurError(res.error);
           }}
-          className="money-tabular h-12 pr-16 text-base font-semibold"
+          className={cn(
+            "money-tabular pr-20 font-semibold",
+            hero
+              ? "h-16 rounded-2xl border-border/80 bg-background/70 px-4 text-3xl sm:text-4xl font-bold tracking-tight"
+              : "h-12 text-base"
+          )}
         />
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute right-3.5 rounded bg-muted px-2 py-0.5 text-xs font-semibold text-foreground"
+          className={cn(
+            "font-code pointer-events-none absolute right-3.5 rounded-full bg-secondary px-2.5 py-1 font-semibold text-secondary-foreground",
+            hero ? "text-sm" : "text-xs"
+          )}
         >
           {currencyCode.toUpperCase()}
         </span>
       </div>
 
       {effectiveError ? (
-        <p id={errorId} role="alert" className="text-sm text-destructive">
+        <p id={errorId} role="alert" className="text-sm font-medium text-destructive">
           {effectiveError}
         </p>
       ) : (
@@ -163,7 +220,7 @@ export function MoneyInput({
           <p id={helperId} className="text-sm text-muted-foreground">
             {parsedPreview ? (
               <>
-                Đọc là:{" "}
+                {isEn ? "Formatted: " : "Đọc là: "}
                 <strong className="money-tabular font-semibold text-foreground">
                   {parsedPreview}
                 </strong>

@@ -16,14 +16,17 @@ const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      "relative flex h-12 w-full min-w-0 items-center gap-2 rounded-md border border-input bg-card py-2.5 pr-11 pl-3.5 text-left text-base leading-6 text-foreground transition-colors disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-65 [&>span:first-child]:min-w-0 [&>span:first-child]:flex-1 [&>span:first-child]:truncate cursor-pointer",
+      "relative flex h-11 lg:h-10 min-h-11 lg:min-h-10 w-full min-w-0 items-center gap-2 rounded-xl border border-border bg-card/90 py-2 pr-10 pl-3.5 text-left text-base lg:text-sm leading-6 text-foreground shadow-[0_1px_2px_rgb(11_21_32/0.02)] transition-[border-color,background-color] hover:border-input disabled:cursor-not-allowed disabled:bg-muted/70 disabled:opacity-60 [&>span:first-child]:min-w-0 [&>span:first-child]:flex-1 [&>span:first-child]:truncate cursor-pointer",
       className
     )}
     {...props}
   >
     {children}
     <SelectPrimitive.Icon asChild>
-      <ChevronDown className="pointer-events-none absolute top-1/2 right-3.5 size-5 shrink-0 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+      <ChevronDown
+        className="pointer-events-none absolute top-1/2 right-3 size-4 shrink-0 -translate-y-1/2 text-muted-foreground"
+        aria-hidden="true"
+      />
     </SelectPrimitive.Icon>
   </SelectPrimitive.Trigger>
 ));
@@ -38,7 +41,7 @@ const SelectContent = React.forwardRef<
       ref={ref}
       position={position}
       className={cn(
-        "relative z-50 max-h-[min(20rem,var(--radix-select-content-available-height))] min-w-[8rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-[var(--shadow-overlay)]",
+        "animate-pop-in relative z-50 max-h-[min(20rem,var(--radix-select-content-available-height))] min-w-[8rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-hairline bg-popover text-popover-foreground shadow-[var(--glass-highlight),var(--shadow-overlay)]",
         position === "popper" && "translate-y-1",
         className
       )}
@@ -65,7 +68,7 @@ const SelectItem = React.forwardRef<
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
-      "relative flex min-h-11 w-full cursor-pointer items-center rounded-md py-2 pr-9 pl-3 text-sm leading-5 outline-none select-none focus:bg-secondary focus:text-secondary-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+      "relative flex min-h-10 w-full cursor-pointer items-center rounded-xl py-2 pr-9 pl-3 text-sm leading-5 outline-none select-none transition-colors focus:bg-secondary focus:text-secondary-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
       className
     )}
     {...props}

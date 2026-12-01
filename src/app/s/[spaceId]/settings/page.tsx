@@ -4,6 +4,7 @@ import { getAuthorizedSpaceDetail } from "@/server/spaces/service";
 import { getOwnerSpaceAiSettings } from "@/server/ai/settings";
 import { getOwnerGoogleSheetsStatus } from "@/server/integrations/google-sheets/service";
 import { SpaceSettingsClient } from "@/app/s/[spaceId]/settings/settings-client";
+import { getServerI18n } from "@/i18n/server";
 
 export default async function SpaceSettingsPage({
   params,
@@ -44,16 +45,13 @@ export default async function SpaceSettingsPage({
       ])
     : [null, null];
 
+  const { t } = await getServerI18n("settings");
+
   return (
-    <div className="flex min-w-0 flex-col gap-4 sm:gap-6">
-      <div>
-        <h1 className="text-2xl leading-8 sm:text-[1.75rem] sm:leading-9 font-semibold text-foreground">
-          Cài đặt chuyến đi
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Thông tin, bạn đồng hành và kết nối.
-        </p>
-      </div>
+    <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-4 sm:gap-5">
+      <h1 className="text-xl leading-7 font-bold tracking-tight text-foreground sm:text-2xl sm:leading-8">
+        {t("title")}
+      </h1>
 
       <SpaceSettingsClient
         space={space}

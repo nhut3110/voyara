@@ -68,6 +68,40 @@ export const CATEGORY_GROUP_LABELS_VI: Record<string, string> = {
   other: "Khác",
 };
 
+export const CATEGORY_GROUP_LABELS_EN: Record<string, string> = {
+  food: "Food & Dining",
+  stay: "Stays",
+  transport: "Transport",
+  activities: "Activities & Tickets",
+  shopping: "Shopping",
+  connectivity: "Connectivity",
+  health: "Health & Insurance",
+  admin: "Visas & Fees",
+  daily: "Daily Essentials",
+  other: "Other",
+};
+
+export function getCategoryLabel(
+  entryOrSlug: CategoryEntry | string | undefined,
+  locale: "vi" | "en" = "vi"
+): string {
+  const entry =
+    typeof entryOrSlug === "string"
+      ? getCategoryBySlug(entryOrSlug)
+      : entryOrSlug;
+  if (!entry) return typeof entryOrSlug === "string" ? entryOrSlug : "";
+  return locale === "en" ? entry.label_en : entry.label_vi;
+}
+
+export function getCategoryGroupLabel(
+  group: string,
+  locale: "vi" | "en" = "vi"
+): string {
+  const dict =
+    locale === "en" ? CATEGORY_GROUP_LABELS_EN : CATEGORY_GROUP_LABELS_VI;
+  return dict[group] ?? group;
+}
+
 export function getCurrencyByCode(code: string): CurrencyEntry | undefined {
   return CURRENCY_BY_CODE.get(code.trim().toUpperCase());
 }

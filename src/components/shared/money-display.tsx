@@ -35,7 +35,7 @@ export function MoneyDisplay({
       className={cn(
         "money-tabular inline-flex flex-wrap items-baseline gap-x-1.5 whitespace-normal break-words",
         variant === "hero" &&
-          "text-[2rem] leading-10 font-semibold text-foreground md:text-[2.5rem] md:leading-[3rem]",
+          "text-[2rem] leading-10 font-bold tracking-tight text-foreground md:text-[2.5rem] md:leading-[3rem]",
         variant === "row" && "text-base leading-6 font-semibold text-foreground",
         variant === "subtle" &&
           "text-sm leading-5 font-medium text-muted-foreground",
@@ -47,8 +47,10 @@ export function MoneyDisplay({
       <span>{numericPart}</span>
       <span
         className={cn(
-          "font-medium",
-          variant === "hero" ? "text-xl md:text-2xl text-muted-foreground" : "text-[0.875em] opacity-90"
+          "font-code font-medium",
+          variant === "hero"
+            ? "text-base md:text-lg text-muted-foreground"
+            : "text-[0.8em] opacity-85"
         )}
       >
         {codePart}

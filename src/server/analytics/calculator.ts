@@ -1,6 +1,6 @@
 import Decimal from "decimal.js";
 import { getCategoryBySlug } from "@/lib/catalogs";
-import { getStableChartColorForSlug } from "@/lib/design-tokens";
+import { CHART_REST_COLOR, getStableChartColorForSlug } from "@/lib/design-tokens";
 import type { ExpenseDto } from "@/server/ledger/service";
 import type { ExpenseStage, FxMode } from "@/lib/money";
 
@@ -161,7 +161,7 @@ export function computeAnalyticsFromExpenses(params: {
         categorySlug: "__aggregated_rest__",
         labelVi: "Nhóm còn lại",
         icon: "layers",
-        colorHex: "#56645F",
+        colorHex: CHART_REST_COLOR,
         amountHomeMinor: restAmt.toFixed(0),
         count: restCnt,
         percent: filteredTotal.gt(0)

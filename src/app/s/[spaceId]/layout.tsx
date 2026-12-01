@@ -41,7 +41,7 @@ export default async function SpaceLayout({
   }
 
   return (
-    <div className="flex min-h-dvh bg-background">
+    <div className="flex min-h-dvh">
       <DesktopSpaceSidebar
         spaceId={space.id}
         spaceName={space.name}
@@ -49,7 +49,7 @@ export default async function SpaceLayout({
         status={space.status}
       />
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col lg:my-3 lg:mr-3 lg:overflow-clip lg:rounded-3xl lg:border lg:border-hairline lg:bg-background/65 lg:shadow-[var(--shadow-card)]">
         <SpaceTopHeader
           spaceId={space.id}
           spaceName={space.name}
@@ -60,7 +60,7 @@ export default async function SpaceLayout({
 
         <main
           id="main-content"
-          className="pb-safe-nav mx-auto w-full max-w-[1440px] flex-1 px-4 py-4 sm:px-6 sm:py-6 lg:px-8 lg:pb-10"
+          className="pb-safe-nav mx-auto w-full max-w-[1440px] flex-1 px-4 py-4 sm:px-6 sm:py-5 lg:px-8 lg:pb-10"
         >
           {children}
         </main>

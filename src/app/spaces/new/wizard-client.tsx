@@ -3,15 +3,15 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowRight,
+  CalendarDays,
   Check,
   Loader2,
   MapPin,
-  CalendarDays,
-  Wallet,
   Plane,
-  AlertCircle,
+  Wallet,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -28,31 +28,26 @@ import { OptionalFields } from "@/components/shared/optional-fields";
 import { MoneyInput } from "@/components/shared/money-input";
 import { MoneyDisplay } from "@/components/shared/money-display";
 import { Reveal } from "@/components/motion/reveal";
+import { useAppLocale } from "@/i18n/client";
 import { apiFetch, createClientIdempotencyKey } from "@/lib/api-client";
 import {
-  COUNTRIES,
   CITIES,
+  COUNTRIES,
   POPULAR_COUNTRIES,
   countryDefaults,
   localToday,
 } from "@/lib/travel-options";
 import { cn } from "@/lib/utils";
 
-const countryOptions: PickerOption[] = COUNTRIES.map((c) => ({
-  value: c.code,
-  label: c.name,
-  description: `${c.english} · ${c.currencies.join(" / ")}`,
-  keywords: c.code,
-}));
-const steps = ["Hành trình", "Tiền tệ", "Sẵn sàng"];
 function addDays(start: string, count: number) {
   const date = new Date(`${start}T12:00:00Z`);
   if (Number.isNaN(date.getTime())) return start;
   date.setUTCDate(date.getUTCDate() + count - 1);
   return date.toISOString().slice(0, 10);
 }
-function dateLabel(value: string) {
-  return new Intl.DateTimeFormat("vi-VN", {
+
+function dateLabel(value: string, isEn: boolean) {
+  return new Intl.DateTimeFormat(isEn ? "en-US" : "vi-VN", {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -68,6 +63,9 @@ export function CreateSpaceWizardClient({
   ownedLimit: number;
 }) {
   const router = useRouter();
+  const locale = useAppLocale();
+  const isEn = locale === "en";
+
   const [step, setStep] = React.useState(1);
   const [name, setName] = React.useState("");
   const [description, setDescription] = React.useState("");
@@ -84,9 +82,21 @@ export function CreateSpaceWizardClient({
   const [error, setError] = React.useState<string | null>(null);
   const heading = React.useRef<HTMLHeadingElement>(null);
   const requestRef = React.useRef<{ payload: string; key: string } | null>(
-    null,
+    null
   );
   const initialStep = React.useRef(true);
+
+  const countryOptions: PickerOption[] = React.useMemo(
+    () =>
+      COUNTRIES.map((c) => ({
+        value: c.code,
+        label: isEn ? c.english : c.name,
+        description: `${isEn ? c.name : c.english} · ${c.currencies.join(" / ")}`,
+        keywords: `${c.code} ${c.name} ${c.english}`,
+      })),
+    [isEn]
+  );
+
   React.useEffect(() => {
     if (initialStep.current) {
       initialStep.current = false;
@@ -94,15 +104,18 @@ export function CreateSpaceWizardClient({
     }
     heading.current?.focus({ preventScroll: true });
   }, [step]);
+
   const country = COUNTRIES.find((c) => c.code === countryCode);
+  const countryDisplay = isEn ? country?.english : country?.name;
   const days =
     Math.round((Date.parse(endDate) - Date.parse(startDate)) / 86400000) + 1;
   const validDates = Boolean(
-    startDate && endDate && Number.isFinite(days) && days > 0 && days <= 366,
+    startDate && endDate && Number.isFinite(days) && days > 0 && days <= 366
   );
   const canContinue =
     name.trim().length >= 1 && name.trim().length <= 80 && validDates;
   const quotaFull = ownedCount >= ownedLimit;
+
   const changeCountry = (code: string) => {
     setCountryCode(code);
     setCityLabel("");
@@ -110,10 +123,15 @@ export function CreateSpaceWizardClient({
     if (suggested.timezone) setTimezone(suggested.timezone);
     if (suggested.currency) setTripCurrency(suggested.currency);
   };
+
   const create = async () => {
     if (submitting || quotaFull || !canContinue) return;
     if (budgetRaw.trim() && !budgetMinor) {
-      setError("Kiểm tra lại số tiền ngân sách trước khi tạo.");
+      setError(
+        isEn
+          ? "Please review the budget amount before creating."
+          : "Kiểm tra lại số tiền ngân sách trước khi tạo."
+      );
       setStep(2);
       return;
     }
@@ -132,31 +150,61 @@ export function CreateSpaceWizardClient({
       ],
     };
     const payload = JSON.stringify(body);
-    if (requestRef.current?.payload !== payload)
+    if (requestRef.current?.payload !== payload) {
       requestRef.current = { payload, key: createClientIdempotencyKey() };
+    }
     setSubmitting(true);
     setError(null);
     try {
       const result = await apiFetch<{ space: { id: string } }>(
         "/api/v1/spaces",
-        { method: "POST", idempotencyKey: requestRef.current.key, body },
+        { method: "POST", idempotencyKey: requestRef.current.key, body }
       );
-      toast.success("Chuyến đi của bạn đã sẵn sàng.");
+      toast.success(
+        isEn ? "Your trip is ready!" : "Chuyến đi của bạn đã sẵn sàng."
+      );
       router.push(`/s/${encodeURIComponent(result.space.id)}/overview`);
       router.refresh();
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : "Chưa tạo được chuyến đi. Bạn thử lại nhé.",
+          : isEn
+            ? "Unable to create trip. Please try again."
+            : "Chưa tạo được chuyến đi. Bạn thử lại nhé."
       );
       setSubmitting(false);
     }
   };
+
+  const steps = isEn
+    ? ["Destination", "Currencies", "Review"]
+    : ["Hành trình", "Tiền tệ", "Sẵn sàng"];
+
+  const stepTitles = isEn
+    ? ["Where are you heading?", "Currencies & budget", "Ready for takeoff"]
+    : [
+        "Chuyến này, mình đi đâu?",
+        "Chi tiêu theo cách của bạn.",
+        "Một hành trình mới bắt đầu.",
+      ];
+
+  const stepSubtitles = isEn
+    ? [
+        "Name your trip and pick a destination.",
+        "Choose your home currency, local currency, and optional budget.",
+        "Double-check your setup before starting.",
+      ]
+    : [
+        "Đặt tên và chọn điểm đến. Phần còn lại đã có gợi ý.",
+        "Chọn tiền ở nhà và tiền dùng khi đi. Bạn có thể chỉnh lại sau.",
+        "Xem lại một chút, rồi lên đường thôi.",
+      ];
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <ol
-        aria-label="Các bước thiết lập chuyến đi"
+        aria-label={isEn ? "Setup steps" : "Các bước thiết lập chuyến đi"}
         className="flex items-center gap-2 sm:gap-4"
       >
         {steps.map((label, i) => (
@@ -167,18 +215,18 @@ export function CreateSpaceWizardClient({
           >
             <span
               className={cn(
-                "flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold transition-colors",
+                "font-code flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold transition-colors",
                 step >= i + 1
                   ? "bg-primary text-primary-foreground"
-                  : "bg-muted text-muted-foreground",
+                  : "bg-muted text-muted-foreground"
               )}
             >
               {step > i + 1 ? <Check className="size-4" /> : `0${i + 1}`}
             </span>
             <span
               className={cn(
-                "text-xs font-medium sm:text-sm",
-                step === i + 1 ? "text-foreground" : "text-muted-foreground",
+                "truncate text-xs font-medium sm:text-sm",
+                step === i + 1 ? "text-foreground" : "text-muted-foreground"
               )}
             >
               {label}
@@ -189,98 +237,105 @@ export function CreateSpaceWizardClient({
           </li>
         ))}
       </ol>
+
       {quotaFull && (
-        <Alert>
+        <Alert className="rounded-2xl">
           <AlertCircle className="size-4" />
-          <AlertTitle>Đã đủ {ownedLimit} chuyến đi</AlertTitle>
+          <AlertTitle>
+            {isEn
+              ? `Limit of ${ownedLimit} owned trips reached`
+              : `Đã đủ ${ownedLimit} chuyến đi`}
+          </AlertTitle>
           <AlertDescription>
-            Xóa mềm hoặc chuyển quyền một chuyến đi để tạo thêm.
+            {isEn
+              ? "Soft-delete or transfer an owned trip to create another."
+              : "Xóa mềm hoặc chuyển quyền một chuyến đi để tạo thêm."}
           </AlertDescription>
         </Alert>
       )}
-      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
-        <div className="border-b border-border px-5 py-5 sm:px-8 sm:py-6">
-          <p className="mb-2 text-xs font-medium text-primary">
-            BƯỚC {step} / 3
+
+      <div className="liquid-glass overflow-hidden rounded-3xl">
+        <div className="border-b border-hairline px-5 py-5 sm:px-7">
+          <p className="font-code mb-1.5 text-xs font-semibold tracking-wider text-primary uppercase">
+            {isEn ? `Step ${step} of 3` : `Bước ${step} / 3`}
           </p>
           <h2
             ref={heading}
             tabIndex={-1}
-            className="text-xl font-semibold tracking-tight outline-none sm:text-2xl"
+            className="text-xl font-bold tracking-tight outline-none sm:text-2xl"
           >
-            {
-              [
-                "Chuyến này, mình đi đâu?",
-                "Chi tiêu theo cách của bạn.",
-                "Một hành trình mới bắt đầu.",
-              ][step - 1]
-            }
+            {stepTitles[step - 1]}
           </h2>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {
-              [
-                "Đặt tên và chọn điểm đến. Phần còn lại đã có gợi ý.",
-                "Chọn tiền ở nhà và tiền dùng khi đi. Bạn có thể chỉnh lại sau.",
-                "Xem lại một chút, rồi lên đường thôi.",
-              ][step - 1]
-            }
+          <p className="mt-1 text-sm text-muted-foreground">
+            {stepSubtitles[step - 1]}
           </p>
         </div>
-        <Reveal key={step} className="space-y-6 p-5 sm:p-8">
+
+        <Reveal key={step} className="space-y-5 p-5 sm:p-7">
           {step === 1 && (
             <>
               <div data-reveal className="space-y-2">
-                <Label htmlFor="space-name">Tên chuyến đi</Label>
+                <Label htmlFor="space-name">
+                  {isEn ? "Trip name" : "Tên chuyến đi"}
+                </Label>
                 <Input
                   id="space-name"
                   maxLength={80}
                   autoComplete="off"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Một tuần ở Trùng Khánh"
-                  className="min-h-12 text-base"
+                  placeholder={
+                    isEn ? "e.g. Autumn in Kyoto" : "Một tuần ở Trùng Khánh"
+                  }
                 />
               </div>
-              <div data-reveal className="grid min-w-0 gap-5 sm:grid-cols-2">
+
+              <div data-reveal className="grid min-w-0 gap-4 sm:grid-cols-2">
                 <SearchPicker
                   id="space-country"
-                  label="Quốc gia"
+                  label={isEn ? "Country" : "Quốc gia"}
                   value={countryCode}
                   options={countryOptions}
                   onChange={changeCountry}
-                  searchPlaceholder="Tìm quốc gia…"
+                  searchPlaceholder={
+                    isEn ? "Search country…" : "Tìm quốc gia…"
+                  }
                   suggestions={POPULAR_COUNTRIES}
                 />
                 <SearchPicker
                   id="space-city"
-                  label="Thành phố · tùy chọn"
+                  label={isEn ? "City · optional" : "Thành phố · tùy chọn"}
                   value={cityLabel}
                   options={(CITIES[countryCode] || []).map((c) => ({
                     value: c,
                     label: c,
                   }))}
                   onChange={setCityLabel}
-                  placeholder="Chọn hoặc nhập tên"
-                  searchPlaceholder="Tìm hoặc nhập thành phố…"
+                  placeholder={isEn ? "Pick or type city" : "Chọn hoặc nhập tên"}
+                  searchPlaceholder={
+                    isEn ? "Search or type city…" : "Tìm hoặc nhập thành phố…"
+                  }
                   allowCustom
                 />
               </div>
+
               <div data-reveal className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <Label>Thời gian chuyến đi</Label>
+                  <Label>{isEn ? "Dates" : "Thời gian chuyến đi"}</Label>
                   {validDates && (
-                    <span className="rounded-full bg-secondary px-3 py-1 text-xs font-medium text-secondary-foreground">
-                      {days} ngày
+                    <span className="font-code rounded-full bg-secondary px-3 py-0.5 text-xs font-semibold text-secondary-foreground">
+                      {isEn ? `${days}d` : `${days} ngày`}
                     </span>
                   )}
                 </div>
+
                 <div className="grid min-w-0 grid-cols-2 gap-3">
-                  <div className="min-w-0 space-y-2">
+                  <div className="min-w-0 space-y-1.5">
                     <Label
                       htmlFor="space-start"
                       className="text-xs text-muted-foreground"
                     >
-                      Từ ngày
+                      {isEn ? "Start" : "Từ ngày"}
                     </Label>
                     <Input
                       id="space-start"
@@ -291,15 +346,14 @@ export function CreateSpaceWizardClient({
                         if (e.target.value > endDate)
                           setEndDate(e.target.value);
                       }}
-                      className="min-h-12 w-full min-w-0 text-base"
                     />
                   </div>
-                  <div className="min-w-0 space-y-2">
+                  <div className="min-w-0 space-y-1.5">
                     <Label
                       htmlFor="space-end"
                       className="text-xs text-muted-foreground"
                     >
-                      Đến ngày
+                      {isEn ? "End" : "Đến ngày"}
                     </Label>
                     <Input
                       id="space-end"
@@ -307,37 +361,46 @@ export function CreateSpaceWizardClient({
                       min={startDate}
                       value={endDate}
                       onChange={(e) => setEndDate(e.target.value)}
-                      className="min-h-12 w-full min-w-0 text-base"
                     />
                   </div>
                 </div>
+
                 <div
-                  className="grid grid-cols-4 gap-1"
+                  className="grid grid-cols-4 gap-1.5"
                   role="group"
-                  aria-label="Độ dài chuyến đi"
+                  aria-label={isEn ? "Quick duration" : "Độ dài chuyến đi"}
                 >
                   {[3, 5, 7, 14].map((d) => (
                     <Button
                       key={d}
                       type="button"
                       size="sm"
-                      variant={days === d ? "secondary" : "ghost"}
+                      variant={days === d ? "default" : "secondary"}
                       aria-pressed={days === d}
                       onClick={() => setEndDate(addDays(startDate, d))}
-                      className="min-h-11 rounded-full px-1"
+                      className="rounded-full px-1"
                     >
-                      {d} ngày
+                      {isEn ? `${d} days` : `${d} ngày`}
                     </Button>
                   ))}
                 </div>
+
                 {startDate && endDate && !validDates && (
                   <p role="alert" className="text-sm text-destructive">
-                    Chọn ngày kết thúc sau ngày bắt đầu, tối đa 366 ngày.
+                    {isEn
+                      ? "End date must be on or after start date (max 366 days)."
+                      : "Chọn ngày kết thúc sau ngày bắt đầu, tối đa 366 ngày."}
                   </p>
                 )}
               </div>
+
               <div data-reveal>
-                <OptionalFields title="Thêm mô tả & múi giờ">
+                <OptionalFields
+                  title={
+                    isEn ? "Timezone & short note" : "Thêm mô tả & múi giờ"
+                  }
+                  summary={timezone}
+                >
                   <TimezonePicker
                     id="space-timezone"
                     value={timezone}
@@ -345,39 +408,44 @@ export function CreateSpaceWizardClient({
                     preferred={country?.timezones}
                     date={startDate}
                   />
-                  <p className="text-xs text-muted-foreground">
-                    Đã gợi ý theo quốc gia. Múi giờ dùng để nhóm khoản chi theo
-                    ngày.
-                  </p>
                   <div className="space-y-2">
-                    <Label htmlFor="space-description">Mô tả ngắn</Label>
+                    <Label htmlFor="space-description">
+                      {isEn ? "Short note" : "Mô tả ngắn"}
+                    </Label>
                     <Input
                       id="space-description"
                       maxLength={240}
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
-                      placeholder="Đi cùng ai, dự định gì?"
-                      className="min-h-12 text-base"
+                      placeholder={
+                        isEn
+                          ? "Companions, goals, or itinerary highlights…"
+                          : "Đi cùng ai, dự định gì?"
+                      }
                     />
                   </div>
                 </OptionalFields>
               </div>
             </>
           )}
+
           {step === 2 && (
             <>
               <div
                 data-reveal
-                className="rounded-xl bg-secondary px-4 py-3 text-sm text-secondary-foreground"
+                className="flex items-center gap-2 rounded-2xl bg-secondary/75 px-4 py-2.5 text-sm font-medium text-secondary-foreground"
               >
-                <MapPin className="mr-2 inline size-4" />
-                {cityLabel ? `${cityLabel}, ` : ""}
-                {country?.name}
+                <MapPin className="size-4 shrink-0 text-primary" />
+                <span>
+                  {cityLabel ? `${cityLabel}, ` : ""}
+                  {countryDisplay}
+                </span>
               </div>
+
               <div data-reveal>
                 <CurrencyCombobox
                   id="wizard-home-currency"
-                  label="Tiền tệ ở nhà"
+                  label={isEn ? "Home currency" : "Tiền tệ ở nhà"}
                   value={homeCurrency}
                   onChange={(code) => {
                     if (code !== homeCurrency) {
@@ -387,111 +455,144 @@ export function CreateSpaceWizardClient({
                     }
                   }}
                   quickCodes={["VND", "USD", "EUR"]}
-                  helperText="Dùng để xem tổng chi và ngân sách."
+                  helperText={
+                    isEn
+                      ? "Used for overall totals and budget tracking."
+                      : "Dùng để xem tổng chi và ngân sách."
+                  }
                 />
               </div>
+
               <div data-reveal>
                 <CurrencyCombobox
                   id="wizard-trip-currency"
-                  label="Tiền tệ khi đi"
+                  label={
+                    isEn ? "Local trip currency" : "Tiền tệ khi đi"
+                  }
                   value={tripCurrency}
                   onChange={setTripCurrency}
                   quickCodes={Array.from(
-                    new Set([...(country?.currencies || []), "USD", "EUR"]),
+                    new Set([...(country?.currencies || []), "USD", "EUR"])
                   )}
-                  helperText="Đã gợi ý theo điểm đến của bạn."
+                  helperText={
+                    isEn
+                      ? "Suggested automatically from your destination."
+                      : "Đã gợi ý theo điểm đến của bạn."
+                  }
                 />
               </div>
-              <div data-reveal className="border-t border-border pt-6">
+
+              <div data-reveal className="border-t border-hairline pt-5">
                 <MoneyInput
                   id="wizard-budget"
-                  label="Ngân sách · tùy chọn"
+                  label={isEn ? "Trip budget · optional" : "Ngân sách · tùy chọn"}
                   currencyCode={homeCurrency}
+                  validateEmptyOnBlur={false}
                   value={budgetRaw}
                   onChange={(raw, minor) => {
                     setBudgetRaw(raw);
                     setBudgetMinor(minor);
                   }}
-                  placeholder="Bạn dự định chi bao nhiêu?"
+                  placeholder={
+                    isEn
+                      ? "How much do you plan to spend?"
+                      : "Bạn dự định chi bao nhiêu?"
+                  }
                 />
               </div>
             </>
           )}
+
           {step === 3 && (
             <div
               data-reveal
-              className="overflow-hidden rounded-xl border border-border"
+              className="overflow-hidden rounded-2xl border border-hairline bg-card/70"
             >
-              <div className="flex items-center gap-4 bg-secondary p-5">
-                <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-card text-primary">
+              <div className="flex items-center gap-4 bg-secondary/75 p-5">
+                <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-card text-primary shadow-sm">
                   <Plane className="size-6" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-xs font-medium text-primary">
-                    CHUYẾN ĐI CỦA BẠN
+                  <p className="font-code text-xs font-semibold tracking-wider text-primary uppercase">
+                    {isEn ? "YOUR TRIP PASS" : "CHUYẾN ĐI CỦA BẠN"}
                   </p>
-                  <h3 className="mt-1 break-words text-xl font-semibold">
+                  <h3 className="mt-0.5 text-xl font-bold break-words">
                     {name}
                   </h3>
                 </div>
               </div>
-              <dl className="space-y-5 p-5">
+
+              <dl className="space-y-4 p-5">
                 <div className="flex gap-3">
                   <MapPin className="mt-0.5 size-4 shrink-0 text-primary" />
                   <div>
-                    <dt className="text-xs text-muted-foreground">Điểm đến</dt>
-                    <dd className="mt-1 text-sm font-medium">
+                    <dt className="text-xs text-muted-foreground">
+                      {isEn ? "Destination" : "Điểm đến"}
+                    </dt>
+                    <dd className="mt-0.5 text-sm font-medium">
                       {cityLabel ? `${cityLabel}, ` : ""}
-                      {country?.name}
+                      {countryDisplay}
                     </dd>
                   </div>
                 </div>
+
                 <div className="flex gap-3">
                   <CalendarDays className="mt-0.5 size-4 shrink-0 text-primary" />
                   <div>
                     <dt className="text-xs text-muted-foreground">
-                      {days} ngày · {timezone.replaceAll("_", " ")}
+                      {isEn ? `${days} days` : `${days} ngày`} ·{" "}
+                      {timezone.replaceAll("_", " ")}
                     </dt>
-                    <dd className="mt-1 text-sm font-medium">
-                      {dateLabel(startDate)} — {dateLabel(endDate)}
+                    <dd className="mt-0.5 text-sm font-medium">
+                      {dateLabel(startDate, isEn)} — {dateLabel(endDate, isEn)}
                     </dd>
                   </div>
                 </div>
+
                 <div className="flex gap-3">
                   <Wallet className="mt-0.5 size-4 shrink-0 text-primary" />
                   <div>
                     <dt className="text-xs text-muted-foreground">
-                      Ở nhà / Khi đi
+                      {isEn ? "Home / Local currency" : "Ở nhà / Khi đi"}
                     </dt>
-                    <dd className="mt-1 text-sm font-semibold">
+                    <dd className="font-code mt-0.5 text-sm font-semibold">
                       {homeCurrency} / {tripCurrency}
                     </dd>
                   </div>
                 </div>
+
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-border pt-4">
-                  <dt className="text-sm text-muted-foreground">Ngân sách</dt>
+                  <dt className="text-sm text-muted-foreground">
+                    {isEn ? "Budget" : "Ngân sách"}
+                  </dt>
                   <dd className="text-base font-semibold">
                     {budgetMinor ? (
                       <MoneyDisplay
                         minor={budgetMinor}
                         currencyCode={homeCurrency}
                       />
+                    ) : isEn ? (
+                      "Open budget"
                     ) : (
-                      "Thoải mái, chưa đặt"
+                      "Chưa đặt giới hạn"
                     )}
                   </dd>
                 </div>
               </dl>
             </div>
           )}
+
           {error && (
-            <Alert variant="destructive">
+            <Alert variant="destructive" className="rounded-2xl">
               <AlertCircle className="size-4" />
-              <AlertTitle>Chưa thể tạo chuyến đi</AlertTitle>
+              <AlertTitle>
+                {isEn ? "Unable to create trip" : "Chưa thể tạo chuyến đi"}
+              </AlertTitle>
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           )}
-          <div className="flex items-center justify-between gap-3 border-t border-border pt-5">
+
+          <div className="flex items-center justify-between gap-3 border-t border-hairline pt-4">
             <Button
               type="button"
               variant="ghost"
@@ -499,11 +600,18 @@ export function CreateSpaceWizardClient({
               onClick={() =>
                 step > 1 ? setStep(step - 1) : router.push("/spaces")
               }
-              className="min-h-12 gap-2 px-3"
+              className="gap-2 rounded-full px-4"
             >
               <ArrowLeft className="size-4" />
-              {step === 1 ? "Để sau" : "Quay lại"}
+              {step === 1
+                ? isEn
+                  ? "Cancel"
+                  : "Để sau"
+                : isEn
+                  ? "Back"
+                  : "Quay lại"}
             </Button>
+
             <Button
               type="button"
               disabled={
@@ -516,14 +624,20 @@ export function CreateSpaceWizardClient({
               onClick={() =>
                 step < 3 ? (setError(null), setStep(step + 1)) : void create()
               }
-              className="min-h-12 gap-2 px-5 sm:px-6"
+              className="gap-2 rounded-full px-6 shadow-md"
             >
               {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
               {submitting
-                ? "Đang chuẩn bị…"
+                ? isEn
+                  ? "Creating…"
+                  : "Đang chuẩn bị…"
                 : step === 3
-                  ? "Tạo chuyến đi"
-                  : "Tiếp tục"}
+                  ? isEn
+                    ? "Create trip"
+                    : "Tạo chuyến đi"
+                  : isEn
+                    ? "Continue"
+                    : "Tiếp tục"}
               {!submitting &&
                 (step === 3 ? (
                   <Check className="size-4" />

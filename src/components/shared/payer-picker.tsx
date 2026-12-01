@@ -11,6 +11,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { useAppLocale } from "@/i18n/client";
 import type { PayerInputWire } from "@/lib/payer-and-note";
 
 interface SpaceMemberOption {
@@ -35,10 +36,13 @@ export function PayerPicker({
   onChange,
   disabled,
 }: PayerPickerProps) {
+  const locale = useAppLocale();
+  const isEn = locale === "en";
+
   return (
     <div className="flex flex-col gap-2.5">
       <Label htmlFor={id} className="text-sm font-medium text-foreground">
-        Người thanh toán
+        {isEn ? "Paid by" : "Người thanh toán"}
       </Label>
 
       <ToggleGroup
@@ -56,11 +60,18 @@ export function PayerPicker({
             onChange({ kind: "external", member_user_id: null, name: "" });
           }
         }}
-        aria-label="Loại người thanh toán"
-        className="w-fit"
+        aria-label={isEn ? "Payer type" : "Loại người thanh toán"}
+        className="w-fit rounded-full bg-muted p-1"
       >
-        <ToggleGroupItem value="member">Thành viên</ToggleGroupItem>
-        <ToggleGroupItem value="external">Nhập tên khác</ToggleGroupItem>
+        <ToggleGroupItem value="member" className="rounded-full px-3.5 text-sm">
+          {isEn ? "Trip member" : "Thành viên"}
+        </ToggleGroupItem>
+        <ToggleGroupItem
+          value="external"
+          className="rounded-full px-3.5 text-sm"
+        >
+          {isEn ? "Someone else" : "Nhập tên khác"}
+        </ToggleGroupItem>
       </ToggleGroup>
 
       {value.kind === "member" ? (
@@ -71,14 +82,16 @@ export function PayerPicker({
             onChange({ kind: "member", member_user_id: uid, name: null })
           }
         >
-          <SelectTrigger id={id} className="min-h-11 text-base">
-            <SelectValue placeholder="Chọn thành viên..." />
+          <SelectTrigger id={id}>
+            <SelectValue
+              placeholder={isEn ? "Choose member…" : "Chọn thành viên…"}
+            />
           </SelectTrigger>
           <SelectContent>
             {members.map((m) => (
               <SelectItem key={m.user_id} value={m.user_id}>
                 {m.user_id === actorUserId
-                  ? `${m.display_name} (Bạn)`
+                  ? `${m.display_name} (${isEn ? "You" : "Bạn"})`
                   : m.display_name}
               </SelectItem>
             ))}
@@ -92,7 +105,9 @@ export function PayerPicker({
             disabled={disabled}
             maxLength={80}
             value={value.name ?? ""}
-            placeholder="Ví dụ: Hướng dẫn viên Minh, Bố mẹ..."
+            placeholder={
+              isEn ? "e.g. Tour guide, Alex…" : "Ví dụ: Hướng dẫn viên Minh…"
+            }
             onChange={(e) =>
               onChange({
                 kind: "external",
@@ -100,7 +115,6 @@ export function PayerPicker({
                 name: e.target.value,
               })
             }
-            className="min-h-11 text-base"
           />
         </div>
       )}

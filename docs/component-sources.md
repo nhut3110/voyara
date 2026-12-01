@@ -16,6 +16,9 @@ shadcn/ui + Radix foundation. No second primitive library was added.
 - Reveal: GSAP + `@gsap/react`, official npm packages. Scoped `useGSAP` cleanup and matchMedia;
   one-time composed page/form entrance, 240ms opacity/8px translation, 45ms stagger. It does
   not change amounts. With reduced motion, content renders immediately without translation.
+- ThemeProvider: `next-themes` 0.4.6 (MIT, https://github.com/pacocoursey/next-themes) syncing `.dark` class and `color-scheme` with system preference, Light, and Dark overrides.
+- Top Loader: `@bprogress/next` 3.2.12 (MIT, https://github.com/imskyleen/bprogress) App Router progress bar themed via `--primary` CSS variable without spinner.
+- Localization: `next-intl` 4.16.2 (MIT, https://github.com/amannn/next-intl) cookie-backed (`VOYARA_LOCALE`, `localePrefix: "never"`) supporting `vi` and `en` across Server and Client Components.
 
 ## Destination catalog
 
@@ -31,3 +34,27 @@ zones in this snapshot. Currency suggestions are checked against Voyara's select
 catalog. Popular-city suggestions are curated hints, not an exhaustive geography database;
 users can enter any city name. Country selection suggests local currency and destination
 zone; home currency remains the user's explicit choice. Existing data is not rewritten.
+
+## Illustrated welcome — 2026-12-01
+
+- Visual reference only: https://travel-spend.com/ (reviewed live). Borrowed the layout rhythm:
+  split hero, alternating feature rows, generous whitespace, and a closing CTA. No source code,
+  screenshots, mascot artwork or other TravelSpend assets were imported.
+- Original project-owned SVG artwork at `public/illustrations/`: `journey.svg`,
+  `travel-essentials.svg`, `travel-friends.svg`, `world-currencies.svg`. Illustrations are
+  decorative assets; their fixed artwork colors do not introduce application theme tokens.
+- `src/components/marketing/welcome-visuals.tsx`: server-rendered, non-interactive illustrative
+  compositions using existing category icons, semantic chart colors, Lucide and Next Image.
+  Localized example data and copy live in `welcome-copy.ts`. Figures use accessible descriptions without visible demo/illustration badges.
+- Existing shadcn Button, VoyaraLogo, locale/theme controls and Reveal are reused. No additional
+  libraries, remote assets, runtime tracking or external network requests are introduced.
+
+- Welcome scroll motion: GSAP ScrollTrigger from the existing `gsap` package, official reference
+  https://gsap.com/docs/v3/Plugins/ScrollTrigger/. `WelcomeMotion` scopes triggers with useGSAP,
+  reverts them on cleanup/media changes, refreshes on local image loads, and respects reduced
+  motion. Text and artwork trigger independently on mobile; no pinned scrolling or polling.
+
+- Welcome footer: original `public/illustrations/camp-night.svg` and its mobile framing
+  `camp-night-mobile.svg`, inspired by the full-width
+  illustrated closing section on TravelSpend. No TravelSpend image or mascot source is reused.
+  Text/buttons use the shared footer semantic pair; the canonical Voyara logo is unchanged.

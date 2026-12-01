@@ -1,4 +1,7 @@
+"use client";
+
 import * as React from "react";
+import { useAppLocale } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 
 interface TableProps extends React.TableHTMLAttributes<HTMLTableElement> {
@@ -7,21 +10,28 @@ interface TableProps extends React.TableHTMLAttributes<HTMLTableElement> {
 }
 
 const Table = React.forwardRef<HTMLTableElement, TableProps>(
-  ({ className, regionLabel, captionId, ...props }, ref) => (
-    <div
-      tabIndex={0}
-      role="region"
-      aria-label={captionId ? undefined : regionLabel ?? "Bảng dữ liệu"}
-      aria-labelledby={captionId}
-      className="voyara-table-region rounded-lg border border-border bg-card"
-    >
-      <table
-        ref={ref}
-        className={cn("w-full caption-bottom text-sm border-collapse", className)}
-        {...props}
-      />
-    </div>
-  )
+  ({ className, regionLabel, captionId, ...props }, ref) => {
+    const locale = useAppLocale();
+    const defaultLabel = locale === "en" ? "Data table" : "Bảng dữ liệu";
+    return (
+      <div
+        tabIndex={0}
+        role="region"
+        aria-label={captionId ? undefined : regionLabel ?? defaultLabel}
+        aria-labelledby={captionId}
+        className="voyara-table-region rounded-2xl border border-border bg-card"
+      >
+        <table
+          ref={ref}
+          className={cn(
+            "w-full caption-bottom text-sm border-collapse",
+            className
+          )}
+          {...props}
+        />
+      </div>
+    );
+  }
 );
 Table.displayName = "Table";
 

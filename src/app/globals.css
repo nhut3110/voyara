@@ -1,78 +1,160 @@
 @import "tailwindcss";
 
+/* next-themes toggles `.dark` on <html>; system preference is the default. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Voyara Design System v2 — Spatial Frosted Bento.
+ * Source of truth: docs/contracts/design-tokens.json (colors / colorsDark).
+ * Feature components only use semantic utilities; raw values live here.
+ */
 :root {
   color-scheme: light;
 
-  /* Voyara Design System v1.1.0 — Canonical Light Theme Tokens */
-  --background: #F7F5EF;
-  --foreground: #182E35;
-
+  --background: #F2F5F8;
+  --foreground: #0B1520;
   --card: #FFFFFF;
-  --card-foreground: #182E35;
-
+  --card-foreground: #0B1520;
   --popover: #FFFFFF;
-  --popover-foreground: #182E35;
-
-  --primary: #176B63;
+  --popover-foreground: #0B1520;
+  --primary: #0B5D6B;
   --primary-foreground: #FFFFFF;
-  --primary-hover: #12594F;
-  --primary-active: #0F4942;
-
-  --secondary: #E7EEEA;
-  --secondary-foreground: #24483F;
-
-  --muted: #EEEDE6;
-  --muted-foreground: #56645F;
-
-  --accent: #F4E6DD;
-  --accent-foreground: #8A402B;
-
-  --destructive: #B42318;
+  --primary-hover: #094E5A;
+  --primary-active: #073F49;
+  --secondary: #E6EEF4;
+  --secondary-foreground: #103747;
+  --muted: #E9EEF3;
+  --muted-foreground: #3B4C5E;
+  --accent: #E4F5EC;
+  --accent-foreground: #0F5C38;
+  --destructive: #C81E32;
   --destructive-foreground: #FFFFFF;
+  --success: #E4F5EC;
+  --success-foreground: #166534;
+  --warning: #FFF4D6;
+  --warning-foreground: #7A4F00;
+  --info: #E6F0FB;
+  --info-foreground: #1F4F86;
+  --border: #DCE4EC;
+  --input: #7A8B9C;
+  --ring: #0B5D6B;
 
-  --success: #E7F3EB;
-  --success-foreground: #22643D;
+  --chart-1: #0B5D6B;
+  --chart-2: #2563EB;
+  --chart-3: #C2410C;
+  --chart-4: #7C3AED;
+  --chart-5: #15803D;
+  --chart-6: #A16207;
+  --chart-7: #BE185D;
+  --chart-8: #475569;
 
-  --warning: #FFF2D6;
-  --warning-foreground: #805500;
+  /* TravelSpend-inspired high-visibility circular category badge tokens */
+  --cat-terracotta: #E04F33;
+  --cat-teal: #0D9488;
+  --cat-indigo: #4F46E5;
+  --cat-sky: #0284C7;
+  --cat-ochre: #D97706;
+  --cat-emerald: #10B981;
+  --cat-rose: #E11D48;
+  --cat-violet: #7C3AED;
+  --cat-slate: #475569;
 
-  --info: #EAF1FA;
-  --info-foreground: #28588D;
+  /* Brand identity namespace (artwork only) */
+  --footer: #093D50;
+  --footer-foreground: #F1F5F9;
 
-  --border: #D9DFD8;
-  --input: #7A8981;
-  --ring: #176B63;
-
-  /* Fixed Chart Series */
-  --chart-1: #176B63;
-  --chart-2: #28588D;
-  --chart-3: #8A402B;
-  --chart-4: #71528B;
-  --chart-5: #22643D;
-  --chart-6: #805500;
-  --chart-7: #9F4567;
-  --chart-8: #56645F;
-
-  /* Brand Identity Namespace (Artwork Only) */
   --brand-ink: #093D50;
   --brand-green: #4CC355;
   --brand-orange: #F58220;
 
-  /* Radii */
-  --radius: 0.625rem; /* 10px */
-  --radius-control: 0.625rem; /* 10px */
-  --radius-card: 1rem; /* 16px */
-  --radius-overlay: 1.25rem; /* 20px */
+  /* Liquid Glass optical tokens (web approximation: refraction + fresnel rim + meniscus volume) */
+  --glass: rgb(255 255 255 / 0.56);
+  --glass-strong: rgb(255 255 255 / 0.84);
+  --glass-edge: rgb(255 255 255 / 0.78);
+  --glass-highlight: inset 0 1.5px 1px rgb(255 255 255 / 0.92), inset 0 -1px 2px rgb(11 93 107 / 0.08);
+  --lg-rim-bright: rgb(255 255 255 / 0.95);
+  --lg-rim-mid: rgb(255 255 255 / 0.32);
+  --lg-rim-bounce: rgb(11 93 107 / 0.24);
+  --lg-volume-glow: rgb(255 255 255 / 0.42);
+  --lg-sheen: rgb(255 255 255 / 0.38);
+  --hairline: rgb(11 21 32 / 0.08);
+  --aura-1: rgb(11 93 107 / 0.22);
+  --aura-2: rgb(76 195 85 / 0.16);
+  --aura-3: rgb(245 130 32 / 0.13);
 
-  /* Shadows */
-  --shadow-card: 0 2px 8px rgb(24 46 53 / 0.05);
-  --shadow-overlay: 0 8px 28px rgb(24 46 53 / 0.12);
+  --radius: 0.75rem;
+  --radius-control: 0.75rem;
+  --radius-card: 1.25rem;
+  --radius-overlay: 1.5rem;
 
-  /* Motion */
-  --ease-voyara: cubic-bezier(0.2, 0, 0, 1);
+  --shadow-card: 0 1px 2px rgb(11 21 32 / 0.04), 0 8px 24px -12px rgb(11 21 32 / 0.10);
+  --shadow-float: 0 1px 2px rgb(11 21 32 / 0.05), 0 18px 40px -18px rgb(11 21 32 / 0.28);
+  --shadow-overlay: 0 24px 48px -16px rgb(11 21 32 / 0.22);
+
+  --ease-voyara: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --duration-feedback: 120ms;
-  --duration-standard: 180ms;
-  --duration-overlay: 240ms;
+  --duration-standard: 200ms;
+  --duration-overlay: 280ms;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --background: #080C12;
+  --foreground: #F1F5F9;
+  --card: #111823;
+  --card-foreground: #F1F5F9;
+  --popover: #151E2C;
+  --popover-foreground: #F1F5F9;
+  --primary: #2DD4BF;
+  --primary-foreground: #04201D;
+  --primary-hover: #5EEAD4;
+  --primary-active: #14B8A6;
+  --secondary: #1A2433;
+  --secondary-foreground: #E2E8F0;
+  --muted: #161F2C;
+  --muted-foreground: #B8C5D6;
+  --accent: #12302B;
+  --accent-foreground: #6EE7B7;
+  --destructive: #E11D48;
+  --destructive-foreground: #FFFFFF;
+  --success: #0F2A1E;
+  --success-foreground: #6EE7A0;
+  --warning: #2B2008;
+  --warning-foreground: #FCD34D;
+  --info: #0F2238;
+  --info-foreground: #93C5FD;
+  --border: #1F2A3A;
+  --input: #64748B;
+  --ring: #2DD4BF;
+
+  --chart-1: #2DD4BF;
+  --chart-2: #60A5FA;
+  --chart-3: #FB923C;
+  --chart-4: #A78BFA;
+  --chart-5: #4ADE80;
+  --chart-6: #FACC15;
+  --chart-7: #F472B6;
+  --chart-8: #94A3B8;
+
+  --glass: rgb(17 25 39 / 0.52);
+  --glass-strong: rgb(19 28 42 / 0.86);
+  --glass-edge: rgb(255 255 255 / 0.14);
+  --glass-highlight: inset 0 1.5px 1px rgb(255 255 255 / 0.18), inset 0 -1px 2px rgb(45 212 191 / 0.10);
+  --lg-rim-bright: rgb(255 255 255 / 0.34);
+  --lg-rim-mid: rgb(255 255 255 / 0.08);
+  --lg-rim-bounce: rgb(45 212 191 / 0.26);
+  --lg-volume-glow: rgb(255 255 255 / 0.05);
+  --lg-sheen: rgb(255 255 255 / 0.12);
+  --hairline: rgb(255 255 255 / 0.08);
+  --aura-1: rgb(45 212 191 / 0.20);
+  --aura-2: rgb(56 189 248 / 0.14);
+  --aura-3: rgb(245 130 32 / 0.10);
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 30px -14px rgb(0 0 0 / 0.6);
+  --shadow-float: 0 1px 2px rgb(0 0 0 / 0.5), 0 22px 44px -18px rgb(0 0 0 / 0.75);
+  --shadow-overlay: 0 28px 56px -18px rgb(0 0 0 / 0.8);
 }
 
 @theme inline {
@@ -103,6 +185,8 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-hairline: var(--hairline);
+  --color-glass: var(--glass);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -111,19 +195,32 @@
   --color-chart-6: var(--chart-6);
   --color-chart-7: var(--chart-7);
   --color-chart-8: var(--chart-8);
+  --color-footer: var(--footer);
+  --color-footer-foreground: var(--footer-foreground);
   --color-brand-ink: var(--brand-ink);
   --color-brand-green: var(--brand-green);
   --color-brand-orange: var(--brand-orange);
 
-  --font-sans: var(--font-be-vietnam-pro), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: var(--font-geist), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --radius-sm: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) - 4px);
   --radius-md: var(--radius-control);
   --radius-lg: var(--radius-card);
   --radius-xl: var(--radius-overlay);
 
   --shadow-card: var(--shadow-card);
+  --shadow-float: var(--shadow-float);
   --shadow-overlay: var(--shadow-overlay);
+
+  --ease-voyara: var(--ease-voyara);
+  --ease-spring: var(--ease-spring);
+
+  --animate-fade-up: fade-up 360ms var(--ease-voyara) both;
+  --animate-fade-in: fade-in 240ms var(--ease-voyara) both;
+  --animate-pop-in: pop-in 320ms var(--ease-spring) both;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-pulse-dot: pulse-dot 2s var(--ease-voyara) infinite;
 }
 
 @layer base {
@@ -135,9 +232,13 @@
     background-color: var(--background);
     color: var(--foreground);
     font-family: var(--font-sans);
-    scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
-    scroll-padding-top: 4.5rem;
+    scroll-padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
+    scroll-padding-top: 4rem;
+    overflow-x: clip;
+    accent-color: var(--primary);
+    scrollbar-color: color-mix(in srgb, var(--muted-foreground) 55%, transparent) transparent;
     -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
   }
 
   body {
@@ -145,16 +246,20 @@
     color: var(--foreground);
     font-size: 1rem;
     line-height: 1.5;
+    letter-spacing: -0.006em;
     overflow-wrap: break-word;
+    overflow-x: clip;
     min-height: 100dvh;
-    text-rendering: optimizeLegibility;
+    font-feature-settings: "ss01", "cv11";
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   h1,
   h2,
   h3 {
     text-wrap: balance;
+    letter-spacing: -0.025em;
   }
 
   p,
@@ -166,19 +271,178 @@
     overflow-wrap: anywhere;
   }
 
+  ::selection {
+    background: color-mix(in srgb, var(--primary) 22%, transparent);
+  }
+
   :where(a, button, input, select, textarea, [role="button"], [role="tab"], [tabindex]):focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
 }
 
-/* Money & Tabular Typography Utilities */
+/* ---------- Spatial background aura (single fixed paint layer, GPU cheap) ---------- */
+.spatial-aura {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60rem 36rem at 8% -10%, var(--aura-1), transparent 60%),
+    radial-gradient(42rem 30rem at 100% 0%, var(--aura-2), transparent 62%),
+    radial-gradient(40rem 32rem at 70% 110%, var(--aura-3), transparent 60%);
+}
+
+/* ---------- Liquid Glass Materials (web optical approximation, NOT flat blur) ---------- */
+.glass-surface,
+.liquid-glass {
+  position: relative;
+  isolation: isolate;
+  background:
+    linear-gradient(155deg, var(--lg-volume-glow) 0%, transparent 55%),
+    var(--glass);
+  border: 1px solid transparent;
+  box-shadow:
+    var(--glass-highlight),
+    inset 0 0 22px -6px var(--lg-volume-glow),
+    var(--shadow-float);
+  -webkit-backdrop-filter: blur(22px) saturate(185%) contrast(1.03);
+  backdrop-filter: blur(22px) saturate(185%) contrast(1.03);
+}
+
+/* Where Chromium supports SVG filter inside backdrop-filter, add optical lens refraction */
+@supports (backdrop-filter: url(#voyara-liquid-lens)) {
+  .liquid-glass {
+    backdrop-filter: url(#voyara-liquid-lens) blur(18px) saturate(190%) brightness(1.03);
+  }
+}
+
+/* Asymmetric 3D Fresnel glass rim bevel (bright top-left catchlight + bottom-right chromatic bounce) */
+.glass-surface::before,
+.liquid-glass::before,
+.liquid-pill::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    135deg,
+    var(--lg-rim-bright) 0%,
+    var(--lg-rim-mid) 36%,
+    transparent 64%,
+    var(--lg-rim-bounce) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* Optional pointer-tracked specular caustic sheen on interactive Liquid Glass cards/docks */
+.liquid-interactive {
+  --lg-x: 24%;
+  --lg-y: 12%;
+}
+.liquid-interactive::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    220px circle at var(--lg-x) var(--lg-y),
+    var(--lg-sheen),
+    transparent 65%
+  );
+  opacity: 0;
+  transition: opacity 240ms var(--ease-voyara);
+  pointer-events: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .liquid-interactive:hover::after {
+    opacity: 1;
+  }
+}
+
+/* Convex Liquid Droplet Pill (used for active dock items, active filters & floating chips) */
+.liquid-pill {
+  position: relative;
+  isolation: isolate;
+  background:
+    linear-gradient(180deg, var(--lg-sheen) 0%, transparent 70%),
+    color-mix(in srgb, var(--primary) 15%, var(--glass-strong));
+  box-shadow:
+    inset 0 1.5px 1px var(--lg-rim-bright),
+    inset 0 -1px 2px color-mix(in srgb, var(--primary) 24%, transparent),
+    0 4px 14px -4px color-mix(in srgb, var(--primary) 28%, transparent);
+}
+
+.glass-card,
+.liquid-card {
+  position: relative;
+  background:
+    linear-gradient(165deg, var(--lg-volume-glow) 0%, transparent 45%),
+    color-mix(in srgb, var(--card) 86%, transparent);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-highlight), var(--shadow-card);
+  -webkit-backdrop-filter: blur(16px) saturate(165%);
+  backdrop-filter: blur(16px) saturate(165%);
+}
+
+.glass-bar,
+.liquid-bar {
+  position: relative;
+  background:
+    linear-gradient(180deg, var(--lg-volume-glow) 0%, transparent 100%),
+    color-mix(in srgb, var(--glass) 92%, transparent);
+  border-bottom: 1px solid var(--glass-edge);
+  box-shadow: inset 0 -1px 0 var(--hairline), 0 8px 24px -16px rgb(11 21 32 / 0.14);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+}
+
+/* Weak GPUs / user preference: drop expensive blur & SVG displacement, keep crisp 3D bevels! */
+@media (prefers-reduced-transparency: reduce) {
+  .glass-surface,
+  .liquid-glass,
+  .glass-card,
+  .liquid-card,
+  .glass-bar,
+  .liquid-bar {
+    background-color: var(--card);
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+:root[data-perf="lite"] .glass-surface,
+:root[data-perf="lite"] .liquid-glass,
+:root[data-perf="lite"] .glass-card,
+:root[data-perf="lite"] .liquid-card,
+:root[data-perf="lite"] .glass-bar,
+:root[data-perf="lite"] .liquid-bar {
+  background-color: var(--glass-strong);
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+:root[data-perf="lite"] .spatial-aura {
+  display: none;
+}
+
+/* ---------- Money & mono typography ---------- */
 .money-tabular {
   font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: -0.01em;
+}
+
+.font-code {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums slashed-zero;
   letter-spacing: 0;
 }
 
-/* Canonical accessible visually-hidden utility (opts focusable skip-links in on focus) */
+/* Canonical accessible visually-hidden utility */
 .visually-hidden:where(:not(:focus-within, :active)) {
   position: absolute !important;
   clip-path: inset(50%) !important;
@@ -191,44 +455,136 @@
   white-space: nowrap !important;
 }
 
-/* Safe-area bottom navigation spacing */
+/* Safe-area spacing for the floating dock */
 .pb-safe-nav {
-  padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px));
+}
+.dock-safe {
+  bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+}
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
 }
 
-.bottom-nav-safe {
-  min-height: 4rem;
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-  padding-left: env(safe-area-inset-left, 0px);
-  padding-right: env(safe-area-inset-right, 0px);
-}
-
-/* Responsive data table container query */
 .voyara-table-region {
   container-type: inline-size;
   overflow-x: auto;
   max-inline-size: 100%;
 }
 
-/* Respect prefers-reduced-motion per docs/21 section 8 */
-.collapsible-content[data-state="open"] { animation: fields-open 180ms ease-out; }
-.collapsible-content[data-state="closed"] { animation: fields-close 180ms ease-out; }
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Skip off-screen list rendering cost on long ledgers (weak devices). */
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 72px;
+}
+
+/* ---------- Motion primitives (transform/opacity only) ---------- */
+@keyframes fade-up {
+  from { opacity: 0; transform: translate3d(0, 10px, 0); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes pop-in {
+  from { opacity: 0; transform: scale(0.94); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes shimmer {
+  from { background-position: -200% 0; }
+  to { background-position: 200% 0; }
+}
+@keyframes pulse-dot {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--success-foreground) 45%, transparent); }
+  70% { box-shadow: 0 0 0 6px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+@keyframes row-flash {
+  from { background-color: color-mix(in srgb, var(--primary) 14%, transparent); }
+  to { background-color: transparent; }
+}
+
+/* Staggered entrance driven purely by CSS: children set --i */
+.stagger > * {
+  animation: fade-up 420ms var(--ease-voyara) both;
+  animation-delay: calc(var(--i, 0) * 45ms);
+}
+.row-flash {
+  animation: row-flash 1.4s var(--ease-voyara);
+}
+
+.collapsible-content[data-state="open"] { animation: fields-open 220ms var(--ease-voyara); }
+.collapsible-content[data-state="closed"] { animation: fields-close 180ms var(--ease-voyara); }
+.accordion-content[data-state="open"] { animation: acc-open 220ms var(--ease-voyara); }
+.accordion-content[data-state="closed"] { animation: acc-close 180ms var(--ease-voyara); }
 @keyframes fields-open { from { height: 0; opacity: 0; } to { height: var(--radix-collapsible-content-height); opacity: 1; } }
 @keyframes fields-close { from { height: var(--radix-collapsible-content-height); opacity: 1; } to { height: 0; opacity: 0; } }
+@keyframes acc-open { from { height: 0; opacity: 0; } to { height: var(--radix-accordion-content-height); opacity: 1; } }
+@keyframes acc-close { from { height: var(--radix-accordion-content-height); opacity: 1; } to { height: 0; opacity: 0; } }
+
+/* ---------- Route view transitions (React <ViewTransition>) ---------- */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 220ms;
+  animation-timing-function: var(--ease-voyara);
+}
+::view-transition-group(page) {
+  animation: none;
+}
+::view-transition-old(page) {
+  animation: vt-out 160ms var(--ease-voyara) both;
+}
+::view-transition-new(page) {
+  animation: vt-in 260ms var(--ease-voyara) both;
+}
+@keyframes vt-out {
+  to { opacity: 0; }
+}
+@keyframes vt-in {
+  from { opacity: 0; }
+}
+
+/* Top loader (bprogress) themed via tokens */
+.bprogress .bar {
+  background: linear-gradient(90deg, var(--primary), var(--chart-5)) !important;
+  height: 2px !important;
+}
+.bprogress .peg {
+  box-shadow: 0 0 10px var(--primary), 0 0 5px var(--primary) !important;
+}
 
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
 }
 
-/* Keep native date controls aligned with the shared 48px form controls. */
+/* Native date controls aligned with shared controls */
 input[type="date"] { appearance: none; min-inline-size: 0; }
 input[type="date"]::-webkit-date-and-time-value { min-height: 1.5rem; text-align: left; }
 input[type="date"]::-webkit-calendar-picker-indicator { width: 1.25rem; height: 1.25rem; flex: none; margin: 0; padding: 0; opacity: .65; }
-@media (min-width: 1024px) { .pb-safe-nav { padding-bottom: 2.5rem; } }
+.dark input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(1); }
+
+@media (min-width: 1024px) {
+  .pb-safe-nav { padding-bottom: 2.5rem; }
+}

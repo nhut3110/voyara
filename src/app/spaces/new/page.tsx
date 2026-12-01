@@ -6,7 +6,12 @@ import { PRIVATE_ROUTE_METADATA } from "@/lib/metadata";
 import { getOptionalAuthenticatedSession } from "@/server/auth/session";
 import { listSpacesForUser } from "@/server/spaces/service";
 import { VoyaraLogo } from "@/components/shared/voyara-logo";
+import {
+  LocaleSwitcher,
+  ThemeToggle,
+} from "@/components/shared/theme-locale-controls";
 import { CreateSpaceWizardClient } from "@/app/spaces/new/wizard-client";
+import { resolveServerLocale } from "@/i18n/request";
 
 export const metadata: Metadata = {
   ...PRIVATE_ROUTE_METADATA,
@@ -19,38 +24,41 @@ export default async function CreateSpacePage() {
     redirect("/sign-in?next=/spaces/new");
   }
 
-  const { ownedCount, ownedLimit } = await listSpacesForUser({
-    accessToken: session.accessToken,
-    userId: session.userId,
-  });
+  const [{ ownedCount, ownedLimit }, locale] = await Promise.all([
+    listSpacesForUser({
+      accessToken: session.accessToken,
+      userId: session.userId,
+    }),
+    resolveServerLocale(),
+  ]);
+  const isEn = locale === "en";
 
   return (
-    <div className="min-h-dvh bg-background">
-      <header className="border-b border-border bg-card">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
+    <div className="min-h-dvh">
+      <header className="pt-safe liquid-bar sticky top-0 z-20">
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <VoyaraLogo href="/spaces" size="sm" />
-          <Link
-            href="/spaces"
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <ChevronLeft className="size-4" aria-hidden="true" />
-            <span>Hủy &amp; quay lại</span>
-          </Link>
+          <div className="flex items-center gap-1">
+            <LocaleSwitcher compact />
+            <ThemeToggle />
+            <Link
+              href="/spaces"
+              className="liquid-card ml-1 inline-flex min-h-10 items-center gap-1 rounded-full px-3 text-xs sm:text-sm font-medium text-muted-foreground hover:text-foreground"
+            >
+              <ChevronLeft className="size-4" aria-hidden="true" />
+              <span>{isEn ? "Back" : "Quay lại"}</span>
+            </Link>
+          </div>
         </div>
       </header>
 
       <main
         id="main-content"
-        className="mx-auto flex max-w-[640px] flex-col gap-6 px-4 py-8 sm:px-6"
+        className="mx-auto flex max-w-[600px] flex-col gap-5 px-4 py-6 sm:px-6 sm:py-8"
       >
-        <div>
-          <h1 className="text-[1.75rem] leading-9 font-semibold text-foreground">
-            Chuyến đi mới
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Một nơi nhỏ cho mọi khoản chi trên đường.
-          </p>
-        </div>
+        <h1 className="text-2xl leading-8 font-bold tracking-tight text-foreground">
+          {isEn ? "New trip" : "Chuyến đi mới"}
+        </h1>
 
         <CreateSpaceWizardClient
           ownedCount={ownedCount}

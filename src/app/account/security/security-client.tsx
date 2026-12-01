@@ -29,6 +29,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { apiFetch } from "@/lib/api-client";
+import { useAppTranslations } from "@/i18n/client";
 
 export function SecuritySettingsClient({
   initialDisplayName,
@@ -42,6 +43,8 @@ export function SecuritySettingsClient({
   isRecentReauth: boolean;
 }) {
   const router = useRouter();
+  const tSec = useAppTranslations("security");
+  const tCommon = useAppTranslations("common");
   const [displayName, setDisplayName] = React.useState(initialDisplayName);
   const [savingProfile, setSavingProfile] = React.useState(false);
 
@@ -201,55 +204,55 @@ export function SecuritySettingsClient({
   };
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4 sm:gap-5">
       {/* Profile Display Name */}
-      <Card className="border-border bg-card shadow-none">
-        <CardHeader>
-          <CardTitle>Hồ sơ hiển thị</CardTitle>
-          <CardDescription>
-            Tên hiển thị của bạn trong danh sách thành viên và lịch sử người chi.
-          </CardDescription>
+      <Card elevation="glass" className="rounded-3xl">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base font-semibold">
+            {tSec("displayName")}
+          </CardTitle>
         </CardHeader>
         <CardContent>
-          <form onSubmit={(e) => void handleSaveProfile(e)} className="flex max-w-md flex-col gap-4">
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="profile-display-name">Tên hiển thị</Label>
+          <form onSubmit={(e) => void handleSaveProfile(e)} className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="flex flex-1 flex-col gap-1.5">
+              <Label htmlFor="profile-display-name" className="sr-only">
+                {tSec("displayName")}
+              </Label>
               <Input
                 id="profile-display-name"
                 value={displayName}
                 maxLength={80}
                 onChange={(e) => setDisplayName(e.target.value)}
-                className="min-h-11 text-base"
               />
             </div>
             <Button
               type="submit"
               disabled={savingProfile || !displayName.trim()}
-              className="min-h-11 w-fit px-5"
+              className="w-full rounded-full px-5 sm:w-fit"
             >
-              {savingProfile ? "Đang lưu..." : "Lưu thay đổi"}
+              {savingProfile ? tCommon("saving") : tCommon("save")}
             </Button>
           </form>
         </CardContent>
       </Card>
 
       {/* Recent Reauth Gate */}
-      <Card className="border-border bg-card shadow-none">
-        <CardHeader>
+      <Card elevation="glass" className="rounded-3xl">
+        <CardHeader className="pb-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <CardTitle>Xác thực lại gần đây (5 phút)</CardTitle>
+            <CardTitle className="text-base font-semibold">
+              {tSec("reauthTitle")}
+            </CardTitle>
             {isRecentReauth ? (
-              <Badge className="gap-1 bg-success text-success-foreground">
+              <Badge variant="success" className="gap-1">
                 <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                Đang hiệu lực
+                {tSec("reauthValid")}
               </Badge>
             ) : (
-              <Badge variant="outline">Chưa xác thực lại</Badge>
+              <Badge variant="outline">{tSec("reauthNone")}</Badge>
             )}
           </div>
-          <CardDescription>
-            Các thao tác nhạy cảm (đổi khóa AI, bật/gỡ MFA, ngắt Google Sheets, xóa tài khoản) yêu cầu xác thực lại với Google trong vòng 5 phút.
-          </CardDescription>
+          <CardDescription>{tSec("reauthDesc")}</CardDescription>
         </CardHeader>
         <CardContent>
           <Button
@@ -257,26 +260,28 @@ export function SecuritySettingsClient({
             variant="secondary"
             disabled={busyAction}
             onClick={() => void handleRecentReauth()}
-            className="min-h-11 gap-2"
+            className="gap-2 rounded-full"
           >
             <RefreshCw className="size-4" aria-hidden="true" />
-            <span>Xác thực lại bằng Google</span>
+            <span>{tSec("reauthBtn")}</span>
           </Button>
         </CardContent>
       </Card>
 
       {/* Two-Factor Authentication */}
-      <Card className="border-border bg-card shadow-none">
-        <CardHeader>
+      <Card elevation="glass" className="rounded-3xl">
+        <CardHeader className="pb-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <CardTitle>Xác thực hai lớp (TOTP)</CardTitle>
+            <CardTitle className="text-base font-semibold">
+              {tSec("totpTitle")}
+            </CardTitle>
             <Badge variant={mfaRequired ? "default" : "secondary"}>
-              {mfaRequired ? `Đã bật (${currentAal.toUpperCase()})` : "Tùy chọn"}
+              {mfaRequired
+                ? tSec("totpEnabled", { aal: currentAal.toUpperCase() })
+                : tSec("totpOptional")}
             </Badge>
           </div>
-          <CardDescription>
-            Bảo vệ tài khoản bằng ứng dụng tạo mã 6 chữ số (Google Authenticator, 1Password, Authy).
-          </CardDescription>
+          <CardDescription>{tSec("totpDesc")}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {!mfaRequired && !enrollData && (
@@ -285,29 +290,29 @@ export function SecuritySettingsClient({
               variant="outline"
               disabled={busyAction}
               onClick={() => void handleStartMfaEnroll()}
-              className="min-h-11 w-fit gap-2 border-input bg-card"
+              className="w-fit gap-2 rounded-full"
             >
               <ShieldCheck className="size-4" aria-hidden="true" />
-              <span>Thiết lập ứng dụng xác thực TOTP</span>
+              <span>{tSec("setupTotp")}</span>
             </Button>
           )}
 
           {(enrollData || (mfaRequired && currentAal !== "aal2")) && (
             <form
               onSubmit={(e) => void handleVerifyTotpChallenge(e)}
-              className="flex max-w-md flex-col gap-4 rounded-xl border border-border bg-muted/40 p-4"
+              className="flex max-w-md flex-col gap-4 rounded-2xl border border-hairline bg-card/65 p-4"
             >
               {enrollData?.qrDataUrl && (
                 <div className="flex flex-col items-start gap-2">
                   <img
                     src={enrollData.qrDataUrl}
-                    alt="Mã QR thiết lập ứng dụng xác thực TOTP"
+                    alt="TOTP QR"
                     width={180}
                     height={180}
-                    className="rounded-xl border border-border bg-card p-2"
+                    className="rounded-2xl border border-hairline bg-white p-2"
                   />
                   <p className="text-xs text-muted-foreground">
-                    Mã thủ công: <code>{enrollData.secret}</code>
+                    Secret: <code className="font-code">{enrollData.secret}</code>
                   </p>
                 </div>
               )}
@@ -319,14 +324,13 @@ export function SecuritySettingsClient({
                     id="mfa-factor-id"
                     value={factorIdInput}
                     onChange={(e) => setFactorIdInput(e.target.value)}
-                    placeholder="Nhập Factor ID nếu được yêu cầu"
-                    className="min-h-11 text-base"
+                    placeholder="Factor ID"
                   />
                 </div>
               )}
 
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="totp-code">Mã 6 chữ số từ ứng dụng</Label>
+                <Label htmlFor="totp-code">{tSec("sixDigitCode")}</Label>
                 <Input
                   id="totp-code"
                   inputMode="numeric"
@@ -335,16 +339,16 @@ export function SecuritySettingsClient({
                   value={totpCode}
                   onChange={(e) => setTotpCode(e.target.value)}
                   placeholder="123456"
-                  className="money-tabular min-h-11 text-base"
+                  className="font-code"
                 />
               </div>
 
               <Button
                 type="submit"
                 disabled={busyAction || totpCode.trim().length < 6}
-                className="min-h-11 w-fit"
+                className="w-fit rounded-full"
               >
-                Xác minh mã TOTP
+                {tSec("verifyCode")}
               </Button>
             </form>
           )}
@@ -356,20 +360,21 @@ export function SecuritySettingsClient({
                 variant="outline"
                 disabled={busyAction}
                 onClick={() => void handleGenerateRecoveryCodes()}
-                className="min-h-11 w-fit gap-2 border-input bg-card"
+                className="w-fit gap-2 rounded-full"
               >
                 <KeyRound className="size-4" aria-hidden="true" />
-                <span>Tạo lại bộ mã khôi phục dùng 1 lần</span>
+                <span>{tSec("generateRecovery")}</span>
               </Button>
 
               {recoveryCodes && (
-                <div className="rounded-xl border border-warning-foreground/30 bg-warning p-4 text-sm text-warning-foreground">
-                  <p className="font-semibold">
-                    Lưu ngay các mã khôi phục này ở nơi an toàn (chỉ hiển thị một lần):
-                  </p>
-                  <ul className="mt-2 grid grid-cols-2 gap-2 font-mono text-xs">
+                <div className="rounded-2xl border border-warning-foreground/30 bg-warning p-4 text-sm text-warning-foreground">
+                  <p className="font-semibold">{tSec("recoveryWarning")}</p>
+                  <ul className="font-code mt-2 grid grid-cols-2 gap-2 text-xs">
                     {recoveryCodes.map((c) => (
-                      <li key={c} className="rounded bg-card px-2 py-1 text-foreground">
+                      <li
+                        key={c}
+                        className="rounded-lg bg-card px-2.5 py-1 text-foreground"
+                      >
                         {c}
                       </li>
                     ))}
@@ -382,12 +387,11 @@ export function SecuritySettingsClient({
       </Card>
 
       {/* Sessions & Danger Zone */}
-      <Card className="border-border bg-card shadow-none">
-        <CardHeader>
-          <CardTitle>Phiên hoạt động &amp; xóa tài khoản</CardTitle>
-          <CardDescription>
-            Thu hồi toàn bộ thiết bị đang đăng nhập hoặc xóa vĩnh viễn tài khoản Voyara.
-          </CardDescription>
+      <Card elevation="glass" className="rounded-3xl">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base font-semibold">
+            {tSec("sessionsTitle")}
+          </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-wrap items-center gap-3">
           <Button
@@ -395,10 +399,10 @@ export function SecuritySettingsClient({
             variant="outline"
             disabled={busyAction}
             onClick={() => void handleSignOutAll()}
-            className="min-h-11 gap-2 border-input bg-card"
+            className="gap-2 rounded-full"
           >
             <LogOut className="size-4" aria-hidden="true" />
-            <span>Đăng xuất khỏi mọi thiết bị</span>
+            <span>{tSec("signOutAll")}</span>
           </Button>
 
           <AlertDialog>
@@ -407,26 +411,26 @@ export function SecuritySettingsClient({
                 type="button"
                 variant="destructive"
                 disabled={busyAction}
-                className="min-h-11 gap-2"
+                className="gap-2 rounded-full"
               >
                 <Trash2 className="size-4" aria-hidden="true" />
-                <span>Xóa tài khoản</span>
+                <span>{tSec("deleteAccount")}</span>
               </Button>
             </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>Xác nhận xóa tài khoản Voyara?</AlertDialogTitle>
+                <AlertDialogTitle>{tSec("confirmDeleteTitle")}</AlertDialogTitle>
                 <AlertDialogDescription>
-                  Thao tác này không thể hoàn tác. Bạn cần chuyển quyền hoặc xóa các chuyến đi do bạn sở hữu trước; lịch sử chi tiêu trong các chuyến đi chung của người khác sẽ được giữ ẩn danh tên người chi để không làm lệch sổ cái.
+                  {tSec("confirmDeleteDesc")}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel className="min-h-11">Hủy</AlertDialogCancel>
+                <AlertDialogCancel>{tCommon("cancel")}</AlertDialogCancel>
                 <AlertDialogAction
+                  variant="destructive"
                   onClick={() => void handleDeleteAccount()}
-                  className="min-h-11 bg-destructive text-destructive-foreground hover:bg-destructive/90"
                 >
-                  Xóa vĩnh viễn
+                  {tSec("deleteForever")}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>

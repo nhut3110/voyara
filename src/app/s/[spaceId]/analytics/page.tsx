@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { getOptionalAuthenticatedSession } from "@/server/auth/session";
 import { getSpaceAnalyticsReport } from "@/server/analytics/service";
 import { AnalyticsClient } from "@/app/s/[spaceId]/analytics/analytics-client";
+import { getServerI18n } from "@/i18n/server";
 
 export default async function SpaceAnalyticsPage({
   params,
@@ -26,16 +27,13 @@ export default async function SpaceAnalyticsPage({
     notFound();
   }
 
+  const { t } = await getServerI18n("analytics");
+
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-[1.75rem] leading-9 font-semibold text-foreground">
-          Thống kê &amp; báo cáo
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Mọi biểu đồ đều có bảng dữ liệu truy cập tương đương và khớp 100% với danh sách khoản chi.
-        </p>
-      </div>
+    <div className="mx-auto flex max-w-4xl flex-col gap-4">
+      <h1 className="text-xl leading-7 font-bold tracking-tight text-foreground sm:text-2xl">
+        {t("title")}
+      </h1>
 
       <AnalyticsClient spaceId={spaceId} initialReport={initialReport} />
     </div>

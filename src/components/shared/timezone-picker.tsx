@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { SearchPicker } from "@/components/shared/search-picker";
+import { useAppLocale } from "@/i18n/client";
 import { COUNTRIES, TIMEZONES } from "@/lib/travel-options";
 
 export function TimezonePicker({
@@ -19,6 +20,9 @@ export function TimezonePicker({
   date?: string;
   disabled?: boolean;
 }) {
+  const locale = useAppLocale();
+  const isEn = locale === "en";
+
   const options = useMemo(
     () =>
       TIMEZONES.map((tz) => {
@@ -34,7 +38,7 @@ export function TimezonePicker({
               .find((p) => p.type === "timeZoneName")
               ?.value.replace("GMT", "UTC") || offset;
         } catch {
-          /* Keep the catalog fallback for browsers without shortOffset. */
+          /* Keep catalog fallback */
         }
         return {
           value: tz.id,
@@ -46,12 +50,13 @@ export function TimezonePicker({
             .join(" "),
         };
       }),
-    [date],
+    [date]
   );
+
   return (
     <SearchPicker
       id={id}
-      label="Múi giờ điểm đến"
+      label={isEn ? "Destination timezone" : "Múi giờ điểm đến"}
       icon="clock"
       value={value}
       options={
@@ -72,7 +77,9 @@ export function TimezonePicker({
       onChange={onChange}
       suggestions={[value, ...preferred]}
       disabled={disabled}
-      searchPlaceholder="Tìm thành phố hoặc múi giờ…"
+      searchPlaceholder={
+        isEn ? "Search city or timezone…" : "Tìm thành phố hoặc múi giờ…"
+      }
     />
   );
 }

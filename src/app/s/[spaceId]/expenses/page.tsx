@@ -6,6 +6,7 @@ import { getAuthorizedSpaceDetail } from "@/server/spaces/service";
 import { listExpensesForSpace } from "@/server/ledger/service";
 import { Button } from "@/components/ui/button";
 import { ExpensesListClient } from "@/app/s/[spaceId]/expenses/expenses-list-client";
+import { getServerI18n } from "@/i18n/server";
 import type { ExpenseStage } from "@/lib/money";
 
 export default async function SpaceExpensesPage({
@@ -59,26 +60,25 @@ export default async function SpaceExpensesPage({
     notFound();
   }
 
+  const { t } = await getServerI18n("expenses");
   const canWrite = space.role !== "viewer" && space.status === "active";
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[1.75rem] leading-9 font-semibold text-foreground">
-            Khoản chi
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Nhóm theo ngày thực chi tại múi giờ {space.timezone}. Tiền gốc đối soát:{" "}
-            <strong>{space.home_currency_code}</strong>.
-          </p>
-        </div>
+    <div className="mx-auto flex max-w-4xl flex-col gap-4">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-xl leading-7 font-bold tracking-tight text-foreground sm:text-2xl">
+          {t("title")}
+        </h1>
 
         {canWrite && (
-          <Button asChild className="min-h-11 gap-2 px-5">
+          <Button
+            asChild
+            size="sm"
+            className="hidden gap-1.5 rounded-full px-4 shadow-sm lg:inline-flex"
+          >
             <Link href={`/s/${encodeURIComponent(space.id)}/expenses/new`}>
               <Plus className="size-4" aria-hidden="true" />
-              <span>Thêm khoản chi</span>
+              <span>{t("addBtn")}</span>
             </Link>
           </Button>
         )}

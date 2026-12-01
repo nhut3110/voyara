@@ -17,7 +17,7 @@ const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      "fixed inset-0 z-50 bg-foreground/45 transition-opacity duration-[240ms] ease-[var(--ease-voyara)]",
+      "animate-fade-in fixed inset-0 z-50 bg-black/50 backdrop-blur-[3px]",
       className
     )}
     {...props}
@@ -34,17 +34,17 @@ const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        "fixed top-1/2 left-1/2 z-50 grid w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl border border-border bg-card p-5 md:p-6 text-card-foreground shadow-[var(--shadow-overlay)] max-h-[90dvh] overflow-y-auto",
+        "animate-pop-in fixed top-1/2 left-1/2 z-50 grid max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-3xl border border-hairline bg-popover p-5 md:p-6 text-popover-foreground shadow-[var(--glass-highlight),var(--shadow-overlay)]",
         className
       )}
       {...props}
     >
       {children}
       <DialogPrimitive.Close
-        aria-label="Đóng hộp thoại"
-        className="absolute top-3.5 right-3.5 inline-flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer"
+        aria-label="Close"
+        className="absolute top-3.5 right-3.5 inline-flex min-h-10 min-w-10 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground cursor-pointer"
       >
-        <X className="size-5" aria-hidden="true" />
+        <X className="size-4" aria-hidden="true" />
       </DialogPrimitive.Close>
     </DialogPrimitive.Content>
   </DialogPortal>
@@ -56,7 +56,7 @@ const DialogHeader = ({
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
-    className={cn("flex flex-col gap-1.5 pr-10 text-left", className)}
+    className={cn("flex flex-col gap-1 pr-10 text-left", className)}
     {...props}
   />
 );
@@ -82,7 +82,7 @@ const DialogTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
-    className={cn("text-lg leading-[26px] font-semibold", className)}
+    className={cn("text-lg leading-6 font-semibold tracking-tight", className)}
     {...props}
   />
 ));

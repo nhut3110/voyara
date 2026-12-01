@@ -75,3 +75,10 @@ The system SHALL use the user-supplied canonical Voyara SVG logo and PNG social 
 - **GIVEN** a space, expense or assistant route contains private tenant data
 - **WHEN** its metadata is rendered or inspected
 - **THEN** social fields remain generic Voyara branding without financial, member or private cover details and the route is excluded from public indexing
+# Welcome footer
+
+The public welcome page MUST end with a full-width illustrated CTA continuous with the footer.
+The illustration MUST sit below the CTA on mobile and beside it on desktop without obscuring
+copy or controls. Footer links MUST point to implemented routes or page sections. The footer
+MUST use the shared contrast-checked footer token pair in both themes, preserve 44px touch
+targets, and retain the existing theme/language controls without visible implementation badges.

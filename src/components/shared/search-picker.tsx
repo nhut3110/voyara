@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Check, ChevronDown, MapPin, Clock3, Plus } from "lucide-react";
+import { Check, ChevronDown, Clock3, MapPin, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -11,12 +11,13 @@ import {
 } from "@/components/ui/popover";
 import {
   Command,
-  CommandInput,
-  CommandList,
   CommandEmpty,
   CommandGroup,
+  CommandInput,
   CommandItem,
+  CommandList,
 } from "@/components/ui/command";
+import { useAppLocale } from "@/i18n/client";
 import { normalizeSearch } from "@/lib/travel-options";
 import { cn } from "@/lib/utils";
 
@@ -33,8 +34,8 @@ export function SearchPicker({
   value,
   options,
   onChange,
-  placeholder = "Chọn…",
-  searchPlaceholder = "Tìm kiếm…",
+  placeholder,
+  searchPlaceholder,
   suggestions = [],
   allowCustom = false,
   icon = "location",
@@ -52,6 +53,8 @@ export function SearchPicker({
   icon?: "location" | "clock";
   disabled?: boolean;
 }) {
+  const locale = useAppLocale();
+  const isEn = locale === "en";
   const [open, setOpen] = React.useState(false);
   const [search, setSearch] = React.useState("");
   const selected = options.find((o) => o.value === value);
@@ -64,6 +67,11 @@ export function SearchPicker({
     ...options.filter((o) => suggestions.includes(o.value)),
     ...options.filter((o) => !suggestions.includes(o.value)),
   ];
+
+  const effectivePlaceholder = placeholder ?? (isEn ? "Select…" : "Chọn…");
+  const effectiveSearchPlaceholder =
+    searchPlaceholder ?? (isEn ? "Search…" : "Tìm kiếm…");
+
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <Label htmlFor={id}>{label}</Label>
@@ -82,19 +90,19 @@ export function SearchPicker({
             role="combobox"
             aria-expanded={open}
             disabled={disabled}
-            className="relative h-12 w-full min-w-0 justify-start gap-2 border-input bg-card py-2.5 pr-11 pl-3.5 text-base font-normal"
+            className="relative h-11 w-full min-w-0 justify-start gap-2 rounded-xl pr-10 pl-3.5 text-base lg:text-sm font-normal"
           >
             <Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />
             <span
               className={cn(
                 "min-w-0 flex-1 truncate text-left",
-                !value && "text-muted-foreground",
+                !value && "text-muted-foreground"
               )}
             >
-              {selected?.label || value || placeholder}
+              {selected?.label || value || effectivePlaceholder}
             </span>
             <ChevronDown
-              className="pointer-events-none absolute top-1/2 right-3.5 size-5 shrink-0 -translate-y-1/2 text-muted-foreground"
+              className="pointer-events-none absolute top-1/2 right-3 size-4 shrink-0 -translate-y-1/2 text-muted-foreground"
               aria-hidden="true"
             />
           </Button>
@@ -102,9 +110,10 @@ export function SearchPicker({
         <PopoverContent
           align="start"
           collisionPadding={16}
-          className="w-[var(--radix-popover-trigger-width)] min-w-64 p-0"
+          className="liquid-glass w-[var(--radix-popover-trigger-width)] min-w-64 p-0"
         >
           <Command
+            className="bg-transparent"
             filter={(text, query) =>
               normalizeSearch(text).includes(normalizeSearch(query)) ? 1 : 0
             }
@@ -112,32 +121,44 @@ export function SearchPicker({
             <CommandInput
               value={search}
               onValueChange={setSearch}
-              placeholder={searchPlaceholder}
-              aria-label={searchPlaceholder}
+              placeholder={effectiveSearchPlaceholder}
+              aria-label={effectiveSearchPlaceholder}
             />
             <CommandList className="max-h-[min(20rem,var(--radix-popover-content-available-height))]">
-              <CommandEmpty>Không tìm thấy lựa chọn phù hợp.</CommandEmpty>
+              <CommandEmpty>
+                {isEn ? "No matching option." : "Không tìm thấy lựa chọn phù hợp."}
+              </CommandEmpty>
               {allowCustom &&
                 search.trim() &&
                 !options.some(
                   (o) =>
-                    normalizeSearch(o.label) === normalizeSearch(search.trim()),
+                    normalizeSearch(o.label) === normalizeSearch(search.trim())
                 ) && (
                   <CommandItem
                     value={search}
                     onSelect={() => pick(search.trim())}
                   >
                     <Plus className="size-4 text-primary" />
-                    <span>Dùng “{search.trim()}”</span>
+                    <span>
+                      {isEn
+                        ? `Use “${search.trim()}”`
+                        : `Dùng “${search.trim()}”`}
+                    </span>
                   </CommandItem>
                 )}
               <CommandGroup
                 heading={
                   search
-                    ? "Kết quả"
+                    ? isEn
+                      ? "Results"
+                      : "Kết quả"
                     : suggestions.length
-                      ? "Gợi ý & tất cả lựa chọn"
-                      : "Chọn từ danh sách"
+                      ? isEn
+                        ? "Suggested & all options"
+                        : "Gợi ý & tất cả lựa chọn"
+                      : isEn
+                        ? "Choose from list"
+                        : "Chọn từ danh sách"
                 }
               >
                 {ordered.map((option) => (

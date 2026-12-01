@@ -37,6 +37,8 @@ const CHART_PALETTE = designTokensJson.chart;
 
 /**
  * Deterministic chart color assignment from stable slug (never index-dependent after filter).
+ * Returns a theme-aware CSS color (`var(--chart-N)`) so the same series keeps its hue
+ * identity in both light and dark mode.
  */
 export function getStableChartColorForSlug(slug: string, fallbackIndex = 0): string {
   let hash = 2166136261;
@@ -45,5 +47,7 @@ export function getStableChartColorForSlug(slug: string, fallbackIndex = 0): str
     hash = Math.imul(hash, 16777619);
   }
   const idx = Math.abs(hash + fallbackIndex * 0) % CHART_PALETTE.length;
-  return CHART_PALETTE[idx] ?? CHART_PALETTE[0]!;
+  return `var(--chart-${idx + 1})`;
 }
+
+export const CHART_REST_COLOR = `var(--chart-${CHART_PALETTE.length})`;

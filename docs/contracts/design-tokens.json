@@ -1,7 +1,7 @@
 {
-  "version": "1.2.0",
-  "status": "specification-not-runtime",
-  "theme": "light",
+  "version": "2.0.0",
+  "status": "implemented-runtime",
+  "theme": "light+dark+system",
   "foundation": {
     "library": "shadcn/ui",
     "style": "new-york",
@@ -10,46 +10,49 @@
     "baseColor": "neutral"
   },
   "colors": {
-    "background": "#F7F5EF",
-    "foreground": "#182E35",
+    "background": "#F2F5F8",
+    "foreground": "#0B1520",
     "card": "#FFFFFF",
-    "card-foreground": "#182E35",
+    "card-foreground": "#0B1520",
     "popover": "#FFFFFF",
-    "popover-foreground": "#182E35",
-    "primary": "#176B63",
+    "popover-foreground": "#0B1520",
+    "primary": "#0B5D6B",
     "primary-foreground": "#FFFFFF",
-    "primary-hover": "#12594F",
-    "primary-active": "#0F4942",
-    "secondary": "#E7EEEA",
-    "secondary-foreground": "#24483F",
-    "muted": "#EEEDE6",
-    "muted-foreground": "#56645F",
-    "accent": "#F4E6DD",
-    "accent-foreground": "#8A402B",
-    "destructive": "#B42318",
+    "primary-hover": "#094E5A",
+    "primary-active": "#073F49",
+    "secondary": "#E6EEF4",
+    "secondary-foreground": "#103747",
+    "muted": "#E9EEF3",
+    "muted-foreground": "#3B4C5E",
+    "accent": "#E4F5EC",
+    "accent-foreground": "#0F5C38",
+    "destructive": "#C81E32",
     "destructive-foreground": "#FFFFFF",
-    "success": "#E7F3EB",
-    "success-foreground": "#22643D",
-    "warning": "#FFF2D6",
-    "warning-foreground": "#805500",
-    "info": "#EAF1FA",
-    "info-foreground": "#28588D",
-    "border": "#D9DFD8",
-    "input": "#7A8981",
-    "ring": "#176B63"
+    "success": "#E4F5EC",
+    "success-foreground": "#166534",
+    "warning": "#FFF4D6",
+    "warning-foreground": "#7A4F00",
+    "info": "#E6F0FB",
+    "info-foreground": "#1F4F86",
+    "border": "#DCE4EC",
+    "input": "#7A8B9C",
+    "ring": "#0B5D6B",
+    "footer": "#093D50",
+    "footer-foreground": "#F1F5F9"
   },
   "chart": [
-    "#176B63",
-    "#28588D",
-    "#8A402B",
-    "#71528B",
-    "#22643D",
-    "#805500",
-    "#9F4567",
-    "#56645F"
+    "#0B5D6B",
+    "#2563EB",
+    "#C2410C",
+    "#7C3AED",
+    "#15803D",
+    "#A16207",
+    "#BE185D",
+    "#475569"
   ],
   "font": {
-    "family": "Be Vietnam Pro",
+    "family": "Geist",
+    "mono": "Geist Mono",
     "fallback": "system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
     "weights": [
       400,
@@ -161,21 +164,21 @@
     "pagePaddingDesktop": 32,
     "touchTargetMin": 44,
     "mobileInputFontMin": 16,
-    "controlHeight": 48,
+    "controlHeight": 44,
     "primaryControlHeight": 48,
     "textareaMinHeight": 96,
     "bottomNavMinHeight": 64
   },
   "radiusPx": {
-    "base": 10,
-    "control": 10,
-    "card": 16,
-    "overlay": 20,
+    "base": 12,
+    "control": 12,
+    "card": 20,
+    "overlay": 24,
     "pill": 9999
   },
   "shadow": {
-    "card": "0 2px 8px rgb(24 46 53 / 0.05)",
-    "overlay": "0 8px 28px rgb(24 46 53 / 0.12)"
+    "card": "0 1px 2px rgb(11 21 32 / 0.04), 0 8px 24px -12px rgb(11 21 32 / 0.10)",
+    "overlay": "0 24px 48px -16px rgb(11 21 32 / 0.22)"
   },
   "focus": {
     "widthPx": 2,
@@ -183,10 +186,12 @@
   },
   "motion": {
     "feedbackMs": 120,
-    "standardMs": 180,
-    "overlayMs": 240,
-    "easing": "cubic-bezier(0.2, 0, 0, 1)",
-    "reducedMotion": "remove transforms and shimmer"
+    "standardMs": 200,
+    "overlayMs": 280,
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+    "engine": "CSS transforms/opacity + GSAP for composed entrances; View Transitions for routes",
+    "reducedMotion": "remove transforms, shimmer and view transitions",
+    "reducedTransparency": "glass surfaces fall back to solid card"
   },
   "zIndex": {
     "base": 0,
@@ -271,6 +276,11 @@
       "foreground": "ring",
       "background": "card",
       "minimum": 3
+    },
+    {
+      "foreground": "footer-foreground",
+      "background": "footer",
+      "minimum": 4.5
     }
   ],
   "brand": {
@@ -279,5 +289,51 @@
     "orange": "#F58220",
     "usage": "User-supplied logo identity; use semantic color pairs for interactive UI.",
     "assets_contract": "docs/contracts/brand-assets.json"
-  }
+  },
+  "aesthetic": "spatial-frosted-bento",
+  "colorsDark": {
+    "background": "#080C12",
+    "foreground": "#F1F5F9",
+    "card": "#111823",
+    "card-foreground": "#F1F5F9",
+    "popover": "#151E2C",
+    "popover-foreground": "#F1F5F9",
+    "primary": "#2DD4BF",
+    "primary-foreground": "#04201D",
+    "primary-hover": "#5EEAD4",
+    "primary-active": "#14B8A6",
+    "secondary": "#1A2433",
+    "secondary-foreground": "#E2E8F0",
+    "muted": "#161F2C",
+    "muted-foreground": "#B8C5D6",
+    "accent": "#12302B",
+    "accent-foreground": "#6EE7B7",
+    "destructive": "#E11D48",
+    "destructive-foreground": "#FFFFFF",
+    "success": "#0F2A1E",
+    "success-foreground": "#6EE7A0",
+    "warning": "#2B2008",
+    "warning-foreground": "#FCD34D",
+    "info": "#0F2238",
+    "info-foreground": "#93C5FD",
+    "border": "#1F2A3A",
+    "input": "#64748B",
+    "ring": "#2DD4BF",
+    "footer": "#093D50",
+    "footer-foreground": "#F1F5F9"
+  },
+  "chartDark": [
+    "#2DD4BF",
+    "#60A5FA",
+    "#FB923C",
+    "#A78BFA",
+    "#4ADE80",
+    "#FACC15",
+    "#F472B6",
+    "#94A3B8"
+  ],
+  "contrastThemes": [
+    "colors",
+    "colorsDark"
+  ]
 }

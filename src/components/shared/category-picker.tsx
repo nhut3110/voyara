@@ -20,19 +20,30 @@ import {
 import { CategoryIcon } from "@/components/shared/category-icon";
 import {
   CATEGORIES,
-  CATEGORY_GROUP_LABELS_VI,
   getCategoryBySlug,
+  getCategoryGroupLabel,
+  getCategoryLabel,
   PRIORITY_CATEGORY_SLUGS,
 } from "@/lib/catalogs";
+import { useAppLocale, useAppTranslations } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 
-const QUICK_LABELS: Record<string, string> = {
+const SHORT_CHIP_LABELS_VI: Record<string, string> = {
   restaurants: "Ăn uống",
   cafes: "Cà phê",
   taxis: "Taxi",
   metro: "Tàu điện",
-  hotels: "Lưu trú",
+  hotels: "Khách sạn",
   attractions: "Tham quan",
+};
+
+const SHORT_CHIP_LABELS_EN: Record<string, string> = {
+  restaurants: "Dining",
+  cafes: "Coffee",
+  taxis: "Taxi",
+  metro: "Metro",
+  hotels: "Hotel",
+  attractions: "Sights",
 };
 
 interface CategoryPickerProps {
@@ -53,7 +64,13 @@ export function CategoryPicker({
   className,
 }: CategoryPickerProps) {
   const [open, setOpen] = React.useState(false);
+  const locale = useAppLocale();
+  const t = useAppTranslations("expenses");
+  const tCommon = useAppTranslations("common");
   const selected = getCategoryBySlug(value);
+  const isPrioritySelected = (
+    PRIORITY_CATEGORY_SLUGS as readonly string[]
+  ).includes(value);
 
   const grouped = React.useMemo(() => {
     const map = new Map<string, (typeof CATEGORIES)[number][]>();
@@ -71,15 +88,89 @@ export function CategoryPicker({
     onPickedFocusAmount?.();
   };
 
+  const shortMap =
+    locale === "en" ? SHORT_CHIP_LABELS_EN : SHORT_CHIP_LABELS_VI;
+
   return (
-    <div className={cn("flex flex-col gap-2.5", className)}>
-      <Label htmlFor={id} className="text-sm font-medium text-foreground">
-        Danh mục chi tiêu
-      </Label>
+    <div className={cn("flex flex-col gap-2", className)}>
+      <div className="flex items-center justify-between gap-2">
+        <Label htmlFor={id} className="text-sm font-medium text-foreground">
+          {t("categoryLabel")}
+        </Label>
+
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverTrigger asChild>
+            <Button
+              id={id}
+              type="button"
+              variant={isPrioritySelected ? "ghost" : "secondary"}
+              role="combobox"
+              aria-expanded={open}
+              disabled={disabled}
+              size="sm"
+              className="gap-1.5 rounded-full px-3 text-xs font-medium text-primary"
+            >
+              {!isPrioritySelected && selected && (
+                <CategoryIcon
+                  categorySlug={selected.slug}
+                  size="sm"
+                  className="size-5"
+                />
+              )}
+              <span className="max-w-[10rem] truncate">
+                {!isPrioritySelected && selected
+                  ? getCategoryLabel(selected, locale)
+                  : t("allCategoriesTrigger", { count: CATEGORIES.length })}
+              </span>
+              <ChevronsUpDown className="size-3.5 shrink-0" aria-hidden="true" />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent
+            align="end"
+            className="liquid-glass w-[min(22rem,calc(100vw-2rem))] p-0"
+          >
+            <Command className="bg-transparent">
+              <CommandInput placeholder={`${tCommon("search")}…`} />
+              <CommandList>
+                <CommandEmpty>—</CommandEmpty>
+                {grouped.map(([groupKey, items]) => (
+                  <CommandGroup
+                    key={groupKey}
+                    heading={getCategoryGroupLabel(groupKey, locale)}
+                  >
+                    {items.map((cat) => {
+                      const isSelected = cat.slug === value;
+                      return (
+                        <CommandItem
+                          key={cat.slug}
+                          value={`${cat.label_vi} ${cat.label_en} ${cat.aliases.join(" ")}`}
+                          onSelect={() => handleSelect(cat.slug)}
+                        >
+                          <CategoryIcon categorySlug={cat.slug} size="sm" />
+                          <span className="flex-1 truncate font-medium text-foreground">
+                            {getCategoryLabel(cat, locale)}
+                          </span>
+                          <Check
+                            className={cn(
+                              "size-4 shrink-0 text-primary",
+                              isSelected ? "opacity-100" : "opacity-0"
+                            )}
+                            aria-hidden="true"
+                          />
+                        </CommandItem>
+                      );
+                    })}
+                  </CommandGroup>
+                ))}
+              </CommandList>
+            </Command>
+          </PopoverContent>
+        </Popover>
+      </div>
 
       <div
         role="group"
-        aria-label="Danh mục phổ biến"
+        aria-label={t("categoryLabel")}
         className="grid grid-cols-3 gap-2"
       >
         {PRIORITY_CATEGORY_SLUGS.map((slug) => {
@@ -95,93 +186,24 @@ export function CategoryPicker({
               aria-pressed={active}
               onClick={() => handleSelect(slug)}
               className={cn(
-                "h-auto min-h-20 min-w-0 flex-col justify-center gap-2 rounded-xl px-2 py-3 text-xs",
-                !active &&
-                  "border-border bg-card text-foreground hover:border-primary/40 hover:bg-secondary",
+                "min-h-13 justify-start gap-2.5 rounded-2xl px-3 py-2 text-left text-sm font-medium",
+                active
+                  ? "ring-2 ring-primary/40 shadow-sm"
+                  : "border-border bg-card/90 text-foreground hover:bg-secondary/65"
               )}
             >
               <CategoryIcon
                 categorySlug={slug}
                 size="sm"
-                className={cn(
-                  "size-7",
-                  active && "bg-primary-foreground/20 text-primary-foreground",
-                )}
+                className="size-8 shrink-0"
               />
-              <span className="max-w-full whitespace-normal text-center">
-                {QUICK_LABELS[slug] || cat.label_vi}
+              <span className="truncate">
+                {shortMap[slug] ?? getCategoryLabel(cat, locale)}
               </span>
             </Button>
           );
         })}
       </div>
-
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <Button
-            id={id}
-            type="button"
-            variant="outline"
-            role="combobox"
-            aria-expanded={open}
-            disabled={disabled}
-            className="min-h-11 w-full justify-between border-input bg-card px-3.5 text-base font-normal text-foreground"
-          >
-            <span className="flex items-center gap-2.5 truncate">
-              {selected && (
-                <CategoryIcon categorySlug={selected.slug} size="sm" />
-              )}
-              <span className="truncate font-medium">
-                {selected ? selected.label_vi : "Tất cả danh mục"}
-              </span>
-            </span>
-            <ChevronsUpDown
-              className="ml-2 size-4 shrink-0 text-muted-foreground"
-              aria-hidden="true"
-            />
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent
-          align="start"
-          className="w-[min(24rem,calc(100vw-2rem))] p-0"
-        >
-          <Command>
-            <CommandInput placeholder="Tìm danh mục (lẩu, tàu điện, khách sạn, visa...)" />
-            <CommandList>
-              <CommandEmpty>Không tìm thấy danh mục phù hợp.</CommandEmpty>
-              {grouped.map(([groupKey, items]) => (
-                <CommandGroup
-                  key={groupKey}
-                  heading={CATEGORY_GROUP_LABELS_VI[groupKey] ?? groupKey}
-                >
-                  {items.map((cat) => {
-                    const isSelected = cat.slug === value;
-                    return (
-                      <CommandItem
-                        key={cat.slug}
-                        value={`${cat.label_vi} ${cat.label_en} ${cat.aliases.join(" ")}`}
-                        onSelect={() => handleSelect(cat.slug)}
-                      >
-                        <CategoryIcon categorySlug={cat.slug} size="sm" />
-                        <span className="flex-1 truncate font-medium text-foreground">
-                          {cat.label_vi}
-                        </span>
-                        <Check
-                          className={cn(
-                            "size-4 shrink-0 text-primary",
-                            isSelected ? "opacity-100" : "opacity-0",
-                          )}
-                          aria-hidden="true"
-                        />
-                      </CommandItem>
-                    );
-                  })}
-                </CommandGroup>
-              ))}
-            </CommandList>
-          </Command>
-        </PopoverContent>
-      </Popover>
     </div>
   );
 }

@@ -1,5 +1,8 @@
 import type { NextConfig } from "next";
+import createNextIntlPlugin from "next-intl/plugin";
 import { realtimeConnectSources } from "./src/lib/realtime-origin";
+
+const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
 const securityHeaders = [
   {
@@ -28,7 +31,6 @@ const securityHeaders = [
       "default-src 'self'",
       [
         "script-src 'self' 'unsafe-inline'",
-        // React development diagnostics need eval; production keeps it blocked.
         ...(process.env.NODE_ENV === "development" ? ["'unsafe-eval'"] : []),
         "https://challenges.cloudflare.com https://apis.google.com",
       ].join(" "),
@@ -37,6 +39,8 @@ const securityHeaders = [
       "font-src 'self'",
       `connect-src 'self' https://challenges.cloudflare.com https://www.googleapis.com https://content.googleapis.com ${realtimeConnectSources(process.env.SUPABASE_URL).join(" ")}`,
       "frame-src https://challenges.cloudflare.com https://docs.google.com",
+      "worker-src 'self'",
+      "manifest-src 'self'",
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self' https://accounts.google.com",
@@ -68,8 +72,15 @@ const nextConfig: NextConfig = {
           { key: "Cache-Control", value: "private, no-store" },
         ],
       },
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+        ],
+      },
     ];
   },
 };
 
-export default nextConfig;
+export default withNextIntl(nextConfig);

@@ -27,3 +27,23 @@ Nguồn: [Supabase Google](https://supabase.com/docs/guides/auth/social-login/au
 ### Trạng thái Google Cloud được kiểm chứng 2026-11-30
 
 Voyara audience hiện External / In production. Local Google login đã thành công cho cả owner và partner tại localhost3100 sau khi thêm exact Supabase redirect allowlist. Chỉ Google login; không bật credential/SMTP.
+
+### OAuth branding review — 2026-12-01
+
+The current Google adapter authorizes through the Supabase project endpoint. Google therefore
+shows the Supabase callback host on its account chooser. The host/project reference is public
+OAuth routing information, not an exposed secret; nevertheless it is a branding/trust issue.
+Changing the app-side redirect URL or concealing the first redirect does not change Google's
+actual callback destination.
+
+Official reference checked live: https://supabase.com/docs/guides/platform/custom-domains .
+Custom domains require a paid Supabase plan and paid add-on, plus a domain/subdomain the owner
+controls. Update Google redirect allowlists before activation. No domain or paid add-on was
+provisioned during this UI change.
+
+An alternative that can retain Supabase Free is direct Google authorization through the app,
+followed by server-side Supabase ID-token sign-in. This is a separate auth-adapter change, not
+implemented by the sign-in redesign. It must preserve one-use state/browser correlation,
+nonce, authorization-code PKCE, server-only token exchange, verified issuer/audience/expiry,
+canonical Supabase user identity, reauth identity binding, MFA/session policies and CSRF.
+Google's exact app callback and supported client audiences must be configured before rollout.

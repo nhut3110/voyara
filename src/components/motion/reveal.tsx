@@ -6,7 +6,10 @@ import { useGSAP } from "@gsap/react";
 
 gsap.registerPlugin(useGSAP);
 
-/** Composed page entrances only. Content remains visible without JavaScript. */
+/**
+ * GPU-friendly composed page/section entrance.
+ * Automatically shortens on low-power devices (`data-perf="lite"`) and skips under `prefers-reduced-motion`.
+ */
 export function Reveal({
   children,
   className,
@@ -19,20 +22,23 @@ export function Reveal({
     () => {
       const media = gsap.matchMedia();
       media.add("(prefers-reduced-motion: no-preference)", () => {
+        const isLite = document.documentElement.dataset.perf === "lite";
         const parts = root.current?.querySelectorAll("[data-reveal]");
-        if (parts?.length)
+        if (parts?.length) {
           gsap.from(parts, {
-            y: 8,
+            y: isLite ? 4 : 10,
             opacity: 0,
-            duration: 0.24,
-            stagger: 0.045,
-            ease: "power2.out",
-            clearProps: "transform,opacity",
+            duration: isLite ? 0.16 : 0.32,
+            stagger: isLite ? 0.02 : 0.05,
+            ease: "power3.out",
+            force3D: true,
+            clearProps: "transform,opacity,willChange",
           });
+        }
       });
       return () => media.revert();
     },
-    { scope: root },
+    { scope: root }
   );
   return (
     <div ref={root} className={className}>

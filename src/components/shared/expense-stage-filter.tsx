@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Badge } from "@/components/ui/badge";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { useAppTranslations } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 import type { ExpenseStage } from "@/lib/money";
 
@@ -25,25 +26,48 @@ export function ExpenseStageFilter({
   onChange,
   className,
 }: ExpenseStageFilterProps) {
+  const t = useAppTranslations("common");
+
+  const items: Array<{ val: StageFilterValue; label: string }> = [
+    { val: "all", label: t("stageAll") },
+    { val: "preparation", label: t("stagePrep") },
+    { val: "during_trip", label: t("stageDuring") },
+    { val: "after_trip", label: t("stageAfter") },
+  ];
+
   return (
-    <ToggleGroup
-      type="single"
-      value={value}
-      onValueChange={(next) => {
-        if (next) onChange(next as StageFilterValue);
-      }}
-      aria-label="Lọc khoản chi theo giai đoạn chuyến đi"
-      className={cn("grid w-full grid-cols-4 gap-1 sm:inline-flex sm:w-auto", className)}
-    >
-      <ToggleGroupItem className="min-w-0 px-1 text-xs sm:px-3.5 sm:text-sm" value="all">Tất cả</ToggleGroupItem>
-      <ToggleGroupItem className="min-w-0 px-1 text-xs sm:px-3.5 sm:text-sm" value="preparation">Chuẩn bị</ToggleGroupItem>
-      <ToggleGroupItem className="min-w-0 px-1 text-xs sm:px-3.5 sm:text-sm" value="during_trip" aria-label="Trong chuyến đi"><span className="sm:hidden">Trong chuyến</span><span className="hidden sm:inline">Trong chuyến đi</span></ToggleGroupItem>
-      <ToggleGroupItem className="min-w-0 px-1 text-xs sm:px-3.5 sm:text-sm" value="after_trip" aria-label="Sau chuyến đi"><span className="sm:hidden">Sau chuyến</span><span className="hidden sm:inline">Sau chuyến đi</span></ToggleGroupItem>
-    </ToggleGroup>
+    <div className={cn("no-scrollbar -mx-1 overflow-x-auto px-1", className)}>
+      <ToggleGroup
+        type="single"
+        value={value}
+        onValueChange={(next) => {
+          if (next) onChange(next as StageFilterValue);
+        }}
+        aria-label={t("filter")}
+        className="liquid-card inline-flex w-max flex-nowrap gap-1 rounded-full p-1"
+      >
+        {items.map((item) => (
+          <ToggleGroupItem
+            key={item.val}
+            value={item.val}
+            className="min-h-9 shrink-0 whitespace-nowrap rounded-full px-3.5 text-xs sm:text-sm font-medium transition-all duration-150 data-[state=on]:liquid-pill data-[state=on]:text-foreground data-[state=on]:font-semibold"
+          >
+            {item.label}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+    </div>
   );
 }
 
 export function ExpenseStageBadge({ stage }: { stage: ExpenseStage }) {
+  const t = useAppTranslations("common");
+  const label =
+    stage === "preparation"
+      ? t("stagePrep")
+      : stage === "after_trip"
+        ? t("stageAfter")
+        : t("stageDuring");
   const tone =
     stage === "preparation"
       ? "bg-info text-info-foreground"
@@ -52,8 +76,8 @@ export function ExpenseStageBadge({ stage }: { stage: ExpenseStage }) {
         : "bg-secondary text-secondary-foreground";
 
   return (
-    <Badge variant="secondary" className={tone}>
-      {EXPENSE_STAGE_LABELS_VI[stage]}
+    <Badge variant="secondary" className={cn("whitespace-nowrap", tone)}>
+      {label}
     </Badge>
   );
 }

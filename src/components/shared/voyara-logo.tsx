@@ -52,7 +52,7 @@ export function VoyaraLogo({
     return (
       <Link
         href={href}
-        aria-label={showWordmark ? undefined : "Voyara — Trang chủ"}
+        aria-label={showWordmark ? undefined : "Voyara"}
         className="inline-flex min-h-11 items-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         {inner}

@@ -4,10 +4,13 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useAppLocale } from "@/i18n/client";
 import { apiFetch } from "@/lib/api-client";
 
 export function SignOutButtonClient() {
   const router = useRouter();
+  const locale = useAppLocale();
+  const isEn = locale === "en";
   const [loading, setLoading] = React.useState(false);
 
   const handleSignOut = async () => {
@@ -27,10 +30,12 @@ export function SignOutButtonClient() {
       size="sm"
       disabled={loading}
       onClick={() => void handleSignOut()}
-      className="min-h-11 gap-1.5 border-input bg-card"
+      className="gap-1.5 rounded-full"
     >
       <LogOut className="size-4" aria-hidden="true" />
-      <span>Đăng xuất</span>
+      <span className="hidden sm:inline">
+        {isEn ? "Sign out" : "Đăng xuất"}
+      </span>
     </Button>
   );
 }

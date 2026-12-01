@@ -2,9 +2,11 @@
 
 import * as React from "react";
 import { WifiOff } from "lucide-react";
+import { useAppTranslations } from "@/i18n/client";
 
 export function OfflineBanner() {
   const [offline, setOffline] = React.useState(false);
+  const t = useAppTranslations("common");
 
   React.useEffect(() => {
     const sync = () => setOffline(!navigator.onLine);
@@ -23,12 +25,10 @@ export function OfflineBanner() {
     <div
       role="status"
       aria-live="polite"
-      className="sticky top-0 z-50 flex items-center justify-center gap-2 border-b border-border bg-warning px-4 py-2.5 text-sm font-medium text-warning-foreground"
+      className="sticky top-0 z-50 flex items-center justify-center gap-2 border-b border-warning-foreground/20 bg-warning/95 px-4 py-2 text-xs sm:text-sm font-medium text-warning-foreground backdrop-blur-md"
     >
       <WifiOff className="size-4 shrink-0" aria-hidden="true" />
-      <span>
-        Đang offline — Dữ liệu đang nhập chỉ giữ tạm trong tab này và không tự động đồng bộ.
-      </span>
+      <span>{t("offlineBanner")}</span>
     </div>
   );
 }
