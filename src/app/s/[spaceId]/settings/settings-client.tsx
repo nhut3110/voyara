@@ -100,9 +100,11 @@ interface OwnerAiSettingsPayload {
   base_url: string | null;
   selected_model_id: string | null;
   allow_editors: boolean;
+  allow_viewers: boolean;
   auto_execute: boolean;
   quota_enabled: boolean;
-  quota_daily_tokens: number;
+  quota_daily_tokens: number | null;
+  quota_daily_turns: number | null;
   daily_turn_limit: number;
   key_present: boolean;
   version: number;
@@ -220,14 +222,15 @@ export function SpaceSettingsClient({
     initialAiSettings?.auto_execute ?? false,
   );
   const [autoBusy, setAutoBusy] = React.useState(false);
+  const [allowViewers, setAllowViewers] = React.useState(Boolean(initialAiSettings?.allow_viewers));
   const [quotaEnabled, setQuotaEnabled] = React.useState(
     initialAiSettings?.quota_enabled ?? false,
   );
   const [quotaTurns, setQuotaTurns] = React.useState(
-    String(initialAiSettings?.daily_turn_limit ?? 100),
+    initialAiSettings?.quota_daily_turns == null ? "" : String(initialAiSettings.quota_daily_turns),
   );
   const [quotaTokens, setQuotaTokens] = React.useState(
-    String(initialAiSettings?.quota_daily_tokens ?? 100000),
+    initialAiSettings?.quota_daily_tokens == null ? "" : String(initialAiSettings.quota_daily_tokens),
   );
   const [quotaBusy, setQuotaBusy] = React.useState(false);
   const [aiBusy, setAiBusy] = React.useState(false);
@@ -406,6 +409,7 @@ export function SpaceSettingsClient({
             profile_id: initialAiSettings.active_profile_id,
             expected_version: initialAiSettings.version,
             allow_editors: allowEditors,
+            allow_viewers: allowViewers,
           },
         });
         toast.success(isEn ? "Saved AI settings" : "Đã lưu cấu hình AI");
@@ -434,6 +438,7 @@ export function SpaceSettingsClient({
               model_id: selectedModel,
               proof_id: proofId,
               allow_editors: allowEditors,
+            allow_viewers: allowViewers,
               expected_version: initialAiSettings.version,
             },
           },
@@ -451,6 +456,7 @@ export function SpaceSettingsClient({
             body: {
               mode: aiMode,
               allow_editors: allowEditors,
+            allow_viewers: allowViewers,
               expected_version: initialAiSettings.version,
             },
           },
@@ -988,7 +994,7 @@ export function SpaceSettingsClient({
                     try {
                       await apiFetch(
                         `/api/v1/spaces/${encodeURIComponent(space.id)}/ai/auto-execute`,
-                        { method: "PUT", body: { enabled } },
+                        { method: "PUT", body: { enabled, expected_version: initialAiSettings.version } },
                       );
                       setAutoExecute(enabled);
                       toast.success(
@@ -1019,8 +1025,8 @@ export function SpaceSettingsClient({
                 summary={
                   quotaEnabled
                     ? isEn
-                      ? `${quotaTurns} turns · ${quotaTokens} tokens`
-                      : `${quotaTurns} lượt · ${quotaTokens} token`
+                      ? `${quotaTurns || "∞"} turns · ${quotaTokens || "∞"} tokens`
+                      : `${quotaTurns || "∞"} lượt · ${quotaTokens || "∞"} token`
                     : isEn
                       ? "Unlimited"
                       : "Không giới hạn"
@@ -1050,7 +1056,8 @@ export function SpaceSettingsClient({
                         id="quota-turns"
                         type="number"
                         min={1}
-                        max={100}
+                        max={100000}
+                        placeholder={isEn ? "Unlimited" : "Không giới hạn"}
                         value={quotaTurns}
                         onChange={(e) => setQuotaTurns(e.target.value)}
                         className="min-h-11 text-base"
@@ -1063,8 +1070,9 @@ export function SpaceSettingsClient({
                       <Input
                         id="quota-tokens"
                         type="number"
-                        min={4000}
+                        min={1}
                         max={5000000}
+                        placeholder={isEn ? "Unlimited" : "Không giới hạn"}
                         value={quotaTokens}
                         onChange={(e) => setQuotaTokens(e.target.value)}
                         className="min-h-11 text-base"
@@ -1072,10 +1080,11 @@ export function SpaceSettingsClient({
                     </div>
                   </div>
                 )}
+                <p className="text-xs text-muted-foreground">{isEn ? "Leave a field empty for no limit. Resets at midnight in the trip timezone." : "Để trống mục không cần giới hạn. Đặt lại lúc 0h theo múi giờ chuyến đi."}</p>
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={quotaBusy || space.status !== "active"}
+                  disabled={quotaBusy || space.status !== "active" || (quotaEnabled && !quotaTurns.trim() && !quotaTokens.trim())}
                   onClick={async () => {
                     setQuotaBusy(true);
                     try {
@@ -1085,8 +1094,9 @@ export function SpaceSettingsClient({
                           method: "PUT",
                           body: {
                             enabled: quotaEnabled,
-                            daily_turn_limit: Number(quotaTurns),
-                            daily_tokens: Number(quotaTokens),
+                            daily_turn_limit: quotaTurns.trim() ? Number(quotaTurns) : null,
+                            daily_tokens: quotaTokens.trim() ? Number(quotaTokens) : null,
+                            expected_version: initialAiSettings.version,
                           },
                         },
                       );
@@ -1189,6 +1199,7 @@ export function SpaceSettingsClient({
                                   profile_id: profile.id,
                                   expected_version: initialAiSettings.version,
                                   allow_editors: allowEditors,
+            allow_viewers: allowViewers,
                                 },
                               },
                             );
@@ -1247,6 +1258,7 @@ export function SpaceSettingsClient({
                                         expected_version:
                                           initialAiSettings.version,
                                         allow_editors: allowEditors,
+            allow_viewers: allowViewers,
                                       },
                                     },
                                   );
@@ -1413,6 +1425,10 @@ export function SpaceSettingsClient({
                 />
               </div>
 
+              <div className="flex items-center justify-between gap-4 rounded-2xl border border-border px-4 py-3">
+                <div><Label htmlFor="allow-viewers-switch">{isEn ? "Allow Viewers to use read-only AI" : "Cho phép Viewer dùng AI chỉ đọc"}</Label><p className="text-xs text-muted-foreground">{isEn ? "Can ask about expenses; cannot create, edit or delete." : "Được hỏi về chi tiêu; không được thêm, sửa hay xóa."}</p></div>
+                <Switch id="allow-viewers-switch" checked={allowViewers} onCheckedChange={setAllowViewers} />
+              </div>
               <AlertDialog>
                 <AlertDialogTrigger asChild><Button type="button" disabled={aiBusy} className="h-12 w-full rounded-full px-6 sm:w-fit">{isEn ? "Save AI settings" : "Lưu cấu hình AI"}</Button></AlertDialogTrigger>
                 <AlertDialogContent><AlertDialogHeader>

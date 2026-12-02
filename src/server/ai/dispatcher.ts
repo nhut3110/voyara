@@ -1,3 +1,4 @@
+import { READ_ONLY_AI_TOOL_NAMES } from "./tool-validator";
 import "server-only";
 import { CATEGORIES } from "@/lib/catalogs";
 import { parseMajorInputToMinor, resolveExpenseConversion, type ExpenseStage } from "@/lib/money";
@@ -62,7 +63,7 @@ export async function dispatchBoundAiTool(
       spaceId: ctx.spaceId,
     });
 
-    if (space.role === "viewer") {
+    if (space.role === "viewer" && !READ_ONLY_AI_TOOL_NAMES.has(toolName)) {
       return {
         ok: false,
         error: {

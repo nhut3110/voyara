@@ -1,3 +1,4 @@
+import { sensitiveVariants } from "./sensitive-values";
 import { getCategoryBySlug, getCurrencyByCode } from "@/lib/catalogs";
 import {
   parseMajorInputToMinor,
@@ -30,7 +31,7 @@ export function sanitizeProviderTextOutput(
   activeSecrets: readonly string[] = []
 ): string {
   let out = text;
-  for (const sec of activeSecrets) {
+  for (const sec of sensitiveVariants(activeSecrets)) {
     if (sec && sec.length >= 6) {
       out = out.replaceAll(sec, "[REDACTED]");
     }

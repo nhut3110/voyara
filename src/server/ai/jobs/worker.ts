@@ -78,19 +78,22 @@ export async function recoverExpiredJobs() {
     );
     for (const job of expired.rows) {
       if (job.quota_reserved && job.usage_day) {
-        const day = String(job.usage_day).slice(0, 10);
+        const date = job.usage_day;
+        const day = date instanceof Date ? `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}` : String(date).slice(0,10);
+        await client.query("SELECT bucket_key FROM private.ai_usage_buckets WHERE bucket_key=ANY($1::text[]) ORDER BY bucket_key FOR UPDATE", [[`sp:${job.space_id}:${day}`, `us:${job.user_id}:${job.space_id}:${day}`]]);
         await client.query(
-          "UPDATE private.ai_usage_buckets SET in_flight_turns=GREATEST(0,in_flight_turns-1),tokens_reserved=GREATEST(0,tokens_reserved-4000),tokens_used=tokens_used+2000 WHERE bucket_key=ANY($1::text[])",
+          "UPDATE private.ai_usage_buckets SET in_flight_turns=GREATEST(0,in_flight_turns-1),tokens_reserved=GREATEST(0,tokens_reserved-$2),tokens_used=tokens_used+$2 WHERE bucket_key=ANY($1::text[])",
           [
             [
               `us:${job.user_id}:${job.space_id}:${day}`,
               `sp:${job.space_id}:${day}`,
             ],
+            Number(job.pending_tokens ?? 4000),
           ],
         );
       }
       await client.query(
-        "UPDATE private.ai_jobs SET status='interrupted',quota_reserved=false,sealed_payload=NULL,key_version=NULL,finished_at=now() WHERE id=$1",
+        "UPDATE private.ai_jobs SET status='interrupted',quota_reserved=false,pending_tokens=0,sealed_payload=NULL,key_version=NULL,finished_at=now() WHERE id=$1",
         [job.id],
       );
     }
@@ -121,23 +124,26 @@ export async function recoverExpiredJobs() {
   }
   await withPrivateTransaction(async (client) => {
     const stranded = await client.query(
-      "SELECT id,user_id,space_id,usage_day FROM private.ai_jobs WHERE quota_reserved=true AND status IN('completed','failed','interrupted') FOR UPDATE SKIP LOCKED",
+      "SELECT id,user_id,space_id,usage_day,pending_tokens FROM private.ai_jobs WHERE quota_reserved=true AND status IN('completed','failed','interrupted') FOR UPDATE SKIP LOCKED",
     );
     for (const job of stranded.rows) {
       if (job.usage_day) {
-        const day = String(job.usage_day).slice(0, 10);
+        const date = job.usage_day;
+        const day = date instanceof Date ? `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}` : String(date).slice(0,10);
+        await client.query("SELECT bucket_key FROM private.ai_usage_buckets WHERE bucket_key=ANY($1::text[]) ORDER BY bucket_key FOR UPDATE", [[`sp:${job.space_id}:${day}`, `us:${job.user_id}:${job.space_id}:${day}`]]);
         await client.query(
-          "UPDATE private.ai_usage_buckets SET in_flight_turns=GREATEST(0,in_flight_turns-1),tokens_reserved=GREATEST(0,tokens_reserved-4000),tokens_used=tokens_used+2000 WHERE bucket_key=ANY($1::text[])",
+          "UPDATE private.ai_usage_buckets SET in_flight_turns=GREATEST(0,in_flight_turns-1),tokens_reserved=GREATEST(0,tokens_reserved-$2),tokens_used=tokens_used+$2 WHERE bucket_key=ANY($1::text[])",
           [
             [
               `us:${job.user_id}:${job.space_id}:${day}`,
               `sp:${job.space_id}:${day}`,
             ],
+            Number(job.pending_tokens ?? 4000),
           ],
         );
       }
       await client.query(
-        "UPDATE private.ai_jobs SET quota_reserved=false WHERE id=$1",
+        "UPDATE private.ai_jobs SET quota_reserved=false,pending_tokens=0 WHERE id=$1",
         [job.id],
       );
     }

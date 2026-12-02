@@ -23,6 +23,7 @@ export async function POST(
         action: z.enum(["activate", "delete"]),
         expected_version: z.number().int().positive(),
         allow_editors: z.boolean(),
+    allow_viewers: z.boolean().optional(),
       })
       .strict()
       .parse(parsed);
@@ -35,6 +36,7 @@ export async function POST(
         action: input.action,
         expectedVersion: input.expected_version,
         allowEditors: input.allow_editors,
+        allowViewers: input.allow_viewers,
       }),
     );
   } catch (error) {

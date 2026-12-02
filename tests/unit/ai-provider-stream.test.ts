@@ -122,6 +122,27 @@ describe("provider SSE streaming", () => {
     expect(result.toolCalls).toHaveLength(12);
     expect(result.toolCalls[11]?.id).toBe("call_11");
   });
+  it("cancels the transport at DONE even when the provider keeps its connection open", async () => {
+    let cancelled = false;
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) { controller.enqueue(new TextEncoder().encode(event({choices:[{delta:{content:"Done"}}]})+"data: [DONE]\n\n")); },
+      cancel() { cancelled = true; },
+    });
+    const result = await readProviderStream(new Response(body), "fixture-secret", () => {}, () => {});
+    expect(result.content).toBe("Done"); expect(cancelled).toBe(true);
+  });
+  it("rejects invalid reported usage rather than poisoning quota accounting", async () => {
+    const frames = event({usage:{total_tokens:-1}})+"data: [DONE]\n\n";
+    await expect(readProviderStream(response(frames,[32]),"fixture-secret",()=>{},()=>{})).rejects.toThrow("AI_INVALID_USAGE");
+  });
+  it("redacts an encoded key fragmented across the stream", async () => {
+    const secret = "fixture-key-value-123456789";
+    const text = "Processing ".repeat(20)+Buffer.from(secret).toString("base64")+" End.";
+    const frames = event({choices:[{delta:{content:text.slice(0,235)}}]})+event({choices:[{delta:{content:text.slice(235)}}]})+"data: [DONE]\n\n";
+    const chunks:string[]=[];
+    const result = await readProviderStream(response(frames,[1,3,7]),secret,(text)=>chunks.push(text),()=>{});
+    expect(result.content).toContain("[REDACTED]");expect(chunks.join("")).toBe(result.content);expect(result.content).not.toContain(Buffer.from(secret).toString("base64"));
+  });
   it("rejects an interrupted stream instead of treating partial text as complete", async () => {
     const frames = event({ choices: [{ delta: { content: "Chưa xong" } }] });
     await expect(

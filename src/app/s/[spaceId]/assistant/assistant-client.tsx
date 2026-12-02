@@ -1236,7 +1236,7 @@ export function AssistantClient({
                 void handleSendMessage();
               }
             }}
-            placeholder={isEn ? "Add an expense…" : "Nhập khoản chi…"}
+            placeholder={role === "viewer" ? (isEn ? "Ask about spending…" : "Hỏi về chi tiêu…") : (isEn ? "Add an expense…" : "Nhập khoản chi…")}
             className="min-h-11 max-h-40 flex-1 resize-none overflow-y-auto rounded-none border-0 bg-transparent px-3 py-3 text-base leading-5 shadow-none hover:border-transparent focus-visible:border-transparent focus-visible:bg-transparent focus-visible:outline-none"
           />
           <Button

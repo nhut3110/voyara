@@ -15,6 +15,7 @@ const saveSettingsSchema = z.discriminatedUnion("mode", [
   z.object({
     mode: z.enum(["inherit", "disabled"]),
     allow_editors: z.boolean(),
+    allow_viewers: z.boolean().optional(),
     daily_turn_limit: z.number().int().min(1).max(1000).optional(),
     expected_version: z.number().int().min(1),
   }),
@@ -26,6 +27,7 @@ const saveSettingsSchema = z.discriminatedUnion("mode", [
     model_id: z.string().min(1).max(200),
     proof_id: z.string().uuid(),
     allow_editors: z.boolean(),
+    allow_viewers: z.boolean().optional(),
     daily_turn_limit: z.number().int().min(1).max(1000).optional(),
     expected_version: z.number().int().min(1),
   }),

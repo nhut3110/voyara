@@ -1,3 +1,4 @@
+import { sensitiveVariants } from "./sensitive-values";
 import { hasTechnicalAssistantPayload } from "@/lib/assistant-display";
 import { sanitizeProviderTextOutput } from "./proposal-normalizer";
 
@@ -24,7 +25,10 @@ export async function readProviderStream(
   onText: (text: string) => void,
   onThinking: () => void,
   onReasoning?: (text: string) => void,
+  privateValues: string[] = [],
 ) {
+  const protectedValues = [secret, ...privateValues];
+  const holdLength = Math.max(96, ...sensitiveVariants(protectedValues).map((value) => value.length + 8));
   const reader = response.body?.getReader();
   if (!reader) throw new Error("AI_EMPTY_STREAM");
   const decoder = new TextDecoder();
@@ -40,11 +44,9 @@ export async function readProviderStream(
   const emitReasoning = (flush: boolean) => {
     let end = flush
       ? reasoningRaw.length
-      : Math.max(0, reasoningRaw.length - Math.max(96, secret.length + 8));
+      : Math.max(0, reasoningRaw.length - holdLength);
     if (!flush) while (end > 0 && !/\s/.test(reasoningRaw[end - 1]!)) end--;
-    const safe = sanitizeProviderTextOutput(reasoningRaw.slice(0, end), [
-      secret,
-    ]);
+    const safe = sanitizeProviderTextOutput(reasoningRaw.slice(0, end), protectedValues);
     if (safe.startsWith(reasoningSent))
       onReasoning?.(safe.slice(reasoningSent.length));
     reasoningSent = safe;
@@ -54,7 +56,7 @@ export async function readProviderStream(
     if (hasTechnicalAssistantPayload(raw)) return;
     // Keep a suffix at least as long as the active key, and never emit part of a token.
     // This prevents a credential split across provider chunks from reaching the client.
-    const hold = Math.max(96, secret.length + 8);
+    const hold = holdLength;
     const limit = flush ? raw.length : Math.max(0, raw.length - hold);
     let end = limit;
     if (!flush && end < raw.length) {
@@ -62,8 +64,8 @@ export async function readProviderStream(
     }
     if (end <= sent) return;
     // Sanitize the full prefix so token boundaries and credentials are handled consistently.
-    const previous = sanitizeProviderTextOutput(raw.slice(0, sent), [secret]);
-    const next = sanitizeProviderTextOutput(raw.slice(0, end), [secret]);
+    const previous = sanitizeProviderTextOutput(raw.slice(0, sent), protectedValues);
+    const next = sanitizeProviderTextOutput(raw.slice(0, end), protectedValues);
     if (next.startsWith(previous)) onText(next.slice(previous.length));
     sent = end;
   };
@@ -84,8 +86,11 @@ export async function readProviderStream(
       choices?: Array<{ delta?: Delta }>;
     };
     if (frame.error) throw new Error("AI_STREAM_PROVIDER_ERROR");
-    if (typeof frame.usage?.total_tokens === "number")
-      usage = frame.usage.total_tokens;
+    if (frame.usage?.total_tokens !== undefined) {
+      const reported = frame.usage.total_tokens;
+      if (!Number.isSafeInteger(reported) || reported < 0 || reported > 1_000_000_000) throw new Error("AI_INVALID_USAGE");
+      usage = reported;
+    }
     const delta = frame.choices?.[0]?.delta;
     if (!delta) return;
     if ((delta.reasoning || delta.reasoning_content) && !thinking) {
@@ -137,7 +142,9 @@ export async function readProviderStream(
       while ((match = /\r?\n\r?\n/.exec(buffer))) {
         consume(buffer.slice(0, match.index));
         buffer = buffer.slice(match.index + match[0].length);
+        if (finished) { buffer = ""; break; }
       }
+      if (finished) break;
     }
     buffer += decoder.decode();
     if (buffer.trim()) consume(buffer);
@@ -145,14 +152,15 @@ export async function readProviderStream(
     emitSafe(true);
     emitReasoning(true);
     return {
-      reasoning: sanitizeProviderTextOutput(reasoningRaw, [secret]),
-      content: sanitizeProviderTextOutput(raw, [secret]),
+      reasoning: sanitizeProviderTextOutput(reasoningRaw, protectedValues),
+      content: sanitizeProviderTextOutput(raw, protectedValues),
       toolCalls: [...calls.entries()]
         .sort((a, b) => a[0] - b[0])
         .map(([, call]) => call),
       usage,
     };
   } finally {
+    await reader.cancel().catch(() => undefined);
     reader.releaseLock();
   }
 }

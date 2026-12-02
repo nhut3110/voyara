@@ -57,6 +57,7 @@ export async function resolveSpaceAiStatus(params: {
        base_url,
        selected_model_id,
        allow_editors,
+       allow_viewers,
        daily_turn_limit,
        version,
        key_present,
@@ -73,6 +74,7 @@ export async function resolveSpaceAiStatus(params: {
         base_url: string | null;
         selected_model_id: string | null;
         allow_editors: boolean;
+        allow_viewers?: boolean;
         daily_turn_limit: number;
         version: number;
         key_present: boolean;
@@ -86,7 +88,7 @@ export async function resolveSpaceAiStatus(params: {
   const settingsVersion = Number(row?.version ?? 1);
   const credentialVersion = Number(row?.credential_version ?? 0);
 
-  if (space.role === "viewer") {
+  if (space.role === "viewer" && !row?.allow_viewers) {
     return {
       mode,
       available: false,
@@ -336,7 +338,7 @@ export async function testCandidateAiProvider(params: {
     .map((m) => (typeof m?.id === "string" ? m.id.trim() : ""))
     .filter((id) => id.length > 0 && id.length <= 200 && !/[<>\s]/.test(id))
     .slice(0, 500)
-    .map((id) => sanitizeProviderTextOutput(id, [candidateKey]));
+    .filter((id) => sanitizeProviderTextOutput(id, [candidateKey, approved.canonicalBaseUrl]) === id);
 
   if (sanitizedModels.length === 0) {
     throw new AppError({
@@ -471,6 +473,7 @@ export async function saveOwnerSpaceAiSettings(params: {
     | {
         mode: "inherit" | "disabled";
         allow_editors: boolean;
+        allow_viewers?: boolean;
         daily_turn_limit?: number;
         expected_version: number;
       }
@@ -483,6 +486,7 @@ export async function saveOwnerSpaceAiSettings(params: {
         model_id: string;
         proof_id: string;
         allow_editors: boolean;
+        allow_viewers?: boolean;
         daily_turn_limit?: number;
         expected_version: number;
       };
@@ -549,6 +553,7 @@ export async function saveOwnerSpaceAiSettings(params: {
          RETURNING mode, allow_editors, daily_turn_limit, version, key_present`,
         [params.spaceId, input.mode, input.allow_editors, dailyLimit],
       );
+      if (input.allow_viewers !== undefined) await client.query("UPDATE public.space_ai_settings SET allow_viewers=$2 WHERE space_id=$1", [params.spaceId, input.allow_viewers]);
       return up.rows[0];
     });
   }
@@ -771,6 +776,7 @@ export async function saveOwnerSpaceAiSettings(params: {
       [customInput.proof_id],
     );
 
+    if (customInput.allow_viewers !== undefined) await client.query("UPDATE public.space_ai_settings SET allow_viewers=$2 WHERE space_id=$1", [params.spaceId, customInput.allow_viewers]);
     return up.rows[0];
   });
 }
@@ -802,9 +808,11 @@ export async function getOwnerSpaceAiSettings(params: {
        base_url,
        selected_model_id,
        allow_editors,
+       allow_viewers,
        auto_execute,
        quota_enabled,
        quota_daily_tokens,
+       quota_daily_turns,
        daily_turn_limit,
        last_tested_at,
        active_profile_id,
@@ -829,11 +837,11 @@ export async function getOwnerSpaceAiSettings(params: {
     base_url: (row?.base_url as string | null) ?? null,
     selected_model_id: (row?.selected_model_id as string | null) ?? null,
     allow_editors: Boolean(row?.allow_editors),
+    allow_viewers: Boolean(row?.allow_viewers),
     auto_execute: row?.auto_execute !== false,
     quota_enabled: row?.quota_enabled === true,
-    quota_daily_tokens: Number(
-      row?.quota_daily_tokens ?? env.aiLimits.dailyTokenLimitPerSpace,
-    ),
+    quota_daily_tokens: row?.quota_daily_tokens == null ? null : Number(row.quota_daily_tokens),
+    quota_daily_turns: row?.quota_daily_turns == null ? null : Number(row.quota_daily_turns),
     daily_turn_limit: Number(row?.daily_turn_limit ?? 100),
     last_tested_at: row?.last_tested_at
       ? new Date(row.last_tested_at as Date).toISOString()
@@ -918,6 +926,7 @@ export async function manageOwnerAiProfile(params: {
   action: "activate" | "delete";
   expectedVersion: number;
   allowEditors: boolean;
+  allowViewers?: boolean;
 }) {
   const space = await getAuthorizedSpaceDetail(params);
   if (space.role !== "owner" || space.status !== "active")
@@ -1023,6 +1032,7 @@ export async function manageOwnerAiProfile(params: {
       model_id: profile.model_id,
       proof_id: proof.rows[0].id,
       allow_editors: params.allowEditors,
+      allow_viewers: params.allowViewers,
       expected_version: params.expectedVersion,
     },
   });
