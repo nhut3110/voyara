@@ -9,7 +9,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { SignOutButtonClient } from "@/app/spaces/sign-out-button-client";
 import { useAppTranslations } from "@/i18n/client";
 
-export function TripsHeader({ displayName }: { displayName: string }) {
+export function TripsHeader({ displayName, showAdmin = false }: { displayName: string; showAdmin?: boolean }) {
   const t = useAppTranslations("spaces");
   const nav = useAppTranslations("nav");
   const initials = displayName.trim().split(/\s+/).filter(Boolean).slice(-2).map(part => part[0]).join("").toUpperCase() || "V";
@@ -34,6 +34,7 @@ export function TripsHeader({ displayName }: { displayName: string }) {
               <DropdownMenuLabel className="truncate py-3 text-sm text-foreground">{displayName}</DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem asChild className="min-h-11 rounded-lg"><Link href="/account/security"><ShieldCheck className="size-4" aria-hidden="true" />{nav("security")}</Link></DropdownMenuItem>
+              {showAdmin && <DropdownMenuItem asChild className="min-h-11 rounded-lg"><Link href="/admin" prefetch><ShieldCheck className="size-4" aria-hidden="true" />Quản trị</Link></DropdownMenuItem>}
               <SignOutButtonClient appearance="menu" />
             </DropdownMenuContent>
           </DropdownMenu>

@@ -5,7 +5,7 @@ import { LockKeyhole } from "lucide-react";
 import { registerPinPrompt, type PinPromptRequest } from "@/lib/pin-prompt";
 import { useAppLocale } from "@/i18n/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { PinCodeInput } from "@/components/ui/pin-code-input";
 import { Button } from "@/components/ui/button";
 
 export function PinConfirmationProvider() {
@@ -46,7 +46,7 @@ export function PinConfirmationProvider() {
       </DialogHeader>
       {request?.setupRequired ? <Button asChild><Link href="/account/security" prefetch onClick={() => finish(null)}>{en ? "Set up PIN" : "Thiết lập PIN"}</Link></Button>
       : <form onSubmit={(event) => { event.preventDefault(); if (/^[0-9]{6}$/.test(pin)) finish(pin); }} className="flex flex-col gap-4">
-        <Input aria-label={en ? "6-digit PIN" : "PIN 6 số"} type="password" inputMode="numeric" autoComplete="off" maxLength={6} value={pin} onChange={(event) => setPin(event.target.value.replace(/\D/g, ""))} className="h-14 text-center text-xl tracking-[0.5em]" autoFocus />
+        <PinCodeInput aria-label={en ? "6-digit PIN" : "PIN 6 số"} value={pin} onValueChange={setPin} autoFocus />
         <Link href="/account/security" prefetch onClick={() => finish(null)} className="text-sm text-muted-foreground underline underline-offset-4">{en ? "Forgot PIN?" : "Quên PIN?"}</Link>
         <DialogFooter><Button type="button" variant="outline" onClick={() => finish(null)}>{en ? "Cancel" : "Hủy"}</Button><Button type="submit" disabled={pin.length !== 6}>{en ? "Confirm" : "Xác nhận"}</Button></DialogFooter>
       </form>}

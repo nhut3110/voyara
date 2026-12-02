@@ -68,6 +68,16 @@ export async function applyMigrations(connectionString, options = {}) {
         );
 
         ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
+        ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS email_confirmed_at timestamptz;
+        ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS last_sign_in_at timestamptz;
+        ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS banned_until timestamptz;
+        CREATE TABLE IF NOT EXISTS auth.identities (
+          id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+          user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+          provider text NOT NULL, provider_id text NOT NULL,
+          identity_data jsonb NOT NULL DEFAULT '{}'::jsonb,
+          UNIQUE(provider, provider_id)
+        );
 
         CREATE TABLE IF NOT EXISTS auth.sessions (
           id uuid PRIMARY KEY,

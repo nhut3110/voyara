@@ -251,7 +251,7 @@ async function executeClaimedAiJob(job: { id: string; space_id: string; user_id:
       const assertLease = async () => {
         if (leaseLost) throw new Error("AI_JOB_LEASE_LOST");
         const current = await pool.query(
-          "SELECT 1 FROM private.ai_jobs WHERE id=$1 AND lease_owner=$2 AND status='running' AND lease_expires_at>now()",
+          "SELECT 1 FROM private.ai_jobs WHERE id=$1 AND lease_owner=$2 AND status='running' AND lease_expires_at>now() AND NOT EXISTS (SELECT 1 FROM private.admin_user_bans b WHERE b.user_id=private.ai_jobs.user_id)",
           [job.id, owner],
         );
         if (!current.rowCount) throw new Error("AI_JOB_LEASE_LOST");
@@ -300,6 +300,7 @@ async function executeClaimedAiJob(job: { id: string; space_id: string; user_id:
       let terminal: Event,
         status = "completed";
       try {
+        await assertLease();
         const payload = JSON.parse(
           decryptWithKeyRing(
             getAiJobKeyRing(),

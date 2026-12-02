@@ -75,3 +75,7 @@ Visual/interaction reference: https://ui.shadcn.com/docs/ai-elements/base/chat a
 ## Tabs and category charts (2026-12-02)
 
 Visual reference: https://travel-spend.com/, observed public hero and “See where your money goes” category donut/list. No TravelSpend assets, code, images or mascot copied. Project-owned SVG donut composes existing Lucide category glyphs; existing shadcn/Radix Tabs and installed GSAP/@gsap/react handle selection animation. Existing Recharts continues to render the daily chart. No new dependencies, installers or external requests.
+
+## Admin PIN field (2026-12-02)
+
+Reference: https://bencho.dev/blocks/one-time-code, source https://github.com/cabralorenzo/bencho/tree/main/blocks/one-time-code (MIT). Inspected `Otp.tsx` and README: one real input with six visual cells, no network calls. `ui/pin-code-input.tsx` is a project-owned adaptation of this interaction using the existing shadcn Input and semantic theme tokens. The demo's Accept/Reject prop, timers, large spring/goo implementation and external theme were not imported. Digits are masked; no OTP autofill is requested for a reusable PIN. Real async server verification drives the form state. No new runtime dependencies or registry installer.

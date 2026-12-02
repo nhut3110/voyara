@@ -399,6 +399,7 @@ export async function getOptionalAuthenticatedSession(
      LEFT JOIN private.account_security asec
        ON asec.user_id = ws.user_id
      WHERE ws.session_hash = $1
+       AND NOT EXISTS (SELECT 1 FROM private.admin_user_bans b WHERE b.user_id = ws.user_id)
        AND EXISTS (SELECT 1 FROM auth.sessions s WHERE s.id = ws.auth_session_id
          AND s.user_id = ws.user_id AND (s.not_after IS NULL OR s.not_after > now()))
        AND NOT EXISTS (SELECT 1 FROM private.revoked_auth_sessions ras WHERE ras.auth_session_id = ws.auth_session_id)`,

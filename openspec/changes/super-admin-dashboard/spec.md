@@ -1,0 +1,20 @@
+# Super admin dashboard
+
+## Authority
+Only the existing verified Google identity for vominhnhut31102002@gmail.com may administer Voyara. Bind the immutable Auth UUID and Google subject in source; do not expose configuration, role assignment, account promotion, or a second admin path. Client metadata and user-editable profile fields never authorize. Changing this rule requires a reviewed code deployment, not an app setting. An infrastructure administrator remains able to change deployed code; this is not a claim against infrastructure takeover.
+
+Every admin API independently validates a live web session, MFA/recovery restrictions, Google identity and session-bound PIN grant. Unknown accounts receive 404. Server page checks prevent sending admin content to unauthorized RSC clients. Auth/session/admin responses remain private/no-store. Mutation requests additionally require exact-origin CSRF and fresh confirmation PIN. No super admin role grants access to provider secrets or private chat content.
+
+## PIN
+Use the user's existing six-digit PIN with salted, peppered hash and existing failed-guess lockouts. Bencho one-time-code single-field/six-cell interaction must be adapted to real verification, masked digits and the existing shadcn foundation. Unlock lasts at most ten minutes, cannot be extended by data fetching, binds to session hash and PIN version, and expires on sign-out/revocation/reset. Entering the page always presents a fresh PIN form. Lock clears the session grant and client query cache. Ban/unban has its own per-request PIN, irrespective of unlock.
+
+## Monitoring
+Show real account totals, recently active users (authenticated request in five minutes, not socket presence), 24-hour activity, active/archived spaces, live expense/attachment counts; fourteen-day UTC signups/expenses/spaces/AI trend; AI status and average end-to-end elapsed seconds, space-scope usage/token/reservations, Sheets queue states, worker heartbeat, DB size/connections and table sizes/estimated row counts. Do not sum money in unrelated home currencies. Do not fabricate provider CPU, RAM, Vercel analytics, spend or external metrics without integration.
+
+Search users server-side with bounded pagination, show ban state and reason, registration/last activity and space/expense counts. Provide accessible tabular equivalents to charts and explicit empty/error/loading states. Use stable navbar, mobile horizontal table scrolling, reduced-motion support. Prefetch safe routes only; use memory-only TanStack cache (15s freshness, zero GC on unmount, clear on lock/auth errors). No polling described as realtime; explicit refresh and window-focus refetch.
+
+## Ban lifecycle
+Ban is a transaction: lock target, record ban/reason, set Supabase Auth banned_until, revoke every existing web and Auth session and advance the token revocation barrier, then audit. RLS/RPC/storage/realtime session gate also checks the ban table, blocking direct JWT clients and subsequent requests, even after obtaining another session. Worker checks ban before processing and at its lease guards. Unban removes the ban and Auth restriction, but never resurrects revoked sessions. The immutable super admin cannot be banned (service guard + DB check). Already delivered data and already issued short-lived media URLs cannot be recalled; an in-flight upstream request may complete.
+
+## Logs and storage
+Dedicated private admin audit events contain only actor UUID, target UUID, fixed action/outcome and timestamp: never PIN, API key, cookie, user request text, chat, expense body, UA or raw IP. Keep three days with indexed timestamp deletion, hourly optional pg_cron and existing minute Cloudflare scheduler fallback. Existing domain security/ledger audit retention is unchanged. Denied ordinary-account access is coalesced to at most one event per account/hour. Account bans and their short reason are state, retained until unban rather than expiring with logs. No authenticated/anon grants or RLS policies on admin tables; cleanup execution also denied to these roles.

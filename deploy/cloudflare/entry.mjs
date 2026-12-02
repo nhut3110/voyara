@@ -12,6 +12,7 @@ function authorized(request, env) {
 async function sweep(env) {
   await withWorkerDatabase(async () => {
     await recoverExpiredJobs();
+    await getPrivatePgPool().query("SELECT private.cleanup_admin_audit()");
     const pool = getPrivatePgPool();
     await pool.query("INSERT INTO private.ai_worker_health(id,heartbeat_at) VALUES('cloudflare-queue',now()) ON CONFLICT(id) DO UPDATE SET heartbeat_at=now()");
     const pending = await pool.query("SELECT id FROM private.ai_jobs WHERE status='queued' AND expires_at>now() ORDER BY created_at LIMIT 10");
