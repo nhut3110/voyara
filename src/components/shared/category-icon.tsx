@@ -113,6 +113,13 @@ interface CategoryIconProps {
   className?: string;
 }
 
+/** Bare glyph for chart callouts and other components that own their colored surface. */
+export function CategoryGlyph({ categorySlug, className }: { categorySlug: string; className?: string }) {
+  const cat = getCategoryBySlug(categorySlug);
+  const Icon = (cat ? ICON_BY_NAME[cat.icon] : undefined) ?? CircleEllipsis;
+  return <Icon className={className} strokeWidth={2} aria-hidden="true" />;
+}
+
 export function CategoryIcon({
   categorySlug,
   size = "md",

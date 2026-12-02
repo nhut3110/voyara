@@ -41,6 +41,8 @@ const CHART_PALETTE = designTokensJson.chart;
  * identity in both light and dark mode.
  */
 export function getStableChartColorForSlug(slug: string, fallbackIndex = 0): string {
+  const preferred: Record<string, number> = designTokensJson.chartCategoryAssignments;
+  if (preferred[slug]) return `var(--chart-${preferred[slug]})`;
   let hash = 2166136261;
   for (let i = 0; i < slug.length; i++) {
     hash ^= slug.charCodeAt(i);

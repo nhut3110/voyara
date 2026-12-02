@@ -1,8 +1,6 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   BarChart,
   Bar,
@@ -10,7 +8,7 @@ import {
   YAxis,
   Tooltip as RechartsTooltip,
   ResponsiveContainer,
-  Cell,
+  CartesianGrid,
 } from "recharts";
 import { Download, Table2, BarChart3, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -42,6 +40,8 @@ import {
   ExpenseStageFilter,
   type StageFilterValue,
 } from "@/components/shared/expense-stage-filter";
+import { CategorySpendingChart } from "@/components/shared/category-spending-chart";
+import { getStableChartColorForSlug, CHART_REST_COLOR } from "@/lib/design-tokens";
 import { MoneyDisplay } from "@/components/shared/money-display";
 import {
   ExpenseRow,
@@ -160,7 +160,6 @@ export function AnalyticsClient({
   spaceId: string;
   initialReport: AnalyticsReportPayload;
 }) {
-  const router = useRouter();
   const locale = useAppLocale();
   const isEn = locale === "en";
   const numberLocale = isEn ? "en-US" : "vi-VN";
@@ -296,6 +295,7 @@ export function AnalyticsClient({
   const categoryChartData = report.byCategory.map((c) => ({
     ...c,
     label: resolveCatLabel(c),
+    colorHex: c.isAggregatedRest ? CHART_REST_COLOR : getStableChartColorForSlug(c.categorySlug),
     majorNumeric: Number(c.amountHomeMinor) / scaleDivisor,
   }));
 
@@ -424,19 +424,19 @@ export function AnalyticsClient({
         <TabsList className="liquid-card grid h-auto w-full grid-cols-3 gap-1 rounded-full p-1 sm:w-fit">
           <TabsTrigger
             value="charts"
-            className="min-h-10 whitespace-nowrap rounded-full px-3.5 text-sm data-[state=active]:liquid-pill"
+            className="min-h-11 whitespace-nowrap rounded-full px-3.5 text-sm"
           >
             {isEn ? "Charts" : "Biểu đồ"}
           </TabsTrigger>
           <TabsTrigger
             value="breakdown"
-            className="min-h-10 whitespace-nowrap rounded-full px-3.5 text-sm data-[state=active]:liquid-pill"
+            className="min-h-11 whitespace-nowrap rounded-full px-3.5 text-sm"
           >
             {isEn ? "Breakdown" : "Chi tiết"}
           </TabsTrigger>
           <TabsTrigger
             value="compare"
-            className="min-h-10 whitespace-nowrap rounded-full px-3.5 text-sm data-[state=active]:liquid-pill"
+            className="min-h-11 whitespace-nowrap rounded-full px-3.5 text-sm"
           >
             {isEn ? "Compare" : "So sánh"}
           </TabsTrigger>
@@ -477,99 +477,7 @@ export function AnalyticsClient({
                   {isEn ? "No data yet." : "Chưa có dữ liệu."}
                 </p>
               ) : categoryViewMode === "chart" ? (
-                <div className="flex flex-col gap-4">
-                  <div className="h-60 w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart
-                        data={categoryChartData}
-                        layout="vertical"
-                        margin={{ top: 4, right: 12, bottom: 4, left: 0 }}
-                      >
-                        <XAxis type="number" hide />
-                        <YAxis
-                          type="category"
-                          dataKey="label"
-                          width={120}
-                          tick={{ fill: "var(--foreground)", fontSize: 12 }}
-                        />
-                        <RechartsTooltip
-                          contentStyle={{
-                            backgroundColor: "var(--popover)",
-                            borderColor: "var(--border)",
-                            borderRadius: "1rem",
-                            color: "var(--popover-foreground)",
-                          }}
-                          itemStyle={{ color: "var(--popover-foreground)" }}
-                          formatter={(_val, _name, item) => {
-                            const row =
-                              item.payload as (typeof categoryChartData)[number];
-                            return [
-                              `${formatMinorAmount(row.amountHomeMinor, homeCode, numberLocale)} (${row.percent}%)`,
-                              row.label,
-                            ];
-                          }}
-                        />
-                        <Bar
-                          isAnimationActive={false}
-                          dataKey="majorNumeric"
-                          radius={[0, 6, 6, 0]}
-                          onClick={(entry) => {
-                            const slug = (
-                              entry as unknown as { categorySlug?: string }
-                            )?.categorySlug;
-                            if (slug && slug !== "__aggregated_rest__") {
-                              router.push(
-                                `/s/${encodeURIComponent(spaceId)}/expenses?category=${encodeURIComponent(slug)}`
-                              );
-                            }
-                          }}
-                        >
-                          {categoryChartData.map((entry) => (
-                            <Cell
-                              key={entry.categorySlug}
-                              fill={entry.colorHex}
-                              className="cursor-pointer"
-                            />
-                          ))}
-                        </Bar>
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-
-                  <div className="divide-y divide-border/70 rounded-2xl border border-border">
-                    {categoryChartData.map((cat) => (
-                      <Link
-                        key={cat.categorySlug}
-                        href={
-                          cat.isAggregatedRest
-                            ? `/s/${encodeURIComponent(spaceId)}/expenses`
-                            : `/s/${encodeURIComponent(spaceId)}/expenses?category=${encodeURIComponent(cat.categorySlug)}`
-                        }
-                        className="flex min-h-11 items-center justify-between gap-2 px-3.5 py-2.5 text-sm hover:bg-muted/40"
-                      >
-                        <span className="flex min-w-0 items-center gap-2">
-                          <span
-                            className="size-2.5 shrink-0 rounded-full"
-                            style={{ backgroundColor: cat.colorHex }}
-                            aria-hidden="true"
-                          />
-                          <span className="truncate font-medium text-foreground">
-                            {cat.label}
-                          </span>
-                          <span className="shrink-0 text-xs text-muted-foreground">
-                            {cat.percent}%
-                          </span>
-                        </span>
-                        <MoneyDisplay
-                          minor={cat.amountHomeMinor}
-                          currencyCode={homeCode}
-                          variant="subtle"
-                          className="shrink-0 font-semibold text-foreground"
-                        />
-                      </Link>
-                    ))}
-                  </div>
-                </div>
+                <CategorySpendingChart data={categoryChartData} spaceId={spaceId} currencyCode={homeCode} expenseCount={report.filtered.expenseCount} />
               ) : (
                 <div className="voyara-table-region">
                   <Table>
@@ -641,9 +549,14 @@ export function AnalyticsClient({
               {dailyViewMode === "chart" ? (
                 <div className="h-56 w-full">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={dailyChartData}>
+                    <BarChart data={dailyChartData} margin={{ top: 16, right: 4, left: 4, bottom: 0 }} barCategoryGap="28%">
+                      <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 5" />
                       <XAxis
                         dataKey="shortDate"
+                        axisLine={false}
+                        tickLine={false}
+                        minTickGap={24}
+                        tickMargin={12}
                         tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
                       />
                       <YAxis hide />
@@ -672,7 +585,8 @@ export function AnalyticsClient({
                         isAnimationActive={false}
                         dataKey="majorNumeric"
                         fill="var(--chart-1)"
-                        radius={[6, 6, 0, 0]}
+                        radius={[8, 8, 4, 4]}
+                        maxBarSize={36}
                       />
                     </BarChart>
                   </ResponsiveContainer>

@@ -191,7 +191,8 @@
     "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
     "engine": "CSS transforms/opacity + GSAP for composed entrances; View Transitions for routes",
     "reducedMotion": "remove transforms, shimmer and view transitions",
-    "reducedTransparency": "glass surfaces fall back to solid card"
+    "reducedTransparency": "glass surfaces fall back to solid card",
+    "selectionMs": 420
   },
   "zIndex": {
     "base": 0,
@@ -356,5 +357,14 @@
       "private": "session-scoped router/client cache only where safe; authorization and sensitive APIs remain no-store",
       "invalidation": "mutation, permission change, sign-out"
     }
+  },
+  "chartCategoryAssignments": {
+    "restaurants": 1,
+    "cafes": 2,
+    "taxis": 7,
+    "hotels": 3,
+    "flights": 4,
+    "attractions": 6,
+    "shopping": 5
   }
 }

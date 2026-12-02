@@ -71,3 +71,7 @@ Shadcn Studio avatar examples (https://shadcnstudio.com/docs/components/avatar?b
 ## AI chat / provider settings (2026-12-01)
 
 Visual/interaction reference: https://ui.shadcn.com/docs/ai-elements/base/chat and the linked Reasoning/Chain of Thought/Prompt Input examples. Documentation inspected; no Base UI, outside theme, registry installer or external chat source copied. Voyara composes its existing Radix/shadcn Button, Textarea, Collapsible and AlertDialog. Provider networking adds undici (MIT) for a per-request DNS-pinned dispatcher and ipaddr.js (MIT) for address-range validation. esbuild (MIT) bundles the standalone Node worker; no secrets are bundled.
+
+## Tabs and category charts (2026-12-02)
+
+Visual reference: https://travel-spend.com/, observed public hero and “See where your money goes” category donut/list. No TravelSpend assets, code, images or mascot copied. Project-owned SVG donut composes existing Lucide category glyphs; existing shadcn/Radix Tabs and installed GSAP/@gsap/react handle selection animation. Existing Recharts continues to render the daily chart. No new dependencies, installers or external requests.

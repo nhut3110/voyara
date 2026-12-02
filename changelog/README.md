@@ -2,6 +2,7 @@
 
 Mỗi bản cập nhật được ghi trong một file theo ngày, tập trung vào thay đổi người dùng nhìn thấy, các lỗi đã sửa và giới hạn còn lại.
 
+- [2026-12-02 — Tab và biểu đồ chi tiêu](2026-12-02-tabs-and-spending-charts.md)
 - [2026-12-01 — PIN xác nhận và 2FA](2026-12-01-account-pin-and-2fa.md)
 - [2026-12-01 — Chuyến đi, khoản chi và AI worker](2026-12-01-trips-expenses-and-ai-worker.md)
 - [2026-12-01 — Giao diện, welcome và đăng nhập](2026-12-01-ui-welcome-and-login.md)

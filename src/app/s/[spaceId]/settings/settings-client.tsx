@@ -605,7 +605,7 @@ export function SpaceSettingsClient({
         <TabsTrigger
           value="general"
           aria-label={tSet("tabGeneral")}
-          className="min-h-10 shrink-0 whitespace-nowrap gap-1.5 rounded-full px-3.5 text-sm data-[state=active]:liquid-pill"
+          className="min-h-11 shrink-0 whitespace-nowrap gap-1.5 rounded-full px-3.5 text-sm"
         >
           <SlidersHorizontal className="size-4 shrink-0" aria-hidden="true" />
           <span>{tSet("tabGeneral")}</span>
@@ -613,7 +613,7 @@ export function SpaceSettingsClient({
         <TabsTrigger
           value="members"
           aria-label={`${tSet("tabMembers")} (${space.members.length})`}
-          className="min-h-10 shrink-0 whitespace-nowrap gap-1.5 rounded-full px-3.5 text-sm data-[state=active]:liquid-pill"
+          className="min-h-11 shrink-0 whitespace-nowrap gap-1.5 rounded-full px-3.5 text-sm"
         >
           <UsersRound className="size-4 shrink-0" aria-hidden="true" />
           <span>
@@ -625,7 +625,7 @@ export function SpaceSettingsClient({
             <TabsTrigger
               value="ai"
               aria-label={tSet("tabAi")}
-              className="min-h-10 shrink-0 whitespace-nowrap gap-1.5 rounded-full px-3.5 text-sm data-[state=active]:liquid-pill"
+              className="min-h-11 shrink-0 whitespace-nowrap gap-1.5 rounded-full px-3.5 text-sm"
             >
               <Sparkles className="size-4 shrink-0" aria-hidden="true" />
               <span>{tSet("tabAi")}</span>
@@ -633,7 +633,7 @@ export function SpaceSettingsClient({
             <TabsTrigger
               value="integrations"
               aria-label={tSet("tabIntegrations")}
-              className="min-h-10 shrink-0 whitespace-nowrap gap-1.5 rounded-full px-3.5 text-sm data-[state=active]:liquid-pill"
+              className="min-h-11 shrink-0 whitespace-nowrap gap-1.5 rounded-full px-3.5 text-sm"
             >
               <FileSpreadsheet className="size-4 shrink-0" aria-hidden="true" />
               <span>{tSet("tabIntegrations")}</span>

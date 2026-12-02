@@ -136,3 +136,9 @@ Header64px, actions44px icon-first; bottom navigation5items gồm Settings và a
 
 ## Navigation performance contract
 Every route/data-loading change must include prefetch for safe navigation, an explicit scoped cache/invalidation policy and layout-matched skeleton loading. See AGENTS.md Navigation performance. Private authorization/credential/financial APIs remain no-store; public catalogs use explicit TTLs. Router/client caching must be scoped to the current session and refreshed after mutations/sign-out. Never prefetch state-changing routes. Skeletons use the existing shadcn primitive, semantic border/muted fills, one loading status, reduced motion, and no fake delay. Retain existing data during background refresh.
+
+### Tabs and spending charts (2026-12-02)
+
+Shared Radix Tabs use one decorative liquid-glass indicator, with the same motion family as the dock (`motion.selectionMs = 420`). Content changes immediately; motion uses transforms and respects reduced-motion live changes. Selection remains visible before hydration and without ResizeObserver. Observers and GSAP contexts are cleaned up when removed.
+
+Category donut charts use `chartCategoryAssignments` from the token contract for common categories, then stable slug hashing for the rest. Keep hues consistent across filters/themes, SVG glyph callouts, proportional bars and legend rows. Use exact minor units for slice ratios; never truncate exact amounts or rely on color alone. The analytics layout stacks at mobile sizes and places chart/list side by side on desktop.
