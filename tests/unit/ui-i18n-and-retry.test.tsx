@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import * as React from "react";
+import {QueryClient,QueryClientProvider} from "@tanstack/react-query";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { AppI18nProvider } from "@/i18n/client";
@@ -143,7 +144,8 @@ describe("Reviewer QA Priorities: EN Purity, Empty MoneyInput UX, Compact Header
 
     const { container, unmount } = render(
       <AppI18nProvider locale="en" messages={enMessages}>
-        <AssistantClient
+        <QueryClientProvider client={new QueryClient()}>
+        <AssistantClient userId="fixture-user"
           spaceId="space-1"
           homeCurrencyCode="USD"
           role="owner"
@@ -164,6 +166,7 @@ describe("Reviewer QA Priorities: EN Purity, Empty MoneyInput UX, Compact Header
             },
           ]}
         />
+        </QueryClientProvider>
       </AppI18nProvider>
     );
 
@@ -190,7 +193,8 @@ describe("Reviewer QA Priorities: EN Purity, Empty MoneyInput UX, Compact Header
     // Also verify Vietnamese mode renders Vietnamese inline retry
     render(
       <AppI18nProvider locale="vi" messages={viMessages}>
-        <AssistantClient
+        <QueryClientProvider client={new QueryClient()}>
+        <AssistantClient userId="fixture-user"
           spaceId="space-1"
           homeCurrencyCode="VND"
           role="owner"
@@ -211,6 +215,7 @@ describe("Reviewer QA Priorities: EN Purity, Empty MoneyInput UX, Compact Header
             },
           ]}
         />
+        </QueryClientProvider>
       </AppI18nProvider>
     );
 

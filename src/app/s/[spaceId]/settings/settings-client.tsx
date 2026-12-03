@@ -1237,8 +1237,8 @@ export function SpaceSettingsClient({
                             </AlertDialogTitle>
                             <AlertDialogDescription>
                               {isEn
-                                ? "The stored key will be removed. If active, AI will switch to the platform default."
-                                : "Khóa đã lưu sẽ bị xóa. Nếu đang dùng provider này, AI sẽ chuyển về mặc định."}
+                                ? "Deletes this saved connection and its key from Vault. Pending requests are canceled; AI returns to default. To invalidate copies outside Voyara, revoke the key at your provider."
+                                : "Xóa kết nối và khóa trong Vault. Yêu cầu đang chờ sẽ dừng; AI chuyển về mặc định. Muốn vô hiệu bản sao ngoài Voyara, hãy thu hồi key tại nhà cung cấp."}
                             </AlertDialogDescription>
                           </AlertDialogHeader>
                           <AlertDialogFooter>
@@ -1263,6 +1263,13 @@ export function SpaceSettingsClient({
                                       },
                                     },
                                   );
+                                  setAiApiKey("");
+                                  setAiBaseUrl("");
+                                  setProofId(null);
+                                  setAvailableModels([]);
+                                  setSelectedModel("");
+                                  setAiProviderName("");
+                                  setShowProviderForm(false);
                                   if (
                                     initialAiSettings.active_profile_id ===
                                     profile.id

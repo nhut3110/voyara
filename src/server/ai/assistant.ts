@@ -7,6 +7,7 @@ import { loadCanonicalSystemPrompt } from "./system-prompt";
 import { getServerEnv } from "@/server/env";
 import {
   getPrivatePgPool,
+  withPrivateTransaction,
 } from "@/server/db/private-pg";
 import { createUserSupabaseClient } from "@/server/db/supabase";
 import { getAuthorizedSpaceDetail } from "@/server/spaces/service";
@@ -795,7 +796,17 @@ export async function runBoundedAiChatTurn(params: {
           : "Mình chưa nhận được kết quả phù hợp. Bạn thử lại nhé.",
     );
     const requestId = createRequestId();
-    const savedMsg = await pool.query(
+    const resultPayload = await withPrivateTransaction(async (client) => {
+      // Match provider removal lock order, so no completed response can be
+      // persisted after removal has scrubbed its replay copies.
+      await client.query("SELECT id FROM public.spaces WHERE id=$1 FOR SHARE", [params.spaceId]);
+      const current = await client.query(
+        "SELECT version,mode FROM public.space_ai_settings WHERE space_id=$1 FOR SHARE",
+        [params.spaceId],
+      );
+      if (Number(current.rows[0]?.version ?? 1) !== aiStatus.settingsVersion || current.rows[0]?.mode === "disabled")
+        throw new AppError({code:"AI_SETTINGS_CHANGED",message:"Cấu hình AI đã đổi. Các khoản đã lưu vẫn còn; kiểm tra trước khi gửi lại.",status:409});
+    const savedMsg = await client.query(
       `INSERT INTO public.ai_messages (
          conversation_id, space_id, user_id, role, safe_text, draft_ids, model_id, request_id, tool_trace
        ) VALUES ($1, $2, $3, 'assistant', $4, $5, $6, $7, $8::jsonb)
@@ -814,7 +825,7 @@ export async function runBoundedAiChatTurn(params: {
 
     const draftsRes =
       toolCtx.createdDraftIds.length > 0
-        ? await pool.query(
+        ? await client.query(
             `SELECT id, draft_kind, target_expense_id, target_expected_version, proposal_json, missing_fields, attachment_id, status, version
              FROM private.ai_drafts
              WHERE space_id = $1 AND actor_user_id = $2 AND id = ANY($3::uuid[])`,
@@ -822,7 +833,6 @@ export async function runBoundedAiChatTurn(params: {
           )
         : { rows: [] };
 
-    params.onEvent?.({type:"text_delta",text:finalAssistantText});
     const resultPayload = {
       message: savedMsg.rows[0],
       drafts: draftsRes.rows,
@@ -830,7 +840,7 @@ export async function runBoundedAiChatTurn(params: {
       model_id: aiStatus.modelId,
     };
 
-    await pool.query(
+    await client.query(
       `INSERT INTO private.idempotency_keys (
          actor_user_id, action, idempotency_key, space_id, payload_hash, status, response_json, http_status
        ) VALUES ($1, 'ai_turn', $2, $3, $4, 'completed', $5, 200)
@@ -844,6 +854,9 @@ export async function runBoundedAiChatTurn(params: {
       ],
     );
 
+      return resultPayload;
+    });
+    params.onEvent?.({type:"text_delta",text:finalAssistantText});
     return resultPayload;
   } finally {
     await budget.finish().catch(() => undefined);

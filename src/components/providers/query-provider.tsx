@@ -8,9 +8,15 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
     const onChange = () => { void client.invalidateQueries({ queryKey: ["trips-dashboard"] }); };
     const onSignOut = () => { client.clear(); };
     const onSpaceChange = (event: Event) => {
-      const id = (event as CustomEvent<{ spaceId?: string }>).detail?.spaceId;
+      const detail = (event as CustomEvent<{ spaceId?: string; providerRemoved?: boolean }>).detail;
+      const id = detail?.spaceId;
       if (!id) return;
-      void client.invalidateQueries({ predicate: q => q.queryKey[0] === "space-section" && q.queryKey[2] === id });
+      if (detail?.providerRemoved) {
+        const matches = (q: {queryKey: readonly unknown[]}) => ["space-section", "ai-conversation", "ai-conversation-selection"].includes(String(q.queryKey[0])) && q.queryKey[2] === id;
+        void client.cancelQueries({predicate: matches}).then(() => client.resetQueries({predicate: matches}));
+        return;
+      }
+      void client.invalidateQueries({ predicate: q => ["space-section","ai-conversation"].includes(String(q.queryKey[0])) && q.queryKey[2] === id });
     };
     window.addEventListener("voyara:trips-changed", onChange);
     window.addEventListener("voyara:session-ended", onSignOut);
@@ -20,7 +26,7 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
     if (channel) channel.onmessage = event => {
       if (event.data === "session-ended") onSignOut();
       else if (event.data === "trips-changed") onChange();
-      else if (event.data?.type === "space-changed" && typeof event.data.spaceId === "string") onSpaceChange(new CustomEvent("change", { detail: { spaceId: event.data.spaceId } }));
+      else if (event.data?.type === "space-changed" && typeof event.data.spaceId === "string") onSpaceChange(new CustomEvent("change", { detail: { spaceId: event.data.spaceId, providerRemoved: event.data.providerRemoved === true } }));
     };
     return () => { window.removeEventListener("voyara:trips-changed", onChange); window.removeEventListener("voyara:session-ended", onSignOut); window.removeEventListener("voyara:space-changed", onSpaceChange); window.removeEventListener("voyara:space-cache-changed", onSpaceChange); channel?.close(); };
   }, [client]);

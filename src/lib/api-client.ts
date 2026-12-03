@@ -156,10 +156,11 @@ export async function apiFetch<T = unknown>(
     const cacheChange = spaceMatch && !["realtime", "fx", "attachments", "page-data", "expense-previews"].includes(spaceMatch[2] ?? "");
     if (cacheChange) {
       const spaceId = decodeURIComponent(spaceMatch[1]!);
-      window.dispatchEvent(new CustomEvent("voyara:space-cache-changed", { detail: { spaceId } }));
+      const providerRemoved = /\/ai\/providers$/.test(path) && (options?.body as { action?: string } | undefined)?.action === "delete";
+      window.dispatchEvent(new CustomEvent("voyara:space-cache-changed", { detail: { spaceId, providerRemoved } }));
       if (typeof BroadcastChannel !== "undefined") {
         const channel = new BroadcastChannel("voyara-cache");
-        channel.postMessage({ type: "space-changed", spaceId });
+        channel.postMessage({ type: "space-changed", spaceId, providerRemoved });
         channel.close();
       }
     }

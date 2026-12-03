@@ -73,6 +73,12 @@ export function followAiJobAsResponse(
             const before = last;
             for (const entry of data.events) ingest(entry);
             if (closed) break;
+            if (!data.events.length && ["completed", "failed", "interrupted"].includes(data.status)) {
+              emit({type:"error",code:"AI_REPLAY_CLEARED",message:"Lượt AI đã kết thúc. Kiểm tra lịch sử và khoản chi đã lưu trước khi gửi lại."});
+              cleanup();
+              controller.close();
+              break;
+            }
             if (data.next_sequence <= last) break;
             if (before === last)
               throw new Error(
@@ -148,6 +154,7 @@ export function followAiJobAsResponse(
 }
 export type AssistantStreamEvent = {
   type: string;
+  code?: string;
   text?: string;
   name?: string;
   status?: string;
@@ -180,6 +187,7 @@ export async function consumeAiEvents(
         if (!line) continue;
         const event = JSON.parse(line.slice(6)) as AssistantStreamEvent;
         onEvent(event);
+        if (event.type === "error") throw new Error(event.message || "Lượt AI đã dừng. Kiểm tra hội thoại trước khi gửi lại.");
         if (event.type === "done") finished = true;
       }
     }

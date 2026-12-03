@@ -16,6 +16,15 @@ AI_WORKER_TURN_TIMEOUT_MS = "720000"
 enabled = true
 head_sampling_rate = 0.1
 
+# Only application diagnostics with fixed messages; no invocation/subrequest traces.
+[observability.logs]
+enabled = true
+invocation_logs = false
+
+[observability.traces]
+enabled = false
+persist = false
+
 [triggers]
 crons = ["* * * * *"]
 

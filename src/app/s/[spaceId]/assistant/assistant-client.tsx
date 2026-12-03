@@ -1,6 +1,14 @@
 "use client";
 
 import * as React from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  aiConversationOptions,
+  type AiMessageRow,
+  type AiConversationBundle,
+  type InitialAiConversation,
+} from "@/lib/ai-conversation-query";
+import { AssistantHistorySkeleton } from "@/components/shared/assistant-history-skeleton";
 import Link from "next/link";
 import {
   Sparkles,
@@ -48,21 +56,12 @@ import { useAppLocale } from "@/i18n/client";
 import type { AppLocale } from "@/i18n/config";
 import {
   apiFetch,
+  ClientApiError,
   ensureCsrfToken,
   createClientIdempotencyKey,
 } from "@/lib/api-client";
 import { userFacingAssistantText } from "@/lib/assistant-display";
 import type { ExpenseStage } from "@/lib/money";
-
-interface AiMessageRow {
-  id: string;
-  role: "user" | "assistant" | "system_notice";
-  safe_text: string;
-  draft_ids: string[];
-  model_id: string | null;
-  created_at: string;
-  tool_trace?: ToolStep[];
-}
 
 type ToolStep = { name: string; status: "running" | "completed" | "error" };
 
@@ -269,12 +268,16 @@ interface AiConversationSummary {
 }
 
 export function AssistantClient({
+  userId,
+  initialConversation,
   spaceId,
   homeCurrencyCode,
   role,
   initialStatus,
   initialConversations,
 }: {
+  userId: string;
+  initialConversation?: InitialAiConversation | null;
   spaceId: string;
   homeCurrencyCode: string;
   role: "owner" | "editor" | "viewer";
@@ -292,28 +295,64 @@ export function AssistantClient({
   const locale = useAppLocale();
   const isEn = locale === "en";
 
+  const queryClient = useQueryClient();
+  const savedSelection = queryClient.getQueryData<{ id: string | null }>([
+    "ai-conversation-selection",
+    userId,
+    spaceId,
+  ]);
+  const firstId =
+    savedSelection &&
+    (savedSelection.id === null ||
+      initialConversations.some((c) => c.id === savedSelection.id))
+      ? savedSelection.id
+      : (initialConversations[0]?.id ?? null);
+  const cachedFirst = firstId
+    ? queryClient.getQueryState<AiConversationBundle>(
+        aiConversationOptions(userId, spaceId, firstId).queryKey,
+      )
+    : undefined;
+  const boot =
+    initialConversation?.id === firstId ? initialConversation : undefined;
+  const seeded =
+    boot &&
+    (!cachedFirst?.data || (boot.loadedAt ?? 0) > cachedFirst.dataUpdatedAt)
+      ? boot.data
+      : cachedFirst?.data;
+  const [historyError, setHistoryError] = React.useState("");
+  const [loadedConversationId, setLoadedConversationId] = React.useState<
+    string | null
+  >(seeded ? firstId : null);
+  const activeConversationRef = React.useRef<string | null>(firstId);
   const [status, setStatus] = React.useState(initialStatus);
   const [conversations, setConversations] =
     React.useState<AiConversationSummary[]>(initialConversations);
   const [activeConvId, setActiveConvId] = React.useState<string | null>(
-    initialConversations[0]?.id ?? null,
+    firstId,
   );
-  const [messages, setMessages] = React.useState<AiMessageRow[]>([]);
-  const [drafts, setDrafts] = React.useState<AiDraftItem[]>([]);
+  const [messages, setMessages] = React.useState<AiMessageRow[]>(
+    seeded?.messages ?? [],
+  );
+  const [drafts, setDrafts] = React.useState<AiDraftItem[]>(
+    seeded?.drafts ?? [],
+  );
   const [selectedBatchIds, setSelectedBatchIds] = React.useState<Set<string>>(
     new Set(),
   );
 
   const [input, setInput] = React.useState("");
-  const [sending, setSending] = React.useState(false);
+  const [sending, setSending] = React.useState(!!seeded?.active_job);
   const [historyOpen, setHistoryOpen] = React.useState(false);
   const composerRef = React.useRef<HTMLTextAreaElement>(null);
-  React.useEffect(() => {
-    const field = composerRef.current;
-    if (!field) return;
-    field.style.height = "44px";
-    field.style.height = `${Math.min(Math.max(field.scrollHeight, 44), 160)}px`;
-  }, [input]);
+  const resizeComposer=React.useCallback(()=>{
+    const field=composerRef.current;if(!field)return;
+    const viewport=window.visualViewport;
+    const screenHeight=viewport&&viewport.scale===1?viewport.height:window.innerHeight;
+    const limit=Math.min(160,Math.max(44,screenHeight-280));
+    field.style.maxHeight=`${limit}px`;field.style.height="44px";
+    field.style.height=`${Math.min(Math.max(field.scrollHeight,44),limit)}px`;
+  },[]);
+  React.useLayoutEffect(()=>{resizeComposer();},[input,resizeComposer]);
   const messageAttemptRef = React.useRef<{
     conversationId: string;
     prompt: string;
@@ -322,7 +361,11 @@ export function AssistantClient({
   const [activeJob, setActiveJob] = React.useState<{
     id: string;
     conversationId: string;
-  } | null>(null);
+  } | null>(
+    seeded?.active_job && firstId
+      ? { id: seeded.active_job.id, conversationId: firstId }
+      : null,
+  );
   const [livePhase, setLivePhase] = React.useState("thinking");
   const [liveText, setLiveText] = React.useState("");
   const [retrying, setRetrying] = React.useState(false);
@@ -331,93 +374,137 @@ export function AssistantClient({
   const [liveError, setLiveError] = React.useState("");
   const [committingId, setCommittingId] = React.useState<string | null>(null);
 
+  const feedRef = React.useRef<HTMLDivElement>(null);
   const followBottomRef = React.useRef(true);
-  React.useEffect(() => {
-    const track = () => {
-      followBottomRef.current =
-        document.documentElement.scrollHeight -
-          window.scrollY -
-          window.innerHeight <
-        240;
+  const shellRef=React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(()=>{
+    const viewport=window.visualViewport;
+    const update=()=>{
+      const height=viewport&&viewport.scale===1?viewport.height:window.innerHeight;
+      shellRef.current?.style.setProperty("--assistant-screen-height",`${height}px`);
+      resizeComposer();
+      if(feedRef.current&&followBottomRef.current)feedRef.current.scrollTop=feedRef.current.scrollHeight;
     };
-    window.addEventListener("scroll", track, { passive: true });
-    return () => window.removeEventListener("scroll", track);
-  }, []);
-  React.useEffect(() => {
-    if (!followBottomRef.current) return;
-    const frame = requestAnimationFrame(() =>
-      window.scrollTo({
-        top: document.documentElement.scrollHeight,
-        behavior: "instant",
-      }),
-    );
-    return () => cancelAnimationFrame(frame);
+    update();viewport?.addEventListener("resize",update);window.addEventListener("resize",update);
+    return()=>{viewport?.removeEventListener("resize",update);window.removeEventListener("resize",update);};
+  },[resizeComposer]);
+  React.useLayoutEffect(() => {
+    const feed = feedRef.current;
+    if (feed && followBottomRef.current) feed.scrollTop = feed.scrollHeight;
   }, [messages, liveText, liveSteps, pendingMessage]);
-  const loadConversation = React.useCallback(
-    async (convId: string) => {
-      try {
-        const res = await apiFetch<{
-          messages: AiMessageRow[];
-          drafts: AiDraftItem[];
-          active_job?: { id: string } | null;
-        }>(
-          `/api/v1/spaces/${encodeURIComponent(spaceId)}/ai/conversations/${encodeURIComponent(convId)}`,
+  const applyConversation = React.useCallback(
+    (id: string, res: AiConversationBundle) => {
+      if (activeConversationRef.current !== id) return;
+      setMessages(res.messages ?? []);
+      setDrafts(res.drafts ?? []);
+      setLoadedConversationId(id);
+      setHistoryError("");
+      if (res.active_job)
+        setActiveJob((old) =>
+          old?.id === res.active_job!.id
+            ? old
+            : { id: res.active_job!.id, conversationId: id },
         );
-        setMessages(res.messages ?? []);
-        setDrafts(res.drafts ?? []);
-        if (res.active_job)
-          setActiveJob((old) =>
-            old?.id === res.active_job!.id
-              ? old
-              : { id: res.active_job!.id, conversationId: convId },
-          );
-      } catch {
-        // Ignore if empty
-      }
     },
-    [spaceId],
+    [],
   );
-
+  const loadConversation = React.useCallback(
+    async (id: string) => {
+      const res = await queryClient.fetchQuery({
+        ...aiConversationOptions(userId, spaceId, id),
+        staleTime: 0,
+      });
+      applyConversation(id, res);
+      return res;
+    },
+    [queryClient, userId, spaceId, applyConversation],
+  );
+  const chooseConversation = (id: string | null) => {
+    queryClient.setQueryDefaults(
+      ["ai-conversation-selection", userId, spaceId],
+      { gcTime: 10 * 60 * 1000 },
+    );
+    queryClient.setQueryData(["ai-conversation-selection", userId, spaceId], {
+      id,
+    });
+    activeConversationRef.current = id;
+    setActiveConvId(id);
+    setHistoryError("");
+    setSelectedBatchIds(new Set());
+    const cached = id
+      ? queryClient.getQueryData<AiConversationBundle>(
+          aiConversationOptions(userId, spaceId, id).queryKey,
+        )
+      : undefined;
+    setMessages(cached?.messages ?? []);
+    setDrafts(cached?.drafts ?? []);
+    setLoadedConversationId(cached ? id : null);
+    followBottomRef.current = true;
+  };
   React.useEffect(() => {
     if (!activeConvId) return;
     let cancelled = false;
-    void apiFetch<{
-      messages: AiMessageRow[];
-      drafts: AiDraftItem[];
-      active_job?: { id: string } | null;
-    }>(
-      `/api/v1/spaces/${encodeURIComponent(spaceId)}/ai/conversations/${encodeURIComponent(activeConvId)}`,
+    const options = aiConversationOptions(userId, spaceId, activeConvId);
+    if (
+      initialConversation?.id === activeConvId &&
+      (!queryClient.getQueryData(options.queryKey) ||
+        (initialConversation.loadedAt ?? 0) >
+          (queryClient.getQueryState(options.queryKey)?.dataUpdatedAt ?? 0))
     )
+      queryClient.setQueryData(options.queryKey, initialConversation.data, {
+        updatedAt: initialConversation.loadedAt ?? Date.now(),
+      });
+    void queryClient
+      .fetchQuery(options)
       .then((res) => {
-        if (!cancelled) {
-          setMessages(res.messages ?? []);
-          setDrafts(res.drafts ?? []);
-          if (res.active_job)
-            setActiveJob((old) =>
-              old?.id === res.active_job!.id
-                ? old
-                : { id: res.active_job!.id, conversationId: activeConvId },
-            );
-        }
+        if (!cancelled) applyConversation(activeConvId, res);
       })
-      .catch(() => undefined);
-
+      .catch((error) => {
+        if (cancelled || activeConversationRef.current !== activeConvId) return;
+        if (
+          error instanceof ClientApiError &&
+          [401, 403, 404].includes(error.status)
+        ) {
+          queryClient.removeQueries({ queryKey: options.queryKey });
+          setMessages([]);
+          setDrafts([]);
+          setLoadedConversationId(null);
+        }
+        setHistoryError(
+          isEn
+            ? "Couldn't load this conversation."
+            : "Chưa tải được hội thoại này.",
+        );
+      });
     return () => {
       cancelled = true;
     };
-  }, [activeConvId, spaceId]);
+  }, [
+    activeConvId,
+    spaceId,
+    userId,
+    queryClient,
+    initialConversation,
+    applyConversation,
+    isEn,
+  ]);
 
   const handleGrantConsent = async () => {
     if (!status.consent_tokens?.length) return;
     try {
-      for (const token of status.consent_tokens) await apiFetch(
-        `/api/v1/spaces/${encodeURIComponent(spaceId)}/ai/consent`,
-        {
-          method: "POST",
-          body: { consent_token: token },
-        },
+      for (const token of status.consent_tokens)
+        await apiFetch(
+          `/api/v1/spaces/${encodeURIComponent(spaceId)}/ai/consent`,
+          {
+            method: "POST",
+            body: { consent_token: token },
+          },
+        );
+      setStatus(
+        await apiFetch(
+          `/api/v1/spaces/${encodeURIComponent(spaceId)}/ai/status`,
+        ),
       );
-      setStatus(await apiFetch(`/api/v1/spaces/${encodeURIComponent(spaceId)}/ai/status`));
       toast.success(
         isEn
           ? "AI provider consent saved."
@@ -524,7 +611,13 @@ export function AssistantClient({
     const rawPrompt =
       typeof overridePrompt === "string" ? overridePrompt : input;
     const trimmed = rawPrompt.trim();
-    if (!trimmed || sending) return;
+    if (
+      !trimmed ||
+      sending ||
+      (activeConvId && loadedConversationId !== activeConvId) ||
+      historyError
+    )
+      return;
 
     followBottomRef.current = true;
     setSending(true);
@@ -546,6 +639,12 @@ export function AssistantClient({
           { method: "POST", body: { title: trimmed.slice(0, 60) } },
         );
         convId = created.id;
+        queryClient.setQueryData(
+          ["ai-conversation-selection", userId, spaceId],
+          { id: convId },
+        );
+        activeConversationRef.current = convId;
+        setLoadedConversationId(convId);
         setActiveConvId(convId);
         setConversations((prev) => [created, ...prev]);
       }
@@ -607,12 +706,7 @@ export function AssistantClient({
       setLiveError(message);
       toast.error(message);
       if (convId) {
-        const refreshed = await apiFetch<{
-          messages: AiMessageRow[];
-          drafts: AiDraftItem[];
-        }>(
-          `/api/v1/spaces/${encodeURIComponent(spaceId)}/ai/conversations/${encodeURIComponent(convId)}`,
-        ).catch(() => null);
+        const refreshed = await loadConversation(convId).catch(() => null);
         if (refreshed) {
           setMessages(refreshed.messages ?? []);
           setDrafts(refreshed.drafts ?? []);
@@ -782,6 +876,8 @@ export function AssistantClient({
     );
   }
 
+  const historyLoading =
+    !!activeConvId && loadedConversationId !== activeConvId && !historyError;
   const pendingDrafts = drafts.filter((d) => d.status === "pending");
   const samplePrompts = isEn
     ? [
@@ -803,10 +899,10 @@ export function AssistantClient({
       : "");
 
   return (
-    <div className="flex min-h-[calc(100dvh-11rem)] w-full min-w-0 flex-col gap-4 sm:gap-5 lg:min-h-[calc(100dvh-8rem)]">
-      <div className="flex min-w-0 items-center justify-between gap-2">
+    <div ref={shellRef} data-assistant-shell className="flex h-[max(9rem,calc(var(--assistant-screen-height,100dvh)-12rem-env(safe-area-inset-bottom,0px)))] min-h-0 w-full min-w-0 flex-col gap-3 lg:h-[calc(var(--assistant-screen-height,100dvh)-8rem)]">
+      <div className="flex min-w-0 shrink-0 items-center justify-between gap-2 border-b border-border/60 pb-3">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-secondary text-primary">
             <Sparkles className="size-5" aria-hidden="true" />
           </div>
           <div className="min-w-0">
@@ -853,8 +949,18 @@ export function AssistantClient({
                     key={c.id}
                     variant={activeConvId === c.id ? "secondary" : "ghost"}
                     disabled={sending}
+                    onPointerEnter={() =>
+                      void queryClient.prefetchQuery(
+                        aiConversationOptions(userId, spaceId, c.id),
+                      )
+                    }
+                    onFocus={() =>
+                      void queryClient.prefetchQuery(
+                        aiConversationOptions(userId, spaceId, c.id),
+                      )
+                    }
                     onClick={() => {
-                      setActiveConvId(c.id);
+                      chooseConversation(c.id);
                       setLiveError("");
                       setPendingMessage("");
                       setHistoryOpen(false);
@@ -874,9 +980,7 @@ export function AssistantClient({
             aria-label={isEn ? "New conversation" : "Hội thoại mới"}
             disabled={sending}
             onClick={() => {
-              setActiveConvId(null);
-              setMessages([]);
-              setDrafts([]);
+              chooseConversation(null);
               setLiveError("");
               setPendingMessage("");
             }}
@@ -887,7 +991,7 @@ export function AssistantClient({
         </div>
       </div>
 
-      <div className="flex min-w-0 flex-1 flex-col gap-3">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
         {!status.user_has_consent && !!status.consent_tokens?.length && (
           <Alert className="bg-info text-info-foreground">
             <ShieldAlert className="size-4" />
@@ -900,11 +1004,15 @@ export function AssistantClient({
               <span>
                 {isEn ? (
                   <>
-                    Messages are sent to the configured AI provider and safety service to process expenses and statistics. Saved connection details stay hidden.
+                    Messages are sent to the configured AI provider and safety
+                    service to process expenses and statistics. Saved connection
+                    details stay hidden.
                   </>
                 ) : (
                   <>
-                    Nội dung tin nhắn được gửi tới nhà cung cấp AI và dịch vụ kiểm tra an toàn đã cấu hình để xử lý khoản chi và thống kê. Thông tin kết nối đã lưu được ẩn.
+                    Nội dung tin nhắn được gửi tới nhà cung cấp AI và dịch vụ
+                    kiểm tra an toàn đã cấu hình để xử lý khoản chi và thống kê.
+                    Thông tin kết nối đã lưu được ẩn.
                   </>
                 )}
               </span>
@@ -920,18 +1028,50 @@ export function AssistantClient({
         )}
 
         {/* Messages Feed */}
-        <div className="min-w-0">
-          <div className="flex min-h-[min(42dvh,22rem)] min-w-0 flex-col gap-6 px-1 py-4 sm:px-2 sm:py-6">
-            {messages.length === 0 && !sending && !pendingMessage ? (
+        <div
+          ref={feedRef}
+          onScroll={(e) => {
+            const f = e.currentTarget;
+            followBottomRef.current =
+              f.scrollHeight - f.scrollTop - f.clientHeight < 120;
+          }}
+          className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-1 [scrollbar-width:thin]"
+        >
+          <div className="flex min-h-full min-w-0 flex-col gap-5 py-3 sm:px-2 sm:py-4">
+            {historyLoading ? (
+              <AssistantHistorySkeleton />
+            ) : historyError ? (
+              <div
+                role="alert"
+                className="my-auto flex flex-col items-center gap-3 py-10 text-center"
+              >
+                <CircleAlert className="size-6 text-muted-foreground" />
+                <p className="text-sm text-muted-foreground">{historyError}</p>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    if (activeConvId)
+                      void loadConversation(activeConvId).catch(
+                        () => undefined,
+                      );
+                  }}
+                >
+                  {isEn ? "Retry" : "Thử lại"}
+                </Button>
+              </div>
+            ) : null}
+            {!historyLoading &&
+            !historyError &&
+            messages.length === 0 &&
+            !sending &&
+            !pendingMessage ? (
               <div className="flex flex-1 flex-col items-center justify-center gap-3 px-2 py-10 text-center">
                 <div className="flex size-16 items-center justify-center rounded-3xl bg-primary/10 text-primary">
                   <Sparkles className="size-8" aria-hidden="true" />
                 </div>
                 <div className="space-y-1">
                   <p className="text-xl font-semibold tracking-tight text-foreground">
-                    {isEn
-                      ? "What would you like to log today?"
-                      : "Hôm nay bạn cần gì?"}
+                    {isEn ? "What did you spend today?" : "Hôm nay bạn chi gì?"}
                   </p>
                   <p className="text-sm text-muted-foreground">
                     {isEn
@@ -939,15 +1079,18 @@ export function AssistantClient({
                       : "Ghi chi tiêu tự nhiên hoặc hỏi nhanh về ngân sách chuyến đi."}
                   </p>
                 </div>
-                <div className="mt-3 flex max-w-lg flex-wrap justify-center gap-2">
+                <div className="mt-3 grid w-full max-w-md gap-2 text-left">
                   {samplePrompts.map((sample) => (
                     <Button
                       key={sample}
                       type="button"
-                      variant="secondary"
+                      variant="outline"
                       size="sm"
-                      onClick={() => setInput(sample)}
-                      className="liquid-pill h-auto min-h-11 max-w-full whitespace-normal rounded-2xl px-4 py-2 text-left text-xs shadow-none"
+                      onClick={() => {
+                        setInput(sample);
+                        composerRef.current?.focus();
+                      }}
+                      className="h-auto min-h-11 max-w-full justify-start whitespace-normal rounded-2xl border-border/70 bg-card px-4 py-3 text-left text-sm font-normal shadow-none transition-colors hover:bg-secondary/50"
                     >
                       {sample}
                     </Button>
@@ -978,7 +1121,7 @@ export function AssistantClient({
                       </div>
                     )}
                     <div
-                      className={`flex min-w-0 flex-col gap-3 text-sm leading-7 ${
+                      className={`flex min-w-0 flex-col gap-3 text-base leading-7 ${
                         m.role === "user"
                           ? "max-w-[85%] rounded-3xl bg-secondary px-4 py-2.5 text-secondary-foreground"
                           : "w-full max-w-[92%] pt-0.5 text-foreground"
@@ -1146,59 +1289,59 @@ export function AssistantClient({
               </div>
             )}
           </div>
+
+          {/* Pending Human-Confirmed Drafts */}
+          {pendingDrafts.length > 0 && (
+            <section className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base font-semibold text-foreground">
+                  {isEn
+                    ? `Drafts awaiting confirmation (${pendingDrafts.length})`
+                    : `Thẻ nháp chờ bạn xác nhận (${pendingDrafts.length})`}
+                </h2>
+                {selectedBatchIds.size > 1 && (
+                  <Button
+                    type="button"
+                    disabled={committingId !== null}
+                    onClick={() => void handleCommitBatch()}
+                    className="min-h-11 gap-1.5 rounded-full"
+                  >
+                    <CheckCheck className="size-4" aria-hidden="true" />
+                    <span>
+                      {isEn
+                        ? `Save (${selectedBatchIds.size}) selected`
+                        : `Lưu cùng lúc (${selectedBatchIds.size}) khoản đã chọn`}
+                    </span>
+                  </Button>
+                )}
+              </div>
+
+              {drafts.map((d) => (
+                <AiDraftCard
+                  key={d.id}
+                  draft={d}
+                  homeCurrencyCode={homeCurrencyCode}
+                  selectedForBatch={selectedBatchIds.has(d.id)}
+                  onToggleSelectBatch={
+                    pendingDrafts.length > 1
+                      ? (checked) => {
+                          setSelectedBatchIds((prev) => {
+                            const next = new Set(prev);
+                            if (checked) next.add(d.id);
+                            else next.delete(d.id);
+                            return next;
+                          });
+                        }
+                      : undefined
+                  }
+                  busy={committingId === d.id || committingId === "batch"}
+                  onConfirmCommit={(opts) => handleCommitSingle(d, opts)}
+                  onDiscard={() => handleDiscardDraft(d.id)}
+                />
+              ))}
+            </section>
+          )}
         </div>
-
-        {/* Pending Human-Confirmed Drafts */}
-        {pendingDrafts.length > 0 && (
-          <section className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base font-semibold text-foreground">
-                {isEn
-                  ? `Drafts awaiting confirmation (${pendingDrafts.length})`
-                  : `Thẻ nháp chờ bạn xác nhận (${pendingDrafts.length})`}
-              </h2>
-              {selectedBatchIds.size > 1 && (
-                <Button
-                  type="button"
-                  disabled={committingId !== null}
-                  onClick={() => void handleCommitBatch()}
-                  className="min-h-11 gap-1.5 rounded-full"
-                >
-                  <CheckCheck className="size-4" aria-hidden="true" />
-                  <span>
-                    {isEn
-                      ? `Save (${selectedBatchIds.size}) selected`
-                      : `Lưu cùng lúc (${selectedBatchIds.size}) khoản đã chọn`}
-                  </span>
-                </Button>
-              )}
-            </div>
-
-            {drafts.map((d) => (
-              <AiDraftCard
-                key={d.id}
-                draft={d}
-                homeCurrencyCode={homeCurrencyCode}
-                selectedForBatch={selectedBatchIds.has(d.id)}
-                onToggleSelectBatch={
-                  pendingDrafts.length > 1
-                    ? (checked) => {
-                        setSelectedBatchIds((prev) => {
-                          const next = new Set(prev);
-                          if (checked) next.add(d.id);
-                          else next.delete(d.id);
-                          return next;
-                        });
-                      }
-                    : undefined
-                }
-                busy={committingId === d.id || committingId === "batch"}
-                onConfirmCommit={(opts) => handleCommitSingle(d, opts)}
-                onDiscard={() => handleDiscardDraft(d.id)}
-              />
-            ))}
-          </section>
-        )}
 
         {/* IME-safe Message Composer */}
         <form
@@ -1206,7 +1349,7 @@ export function AssistantClient({
             e.preventDefault();
             void handleSendMessage();
           }}
-          className="mt-auto sticky bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] z-10 flex min-w-0 items-end gap-2 rounded-[2rem] border border-border bg-card/95 p-1.5 shadow-sm backdrop-blur lg:bottom-4"
+          className="z-10 mt-auto flex min-w-0 shrink-0 items-end gap-2 rounded-3xl border border-input/70 bg-card p-1.5 shadow-sm transition-shadow focus-within:ring-2 focus-within:ring-ring/15"
         >
           <Textarea
             ref={composerRef}
@@ -1216,7 +1359,12 @@ export function AssistantClient({
                 ? "Message the expense copilot"
                 : "Nhập nội dung cho trợ lý chi tiêu"
             }
-            disabled={!status.user_has_consent || sending}
+            disabled={
+              !status.user_has_consent ||
+              sending ||
+              historyLoading ||
+              !!historyError
+            }
             value={input}
             maxLength={4000}
             onChange={(e) => setInput(e.target.value)}
@@ -1230,12 +1378,26 @@ export function AssistantClient({
                 void handleSendMessage();
               }
             }}
-            placeholder={role === "viewer" ? (isEn ? "Ask about spending…" : "Hỏi về chi tiêu…") : (isEn ? "Add an expense…" : "Nhập khoản chi…")}
+            placeholder={
+              role === "viewer"
+                ? isEn
+                  ? "Ask about spending…"
+                  : "Hỏi về chi tiêu…"
+                : isEn
+                  ? "Add an expense…"
+                  : "Nhập khoản chi…"
+            }
             className="min-h-11 max-h-40 flex-1 resize-none overflow-y-auto rounded-none border-0 bg-transparent px-3 py-3 text-base leading-5 shadow-none hover:border-transparent focus-visible:border-transparent focus-visible:bg-transparent focus-visible:outline-none"
           />
           <Button
             type="submit"
-            disabled={!status.user_has_consent || sending || !input.trim()}
+            disabled={
+              !status.user_has_consent ||
+              sending ||
+              historyLoading ||
+              !!historyError ||
+              !input.trim()
+            }
             size="icon"
             aria-label={isEn ? "Send message" : "Gửi tin nhắn"}
             className="size-11 shrink-0 rounded-full"

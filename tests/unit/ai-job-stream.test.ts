@@ -139,4 +139,14 @@ describe("durable AI WebSocket delivery", () => {
     await done;
     expect(reads).toBe(2);
   });
+  it("closes an interrupted job whose replay was scrubbed instead of waiting forever", async () => {
+    mocks.api.mockImplementation(async (path: string) => path.endsWith("/realtime")
+      ? {url:"https://fixture.supabase.co",publishable_key:"public",access_token:"fixture",user_id:"actor"}
+      : {status:"interrupted",next_sequence:0,events:[]});
+    const events: AssistantStreamEvent[] = [];
+    await expect(consumeAiEvents(followAiJobAsResponse("space", "job"), e => events.push(e))).rejects.toThrow("Lượt AI đã kết thúc");
+    expect(events.some(e => e.type === "error" && e.code === "AI_REPLAY_CLEARED")).toBe(true);
+    expect(mocks.remove).toHaveBeenCalled();
+  });
+
 });

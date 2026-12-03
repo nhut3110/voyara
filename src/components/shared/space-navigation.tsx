@@ -1,4 +1,5 @@
 "use client";
+import {AssistantHistorySkeleton} from "@/components/shared/assistant-history-skeleton";
 
 import * as React from "react";
 import { usePathname } from "next/navigation";
@@ -52,6 +53,7 @@ export function SpaceRouteContent({ children, userId, spaceId }: { children: Rea
 type Section = "overview" | "expenses" | "analytics" | "assistant" | "settings";
 export function SpaceContentSkeleton({ kind }: { kind?: string }) {
   const section: Section = (["overview", "expenses", "analytics", "assistant", "settings"] as string[]).includes(kind ?? "") ? kind as Section : "overview";
+  if(section==="assistant")return <div role="status" aria-label="Đang tải trợ lý / Loading assistant" className="mx-auto flex h-[calc(100dvh-12rem-env(safe-area-inset-bottom,0px))] min-h-[24rem] max-w-3xl flex-col gap-3 lg:h-[calc(100dvh-8rem)]"><div className="flex items-center gap-3" aria-hidden="true"><Skeleton className="size-10 rounded-2xl"/><div className="space-y-2"><Skeleton className="h-4 w-32"/><Skeleton className="h-3 w-44"/></div><Skeleton className="ml-auto size-11 rounded-full"/></div><div className="min-h-0 flex-1"><AssistantHistorySkeleton announce={false}/></div><Skeleton className="h-14 shrink-0 rounded-3xl" aria-hidden="true"/></div>;
   return <div role="status" aria-label="Loading section / Đang tải nội dung" aria-busy="true" className="mx-auto w-full max-w-4xl space-y-5">
     {section === "overview" ? <>
       <Skeleton className="h-8 w-3/5 max-w-80 rounded-lg bg-border" />
@@ -69,8 +71,6 @@ export function SpaceContentSkeleton({ kind }: { kind?: string }) {
       <Skeleton className="h-20 rounded-3xl" /><Skeleton className="h-14 rounded-full" />
       <div className="space-y-5 rounded-3xl border border-border p-4"><Skeleton className="h-6 w-36" /><div className="mx-auto flex h-64 items-center justify-center"><Skeleton className="size-44 rounded-full border-[30px] border-border bg-transparent" /></div>{[0,1,2].map(i => <div key={i} className="flex items-center gap-3"><Skeleton className="size-9 rounded-full" /><div className="flex-1 space-y-3"><Skeleton className="h-4 w-full" /><Skeleton className="h-1.5 w-full rounded-full" /></div></div>)}</div>
       <Skeleton className="h-72 rounded-3xl" />
-    </> : section === "assistant" ? <>
-      <div className="flex items-center gap-3"><Skeleton className="size-11 rounded-xl bg-border" /><Skeleton className="h-6 w-36" /></div><Skeleton className="h-48 rounded-2xl" /><Skeleton className="h-24 rounded-2xl" />
     </> : <><Skeleton className="h-7 w-32 bg-border" />{[0,1,2].map(i => <div key={i} className="space-y-3 rounded-2xl border border-border bg-card p-4"><Skeleton className="h-5 w-36" /><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /></div>)}</>}
   </div>;
 }

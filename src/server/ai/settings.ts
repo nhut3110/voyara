@@ -968,6 +968,9 @@ export async function manageOwnerAiProfile(params: {
           message: "Cấu hình vừa đổi. Tải lại và thử lại.",
           status: 409,
         });
+      const target=await client.query("SELECT id,base_url FROM private.ai_provider_profiles WHERE id=$1 AND space_id=$2 AND owner_id=$3 FOR UPDATE",[params.profileId,params.spaceId,params.userId]);
+      if(!target.rowCount)throw new AppError({code:"NOT_FOUND",message:"Provider không tồn tại.",status:404});
+      const endpoint=String(target.rows[0].base_url);
       if (settings.rows[0]?.active_profile_id === params.profileId) {
         const old = await client.query(
           "DELETE FROM private.ai_credentials WHERE space_id=$1 RETURNING vault_secret_id",
@@ -982,6 +985,27 @@ export async function manageOwnerAiProfile(params: {
           [params.spaceId],
         );
       }
+      else await client.query("UPDATE public.space_ai_settings SET version=version+1,updated_at=now() WHERE space_id=$1",[params.spaceId]);
+      // Fence workers before scrubbing replay data. Keep job/idempotency tombstones:
+      // deleting them would allow a retried request to execute financial tools twice.
+      // Reservation accounting remains intact; worker recovery settles stranded quotas.
+      await client.query(
+        "UPDATE private.ai_jobs SET status=CASE WHEN status IN ('queued','running') THEN 'interrupted' ELSE status END,sealed_payload=NULL,key_version=NULL,finished_at=COALESCE(finished_at,now()) WHERE space_id=$1",
+        [params.spaceId],
+      );
+      await client.query(
+        `UPDATE private.ai_job_events SET event='{"type":"error","code":"AI_REPLAY_CLEARED","message":"Cấu hình AI đã thay đổi. Kiểm tra lịch sử và khoản chi đã lưu trước khi gửi lại."}'::jsonb WHERE job_id IN (SELECT id FROM private.ai_jobs WHERE space_id=$1)`,
+        [params.spaceId],
+      );
+      await client.query(
+        "UPDATE private.idempotency_keys SET response_json=NULL WHERE space_id=$1 AND action='ai_turn'",
+        [params.spaceId],
+      );
+      const realtime = await client.query("SELECT to_regprocedure('realtime.send(jsonb,text,text,boolean)') IS NOT NULL AS ready");
+      if (realtime.rows[0]?.ready) await client.query(
+        "SELECT realtime.send(jsonb_build_object('job_id',id,'sequence',next_sequence,'event',jsonb_build_object('type','snapshot_required')),'ai-job','voyara-ai:'||space_id::text||':'||user_id::text,true) FROM private.ai_jobs WHERE space_id=$1",
+        [params.spaceId],
+      );
       const deleted = await client.query(
         "DELETE FROM private.ai_provider_profiles WHERE id=$1 AND space_id=$2 AND owner_id=$3 RETURNING id",
         [params.profileId, params.spaceId, params.userId],
@@ -992,6 +1016,12 @@ export async function manageOwnerAiProfile(params: {
           message: "Provider không tồn tại.",
           status: 404,
         });
+      await client.query("DELETE FROM private.ai_connection_proofs WHERE space_id=$1 AND canonical_base_url=$2",[params.spaceId,endpoint]);
+      const origin=new URL(endpoint).origin;
+      const remaining=await client.query("SELECT base_url FROM private.ai_provider_profiles WHERE space_id=$1",[params.spaceId]);
+      const defaultConfig=getServerEnv().aiDefault;
+      const stillUsed=remaining.rows.some(row=>new URL(String(row.base_url)).origin===origin)||(defaultConfig.enabled&&defaultConfig.baseUrl&&new URL(defaultConfig.baseUrl).origin===origin);
+      if(!stillUsed)await client.query("DELETE FROM private.ai_provider_consents WHERE space_id=$1 AND provider_origin=$2",[params.spaceId,origin]);
       return { deleted: true };
     });
   }

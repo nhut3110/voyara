@@ -29,6 +29,7 @@ vi.mock("@/server/env", () => ({
 }));
 vi.mock("@/server/db/private-pg", () => ({
   getPrivatePgPool: () => ({ query: m.query }),
+  withPrivateTransaction: async (fn: (client: {query: typeof m.query}) => Promise<unknown>) => fn({query: m.query}),
 }));
 vi.mock("@/server/db/supabase", () => ({
   createUserSupabaseClient: () => {
@@ -211,6 +212,17 @@ describe("Actual assistant orchestration security boundary", () => {
       },
     ]);
     expect(m.ledger).not.toHaveBeenCalled();
+  });
+  it("rejects final persistence if provider settings changed during the turn", async () => {
+    m.fetch.mockResolvedValueOnce(stream("Đã kiểm tra thông tin."));
+    m.query.mockImplementation(async (sql: string) => sql.includes("SELECT version,mode")
+      ? {rows:[{version:sql.includes("FOR SHARE") ? 2 : 1,mode:"inherit"}],rowCount:1}
+      : {rows:[],rowCount:0});
+    const onEvent = vi.fn();
+    await expect(runBoundedAiChatTurn({...params,onEvent})).rejects.toMatchObject({code:"AI_SETTINGS_CHANGED"});
+    expect(m.query.mock.calls.some(([sql]) => String(sql).includes("INSERT INTO public.ai_messages") && String(sql).includes("'assistant'"))).toBe(false);
+    expect(m.query.mock.calls.some(([sql]) => String(sql).includes("INSERT INTO private.idempotency_keys"))).toBe(false);
+    expect(onEvent.mock.calls.some(([event]) => event.type === "text_delta")).toBe(false);
   });
   it("checks tool proposals before dispatch, even when the model sends no text", async () => {
     m.fetch.mockResolvedValueOnce(

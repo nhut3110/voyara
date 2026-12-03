@@ -6,7 +6,7 @@ import { getSpaceAnalyticsReport } from "@/server/analytics/service";
 import { getExpenseDetailForSpace, listExpensesForSpace } from "@/server/ledger/service";
 import { getTodayInTimezone } from "@/server/fx/frankfurter";
 import { resolveSpaceAiStatus, getOwnerSpaceAiSettings } from "@/server/ai/settings";
-import { listActorAiConversations } from "@/server/ai/assistant";
+import { listActorAiConversations, getActorAiConversationWithMessages } from "@/server/ai/assistant";
 import { getOwnerGoogleSheetsStatus } from "@/server/integrations/google-sheets/service";
 import { AppError, createRequestId, jsonError, jsonSuccess } from "@/server/http/api-response";
 import type { ExpenseStage } from "@/lib/money";
@@ -50,9 +50,12 @@ export async function GET(request: NextRequest, context: { params: Promise<{ spa
     }
     if (section === "analytics") return jsonSuccess({ ...baseData, section, initialReport: await getSpaceAnalyticsReport({ ...base, filters: {} }) }, { requestId });
     if (section === "assistant") {
+      const snapshotStartedAt=Date.now();
       const [status, conversations] = await Promise.all([resolveSpaceAiStatus(base), listActorAiConversations(base)]);
       const initialStatus = publicAiStatus(status,{userId:session.userId,spaceId});
-      return jsonSuccess({ ...baseData, section, initialStatus, conversations }, { requestId });
+      const latestId = conversations[0]?.id;
+      const initialConversation = latestId ? {id:latestId,data:await getActorAiConversationWithMessages({...base,conversationId:latestId}),loadedAt:snapshotStartedAt} : null;
+      return jsonSuccess({ ...baseData, section, initialStatus, conversations, initialConversation }, { requestId });
     }
     const [aiSettings, sheetsStatus] = space.role === "owner" ? await Promise.all([getOwnerSpaceAiSettings(base), getOwnerGoogleSheetsStatus(base)]) : [null, null];
     // Actual writes always re-check recent authentication on the server.
