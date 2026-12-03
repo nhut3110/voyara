@@ -92,12 +92,10 @@ interface OwnerAiSettingsPayload {
   profiles?: Array<{
     id: string;
     label: string;
-    base_url: string;
     model_id: string;
   }>;
   mode: "inherit" | "custom" | "disabled";
   provider_registry_id: string | null;
-  base_url: string | null;
   selected_model_id: string | null;
   allow_editors: boolean;
   allow_viewers: boolean;
@@ -109,7 +107,7 @@ interface OwnerAiSettingsPayload {
   key_present: boolean;
   version: number;
   platform_default_enabled: boolean;
-  approved_providers: Array<{ id: string; label: string; base_url: string }>;
+  approved_providers: Array<{ id: string; label: string }>;
 }
 
 interface OwnerSheetsStatusPayload {
@@ -200,11 +198,7 @@ export function SpaceSettingsClient({
   );
   const [showProviderForm, setShowProviderForm] = React.useState(false);
   const [aiProviderName, setAiProviderName] = React.useState("");
-  const [aiBaseUrl, setAiBaseUrl] = React.useState(
-    initialAiSettings?.base_url ??
-      initialAiSettings?.approved_providers[0]?.base_url ??
-      "https://api.openai.com/v1",
-  );
+  const [aiBaseUrl, setAiBaseUrl] = React.useState("");
   const [aiApiKey, setAiApiKey] = React.useState("");
   const [availableModels, setAvailableModels] = React.useState<string[]>(
     initialAiSettings?.selected_model_id
@@ -462,6 +456,13 @@ export function SpaceSettingsClient({
           },
         );
       }
+      setAiBaseUrl("");
+      setAiApiKey("");
+      setAiProviderName("");
+      setAvailableModels([]);
+      setSelectedModel("");
+      setProofId(null);
+      setShowProviderForm(false);
       toast.success(
         isEn
           ? "Saved AI settings securely to Vault."
@@ -1268,8 +1269,7 @@ export function SpaceSettingsClient({
                                   ) {
                                     setAiMode("inherit");
                                     setAiBaseUrl(
-                                      initialAiSettings.approved_providers[0]
-                                        ?.base_url ?? "",
+                                      "",
                                     );
                                     setSelectedModel("");
                                     setAvailableModels([]);
@@ -1333,7 +1333,7 @@ export function SpaceSettingsClient({
                       />
                     </div>
                     <div className="flex flex-col gap-2">
-                      <Label htmlFor="ai-base-url">Provider Endpoint</Label>
+                      <Label htmlFor="ai-base-url">{isEn ? "Base URL (write-only)" : "Base URL (chỉ ghi)"}</Label>
                       <Input
                         id="ai-base-url"
                         type="url"

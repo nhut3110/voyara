@@ -1,3 +1,4 @@
+import { publicAiStatus } from "@/server/ai/provider-privacy";
 import type { NextRequest } from "next/server";
 import { requireAuthenticatedSession } from "@/server/auth/session";
 import { getAuthorizedSpaceDetail } from "@/server/spaces/service";
@@ -50,7 +51,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ spa
     if (section === "analytics") return jsonSuccess({ ...baseData, section, initialReport: await getSpaceAnalyticsReport({ ...base, filters: {} }) }, { requestId });
     if (section === "assistant") {
       const [status, conversations] = await Promise.all([resolveSpaceAiStatus(base), listActorAiConversations(base)]);
-      const initialStatus = { mode: status.mode, available: status.available, unavailable_reason: status.unavailableReason, source: status.source, provider_origin: status.providerOrigin, model_id: status.modelId, user_has_consent: status.userHasConsent };
+      const initialStatus = publicAiStatus(status,{userId:session.userId,spaceId});
       return jsonSuccess({ ...baseData, section, initialStatus, conversations }, { requestId });
     }
     const [aiSettings, sheetsStatus] = space.role === "owner" ? await Promise.all([getOwnerSpaceAiSettings(base), getOwnerGoogleSheetsStatus(base)]) : [null, null];

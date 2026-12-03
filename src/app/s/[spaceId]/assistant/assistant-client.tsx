@@ -283,7 +283,7 @@ export function AssistantClient({
     available: boolean;
     unavailable_reason: string | null;
     source: "platform_default" | "space_custom" | null;
-    provider_origin: string | null;
+    consent_tokens?: string[];
     model_id: string | null;
     user_has_consent: boolean;
   };
@@ -408,16 +408,16 @@ export function AssistantClient({
   }, [activeConvId, spaceId]);
 
   const handleGrantConsent = async () => {
-    if (!status.provider_origin) return;
+    if (!status.consent_tokens?.length) return;
     try {
-      await apiFetch(
+      for (const token of status.consent_tokens) await apiFetch(
         `/api/v1/spaces/${encodeURIComponent(spaceId)}/ai/consent`,
         {
           method: "POST",
-          body: { provider_origin: status.provider_origin },
+          body: { consent_token: token },
         },
       );
-      setStatus((prev) => ({ ...prev, user_has_consent: true }));
+      setStatus(await apiFetch(`/api/v1/spaces/${encodeURIComponent(spaceId)}/ai/status`));
       toast.success(
         isEn
           ? "AI provider consent saved."
@@ -888,7 +888,7 @@ export function AssistantClient({
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col gap-3">
-        {!status.user_has_consent && status.provider_origin && (
+        {!status.user_has_consent && !!status.consent_tokens?.length && (
           <Alert className="bg-info text-info-foreground">
             <ShieldAlert className="size-4" />
             <AlertTitle>
@@ -900,17 +900,11 @@ export function AssistantClient({
               <span>
                 {isEn ? (
                   <>
-                    Messages sent in Copilot are transmitted to{" "}
-                    <strong>{status.provider_origin}</strong> to draft expenses
-                    or answer analytics questions. API keys and private tokens
-                    stay encrypted on the server.
+                    Messages are sent to the configured AI provider and safety service to process expenses and statistics. Saved connection details stay hidden.
                   </>
                 ) : (
                   <>
-                    Nội dung tin nhắn bạn gửi trong khung Trợ lý sẽ được truyền
-                    tới endpoint <strong>{status.provider_origin}</strong> để
-                    phân tích khoản chi hoặc câu hỏi thống kê. Khóa API và dữ
-                    liệu nhạy cảm luôn được ẩn trên máy chủ.
+                    Nội dung tin nhắn được gửi tới nhà cung cấp AI và dịch vụ kiểm tra an toàn đã cấu hình để xử lý khoản chi và thống kê. Thông tin kết nối đã lưu được ẩn.
                   </>
                 )}
               </span>

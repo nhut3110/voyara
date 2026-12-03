@@ -1,3 +1,4 @@
+import { requireAiAdmission } from "@/server/ai/admission";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { requireAuthenticatedSession } from "@/server/auth/session";
@@ -30,6 +31,7 @@ export async function POST(
     const { spaceId, conversationId } = await context.params;
     const { parsed, rawBody } = await readBoundedJsonBody(request, 8192);
     const body = messageSchema.parse(parsed);
+    await requireAiAdmission(session.userId);
     const turn = {
       accessToken: session.accessToken,
       userId: session.userId,

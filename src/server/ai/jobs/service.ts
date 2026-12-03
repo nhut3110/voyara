@@ -1,3 +1,4 @@
+import { assertAiInputPreflight } from "../content-guard";
 import "server-only";
 import { getAiJobKeyRing } from "./keyring";
 import { randomUUID } from "node:crypto";
@@ -40,6 +41,7 @@ export async function enqueueAiJob(
       message: "Kiểm tra cấu hình và quyền dùng AI trước khi gửi.",
       status: 403,
     });
+  assertAiInputPreflight(params.userMessage);
   try { await checkCloudflareAiWorker(); }
   catch { throw new AppError({code:"AI_WORKER_UNAVAILABLE",message:"Trợ lý tạm thời chưa kết nối được. Vui lòng thử lại.",status:503}); }
   const hash = sha256Hex(params.rawPayloadForHash);

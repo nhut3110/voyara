@@ -152,7 +152,7 @@ describe("Reviewer QA Priorities: EN Purity, Empty MoneyInput UX, Compact Header
             available: true,
             unavailable_reason: null,
             source: "platform_default",
-            provider_origin: "https://api.openai.com",
+            consent_tokens: [],
             model_id: "gpt-4o-mini",
             user_has_consent: true,
           }}
@@ -199,7 +199,7 @@ describe("Reviewer QA Priorities: EN Purity, Empty MoneyInput UX, Compact Header
             available: true,
             unavailable_reason: null,
             source: "platform_default",
-            provider_origin: "https://api.openai.com",
+            consent_tokens: [],
             model_id: "gpt-4o-mini",
             user_has_consent: true,
           }}

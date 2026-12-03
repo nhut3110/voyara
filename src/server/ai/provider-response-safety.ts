@@ -1,4 +1,4 @@
-import { sensitiveVariants } from "./sensitive-values";
+import { containsProtectedAiValue } from "./sensitive-values";
 import { ALLOWED_AI_TOOL_NAMES } from "./tool-validator";
 import type { ProviderToolCall } from "./provider-stream";
 /** Never forward unvalidated names or a credential echoed through tool arguments. */
@@ -16,10 +16,7 @@ export function assertSafeProviderToolCalls(
     } catch {
       /* Existing argument validator handles malformed JSON. */
     }
-    if (
-      sensitiveVariants([secret, ...privateValues]).some((value) =>
-        decoded.includes(value) || call.function.arguments.includes(value) || call.id.includes(value))
-    )
+    if (containsProtectedAiValue(decoded + call.function.arguments + call.id, [secret, ...privateValues]))
       throw new Error("AI_CREDENTIAL_ECHO_BLOCKED");
   }
 }

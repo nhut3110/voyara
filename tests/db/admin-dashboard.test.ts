@@ -68,6 +68,12 @@ afterAll(async () => {
   }
 });
 describe("Admin DB isolation and enforcement", () => {
+  it("neither owner nor shared authenticated clients can read stored endpoint columns directly", async () => {
+    const grants=await pool.query("SELECT has_table_privilege('authenticated','public.space_ai_settings','SELECT') table_read,has_column_privilege('authenticated','public.space_ai_settings','base_url','SELECT') url_read");
+    expect(grants.rows[0]).toEqual({table_read:false,url_read:false});
+    const c=await pool.connect();try{await c.query('BEGIN');await c.query('SET LOCAL ROLE authenticated');await expect(c.query('SELECT base_url FROM public.space_ai_settings')).rejects.toMatchObject({code:'42501'});await c.query('ROLLBACK');}finally{c.release();}
+  });
+
   it("ordinary accounts cannot read bans/audit data or run cleanup directly", async () => {
     const c = await pool.connect();
     try {

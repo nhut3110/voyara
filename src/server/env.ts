@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import type { KeyRing } from "@/server/security/crypto";
-import { validateApprovedProviderBaseUrl } from "@/server/ai/provider-url";
+import { isLocalDevelopmentProvider, validateApprovedProviderBaseUrl } from "@/server/ai/provider-url";
 
 export interface PublicEnv {
   appName: string;
@@ -227,7 +227,9 @@ export function validateAiDefaultReadiness(
     return { ready: false, reason: "AI_REGISTRY_INVALID_JSON" };
   }
   try {
-    const matched = validateApprovedProviderBaseUrl(baseUrl, registry);
+    const matched = isLocalDevelopmentProvider(baseUrl, raw)
+      ? { providerRegistryId: "local-development" }
+      : validateApprovedProviderBaseUrl(baseUrl, registry);
     if (matched.providerRegistryId !== providerId) {
       return { ready: false, reason: "AI_DEFAULT_PROVIDER_ID_MISMATCH" };
     }

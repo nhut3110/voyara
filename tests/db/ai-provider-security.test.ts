@@ -76,12 +76,13 @@ describe("AI shared quota and direct-JWT provider isolation",()=>{
   await expect(saveAiQuota(owner,spaceId,input)).rejects.toMatchObject({code:"VERSION_CONFLICT"});
  });
  it("hides base URLs from editor/viewer direct JWT queries and denies writes/Vault reads",async()=>{
-  const c=await pool.connect();try{for(const id of [editor,viewer]){
+  const c=await pool.connect();try{for(const id of [owner,editor,viewer]){
    const claims=JSON.stringify({sub:id,role:"authenticated",session_id:sessions.get(id),aal:"aal1",iat:Math.floor(Date.now()/1000)});
    await c.query("BEGIN");await c.query("SELECT set_config('request.jwt.claims',$1,true),set_config('request.jwt.claim.sub',$2,true)",[claims,id]);await c.query("SET LOCAL ROLE authenticated");
-   expect((await c.query("SELECT base_url FROM public.space_ai_settings WHERE space_id=$1",[spaceId])).rowCount).toBe(0);
+   await expect(c.query("SELECT base_url FROM public.space_ai_settings WHERE space_id=$1",[spaceId])).rejects.toMatchObject({code:"42501"});await c.query("ROLLBACK");
+   await c.query("BEGIN");await c.query("SET LOCAL ROLE authenticated");
    await expect(c.query("UPDATE public.space_ai_settings SET quota_enabled=false WHERE space_id=$1",[spaceId])).rejects.toBeTruthy();await c.query("ROLLBACK");
    await c.query("BEGIN");await c.query("SET LOCAL ROLE authenticated");await expect(c.query("SELECT * FROM private.ai_credentials")).rejects.toBeTruthy();await c.query("ROLLBACK");
-  }}finally{c.release();}
+  }}finally{await c.query("ROLLBACK");c.release();}
  });
 });

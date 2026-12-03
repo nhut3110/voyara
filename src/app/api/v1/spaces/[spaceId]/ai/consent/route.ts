@@ -9,7 +9,7 @@ import {
 } from "@/server/http/api-response";
 
 const consentSchema = z.object({
-  provider_origin: z.string().url().max(256),
+  consent_token: z.string().regex(/^[a-f0-9]{64}$/),
 });
 
 export async function POST(
@@ -23,14 +23,13 @@ export async function POST(
     const { spaceId } = await context.params;
     const { parsed } = await readBoundedJsonBody(request, 4096);
     const body = consentSchema.parse(parsed);
-    const origin = new URL(body.provider_origin).origin;
     await recordUserAiProviderConsent({
       accessToken: session.accessToken,
       userId: session.userId,
       spaceId,
-      providerOrigin: origin,
+      consentToken: body.consent_token,
     });
-    return jsonSuccess({ consented: true, provider_origin: origin });
+    return jsonSuccess({ consented: true });
   } catch (err) {
     return jsonError(err);
   }

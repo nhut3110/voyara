@@ -1,4 +1,4 @@
-import { sensitiveVariants } from "./sensitive-values";
+import { sensitiveVariants, containsProtectedAiValue } from "./sensitive-values";
 import { hasTechnicalAssistantPayload } from "@/lib/assistant-display";
 import { sanitizeProviderTextOutput } from "./proposal-normalizer";
 
@@ -26,6 +26,7 @@ export async function readProviderStream(
   onThinking: () => void,
   onReasoning?: (text: string) => void,
   privateValues: string[] = [],
+  options: { deferText?: boolean } = {},
 ) {
   const protectedValues = [secret, ...privateValues];
   const holdLength = Math.max(96, ...sensitiveVariants(protectedValues).map((value) => value.length + 8));
@@ -53,6 +54,7 @@ export async function readProviderStream(
   };
   const calls = new Map<number, ProviderToolCall>();
   const emitSafe = (flush: boolean) => {
+    if (options.deferText) return;
     if (hasTechnicalAssistantPayload(raw)) return;
     // Keep a suffix at least as long as the active key, and never emit part of a token.
     // This prevents a credential split across provider chunks from reaching the client.
@@ -149,6 +151,7 @@ export async function readProviderStream(
     buffer += decoder.decode();
     if (buffer.trim()) consume(buffer);
     if (!finished) throw new Error("AI_STREAM_INCOMPLETE");
+    if (options.deferText && containsProtectedAiValue(raw, protectedValues)) throw new Error("AI_CREDENTIAL_ECHO_BLOCKED");
     emitSafe(true);
     emitReasoning(true);
     return {

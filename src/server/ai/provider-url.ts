@@ -92,12 +92,12 @@ export function validateApprovedProviderBaseUrl(
 }
 
 /** Deliberately exact, development-only exception; never inferred from a user URL. */
-export function isLocalDevelopmentProvider(rawUrl: string) {
+export function isLocalDevelopmentProvider(rawUrl: string, env: Record<string, string | undefined> = process.env) {
   return (
-    process.env.NODE_ENV === "development" &&
-    process.env.APP_ENV === "development" &&
-    process.env.AI_DEV_PROVIDER_BASE_URL === "http://localhost:20128/v1" &&
-    rawUrl.replace(/\/+$/, "") === process.env.AI_DEV_PROVIDER_BASE_URL
+    env.NODE_ENV === "development" &&
+    env.APP_ENV === "development" &&
+    env.AI_DEV_PROVIDER_BASE_URL === "http://localhost:20128/v1" &&
+    rawUrl.replace(/\/+$/, "") === env.AI_DEV_PROVIDER_BASE_URL
   );
 }
 export function validateCustomProviderBaseUrl(

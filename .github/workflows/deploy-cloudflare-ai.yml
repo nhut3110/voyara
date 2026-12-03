@@ -33,7 +33,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Check AI security and queue contracts
-        run: npx vitest run tests/unit/cloudflare-ai-worker.test.ts tests/unit/env-and-crypto.test.ts tests/unit/ai-custom-provider.test.ts tests/unit/ai-credential-envelope.test.ts tests/unit/ai-provider-stream.test.ts tests/unit/ai-job-stream.test.ts tests/unit/ai-friendly-replies.test.ts
+        run: npx vitest run tests/unit/cloudflare-ai-worker.test.ts tests/unit/env-and-crypto.test.ts tests/unit/ai-custom-provider.test.ts tests/unit/ai-credential-envelope.test.ts tests/unit/ai-provider-stream.test.ts tests/unit/ai-job-stream.test.ts tests/unit/ai-friendly-replies.test.ts tests/unit/ai-content-guard.test.ts tests/unit/ai-assistant-policy-boundary.test.ts tests/unit/ai-admission.test.ts tests/unit/ai-draft-grounding.test.ts tests/unit/ai-provider-access.test.ts tests/unit/ai-evidence-check.test.ts tests/unit/ai-provider-privacy.test.ts
       - run: npm run ai:cloudflare:build
       - name: Validate Worker bundle
         run: npx wrangler deploy --config deploy/cloudflare/wrangler.toml --dry-run

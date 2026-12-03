@@ -1,3 +1,4 @@
+import { assertGroundedNewAiProposal } from "./evidence-check";
 import { READ_ONLY_AI_TOOL_NAMES } from "./tool-validator";
 import "server-only";
 import { CATEGORIES } from "@/lib/catalogs";
@@ -30,6 +31,7 @@ export interface BoundToolActorContext {
   conversationId: string;
   selectedAttachmentIds: readonly string[];
   createdDraftIds: string[];
+  userMessage?: string;
 }
 
 export interface ToolEnvelope {
@@ -361,6 +363,7 @@ export async function dispatchBoundAiTool(
           spaceHomeCurrency: space.home_currency_code,
           proposal: args as unknown as RawAiExpenseProposal,
         });
+        assertGroundedNewAiProposal(ctx.userMessage ?? "", normalized, space.home_currency_scale);
         const ins = await pool.query(
           `INSERT INTO private.ai_drafts (
              space_id, actor_user_id, conversation_id, draft_kind, proposal_json, missing_fields
@@ -398,12 +401,10 @@ export async function dispatchBoundAiTool(
           throw new Error("SPACE_ARCHIVED_READ_ONLY");
         }
         const items = args.items as RawAiExpenseProposal[];
+        const normalizedItems = items.slice(0,10).map(item=>normalizeProposalDraftFields({spaceHomeCurrency:space.home_currency_code,proposal:item}));
+        for (const item of normalizedItems) assertGroundedNewAiProposal(ctx.userMessage ?? "",item,space.home_currency_scale);
         const created = [];
-        for (const item of items.slice(0, 10)) {
-          const normalized = normalizeProposalDraftFields({
-            spaceHomeCurrency: space.home_currency_code,
-            proposal: item,
-          });
+        for (const normalized of normalizedItems) {
           const ins = await pool.query(
             `INSERT INTO private.ai_drafts (
                space_id, actor_user_id, conversation_id, draft_kind, proposal_json, missing_fields
@@ -670,7 +671,7 @@ export async function dispatchBoundAiTool(
     return {
       ok: false,
       error: {
-        code,
+        code: /^[A-Z][A-Z0-9_]{0,63}$/.test(code) ? code : "TOOL_EXECUTION_ERROR",
         safe_message: err instanceof ToolArgumentsError ? `Đối số sai schema; sửa và gọi lại: ${JSON.stringify(err.issues)}` : "Không thể thực thi yêu cầu công cụ trong ngữ cảnh hiện tại.",
         retryable: err instanceof ToolArgumentsError,
       },

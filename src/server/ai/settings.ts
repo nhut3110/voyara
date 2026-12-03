@@ -1,3 +1,5 @@
+import { constantTimeEqualStrings } from "@/server/security/crypto";
+import { aiConsentToken, hiddenProviderMetadata, publicSavedAiSettings } from "./provider-privacy";
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { getServerEnv } from "@/server/env";
@@ -27,6 +29,8 @@ export interface ResolvedSpaceAiRuntime {
   source: "platform_default" | "space_custom" | null;
   providerRegistryId: string | null;
   providerOrigin: string | null;
+  safetyProviderOrigin?: string | null;
+  requiredConsentOrigins?: string[];
   baseUrl: string | null;
   modelId: string | null;
   allowEditors: boolean;
@@ -198,16 +202,19 @@ export async function resolveSpaceAiStatus(params: {
   }
 
   const providerOrigin = new URL(baseUrl).origin;
+  const safetyReady = env.aiDefault.enabled && Boolean(env.aiDefault.apiKey && env.aiDefault.baseUrl && env.aiDefault.model);
+  const safetyProviderOrigin = safetyReady ? new URL(env.aiDefault.baseUrl).origin : null;
+  const requiredConsentOrigins = [...new Set([providerOrigin, ...(safetyProviderOrigin ? [safetyProviderOrigin] : [])])];
   const consentRes = await pool.query(
-    `SELECT 1 FROM private.ai_provider_consents
-     WHERE user_id = $1 AND space_id = $2 AND provider_origin = $3`,
-    [params.userId, params.spaceId, providerOrigin],
+    `SELECT provider_origin FROM private.ai_provider_consents
+     WHERE user_id = $1 AND space_id = $2 AND provider_origin = ANY($3::text[])`,
+    [params.userId, params.spaceId, requiredConsentOrigins],
   );
 
   return {
     mode,
-    available: true,
-    unavailableReason: null,
+    available: safetyReady,
+    unavailableReason: safetyReady ? null : "AI_SAFETY_UNAVAILABLE",
     source,
     providerRegistryId,
     providerOrigin,
@@ -217,7 +224,9 @@ export async function resolveSpaceAiStatus(params: {
     dailyTurnLimit,
     credentialVersion,
     settingsVersion,
-    userHasConsent: consentRes.rowCount === 1,
+    safetyProviderOrigin,
+    requiredConsentOrigins,
+    userHasConsent: consentRes.rowCount === requiredConsentOrigins.length,
   };
 }
 
@@ -225,13 +234,16 @@ export async function recordUserAiProviderConsent(params: {
   accessToken: string;
   userId: string;
   spaceId: string;
-  providerOrigin: string;
+  consentToken: string;
 }) {
   await getAuthorizedSpaceDetail({
     accessToken: params.accessToken,
     userId: params.userId,
     spaceId: params.spaceId,
   });
+  const status = await resolveSpaceAiStatus(params);
+  const providerOrigin = status.requiredConsentOrigins?.find(origin => constantTimeEqualStrings(aiConsentToken(params,status,origin),params.consentToken));
+  if (!providerOrigin) throw new AppError({code:"AI_CONSENT_ORIGIN_CHANGED",message:"Provider vừa thay đổi. Tải lại thông tin trước khi đồng ý.",status:409});
   const pool = getPrivatePgPool();
   await pool.query(
     `INSERT INTO private.ai_provider_consents (
@@ -239,7 +251,7 @@ export async function recordUserAiProviderConsent(params: {
      ) VALUES ($1, $2, $3, 'v1', now())
      ON CONFLICT (user_id, space_id, provider_origin) DO UPDATE
        SET consented_at = now()`,
-    [params.userId, params.spaceId, params.providerOrigin],
+    [params.userId, params.spaceId, providerOrigin],
   );
 }
 
@@ -459,7 +471,6 @@ export async function testCandidateAiProvider(params: {
 
   return {
     provider_registry_id: approved.providerRegistryId,
-    canonical_base_url: approved.canonicalBaseUrl,
     models: sanitizedModels,
     proof_id: proofId,
   };
@@ -686,7 +697,7 @@ export async function saveOwnerSpaceAiSettings(params: {
              credential_version = $7,
              version = public.space_ai_settings.version + 1,
              updated_at = now()
-       RETURNING mode, provider_registry_id, base_url, selected_model_id, allow_editors, daily_turn_limit, last_tested_at, key_present, version`,
+       RETURNING mode, provider_registry_id, selected_model_id, allow_editors, daily_turn_limit, last_tested_at, key_present, version`,
       [
         params.spaceId,
         approved.providerRegistryId,
@@ -700,7 +711,7 @@ export async function saveOwnerSpaceAiSettings(params: {
 
     const label = (
       customInput.provider_name?.trim() ||
-      `${new URL(approved.canonicalBaseUrl).hostname} · ${customInput.model_id}`
+      `Provider AI · ${customInput.model_id}`
     ).slice(0, 64);
     const currentProfile = await client.query(
       `SELECT id,vault_secret_id FROM private.ai_provider_profiles WHERE space_id=$1 AND owner_id=$2 AND ${customInput.profile_id ? "id=$3::uuid" : "label=$3"} FOR UPDATE`,
@@ -777,7 +788,8 @@ export async function saveOwnerSpaceAiSettings(params: {
     );
 
     if (customInput.allow_viewers !== undefined) await client.query("UPDATE public.space_ai_settings SET allow_viewers=$2 WHERE space_id=$1", [params.spaceId, customInput.allow_viewers]);
-    return up.rows[0];
+    const saved = up.rows[0];
+    return publicSavedAiSettings(saved,approved.canonicalBaseUrl);
   });
 }
 
@@ -829,13 +841,12 @@ export async function getOwnerSpaceAiSettings(params: {
   );
   const row = res.rows[0] ?? null;
   return {
-    profiles: profiles.rows,
+    profiles: profiles.rows.map(p=>({id:p.id,label:hiddenProviderMetadata(p.label,p.base_url),model_id:hiddenProviderMetadata(p.model_id,p.base_url),updated_at:p.updated_at})),
     active_profile_id: row?.active_profile_id ?? null,
     mode:
       (row?.mode as "inherit" | "custom" | "disabled" | undefined) ?? "inherit",
-    provider_registry_id: (row?.provider_registry_id as string | null) ?? null,
-    base_url: (row?.base_url as string | null) ?? null,
-    selected_model_id: (row?.selected_model_id as string | null) ?? null,
+    provider_registry_id: row?.provider_registry_id && row?.base_url ? hiddenProviderMetadata(String(row.provider_registry_id),String(row.base_url)) : null,
+    selected_model_id: row?.selected_model_id && row?.base_url ? hiddenProviderMetadata(String(row.selected_model_id),String(row.base_url)) : null,
     allow_editors: Boolean(row?.allow_editors),
     allow_viewers: Boolean(row?.allow_viewers),
     auto_execute: row?.auto_execute !== false,
@@ -850,9 +861,8 @@ export async function getOwnerSpaceAiSettings(params: {
     version: Number(row?.version ?? 1),
     platform_default_enabled: env.aiDefault.enabled,
     approved_providers: env.aiRegistry.map((p) => ({
-      id: p.id,
-      label: p.label ?? p.id,
-      base_url: p.base_url,
+      id: hiddenProviderMetadata(p.id,p.base_url),
+      label: hiddenProviderMetadata(p.label ?? p.id,p.base_url),
     })),
   };
 }

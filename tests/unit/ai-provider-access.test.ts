@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ space: vi.fn(), query: vi.fn() }));
 vi.mock("@/server/spaces/service", () => ({ getAuthorizedSpaceDetail: mocks.space }));
 vi.mock("@/server/db/private-pg", () => ({ getPrivatePgPool: () => ({ query: mocks.query }) }));
-vi.mock("@/server/env", () => ({ getServerEnv: () => ({ aiRegistry: [], aiDefault: { enabled: true,baseUrl: "https://default.example/v1",model: "fixture" } }) }));
+vi.mock("@/server/env", () => ({ getServerEnv: () => ({ cursorSigningKey: Buffer.alloc(32,1), aiRegistry: [], aiDefault: { enabled: true,baseUrl: "https://default.example/v1",model: "fixture", apiKey: "operator-fixture-key" } }) }));
 vi.mock("@/server/auth/session", () => ({ requireAuthenticatedSession: async () => ({ userId: "user", accessToken: "fixture-token" }) }));
 import { resolveSpaceAiStatus, getOwnerSpaceAiSettings } from "@/server/ai/settings";
 import { dispatchBoundAiTool } from "@/server/ai/dispatcher";
@@ -29,15 +29,34 @@ describe("provider tenant access and public status boundary", () => {
     expect(result).toMatchObject({ok:false,error:{code:"FORBIDDEN"}});
     expect(mocks.query).not.toHaveBeenCalled();
   });
-  it("returns only the consent origin, never the full endpoint or stored credentials", async () => {
+  it("returns opaque consent tokens, never the endpoint, origin or stored credentials", async () => {
     mocks.space.mockResolvedValue({ role: "editor" });
     mocks.query.mockResolvedValueOnce({ rows: [{ mode: "custom", allow_editors: true,key_present:true,base_url:"https://custom.example/private-path/v1",selected_model_id:"fixture",api_key:"must-never-leak" }] }).mockResolvedValueOnce({rowCount:1});
     const response = await GET(new NextRequest("https://app.example/api/v1/spaces/space/ai/status"), { params: Promise.resolve({spaceId:"space"}) });
     const text = await response.text();
     expect(response.status).toBe(200);
-    expect(text).toContain("https://custom.example");
+    expect(text).not.toContain("https://custom.example");
+    expect(text).toContain("consent_tokens");
     expect(text).not.toContain("private-path");
     expect(text).not.toContain("must-never-leak");
     expect(text).not.toContain("api_key");
   });
+});
+
+describe('Explicit consent for independent safety processing',()=>{
+ it('requires consent for both the custom origin and operator safety origin',async()=>{
+  mocks.space.mockResolvedValue({role:'owner'});
+  for(const count of [1,2]){
+   mocks.query.mockResolvedValueOnce({rows:[{mode:'custom',key_present:true,base_url:'https://custom.example/v1',selected_model_id:'fixture'}]}).mockResolvedValueOnce({rowCount:count});
+   const result=await resolveSpaceAiStatus(actor);expect(result.requiredConsentOrigins).toEqual(['https://custom.example','https://default.example']);expect(result.userHasConsent).toBe(count===2);
+  }
+ });
+});
+
+describe('Owner endpoint read-back prevention',()=>{
+ it('removes endpoint fields from owner settings, saved profiles and legacy auto-hostname labels',async()=>{
+  mocks.space.mockResolvedValue({role:'owner'});
+  mocks.query.mockResolvedValueOnce({rows:[{mode:'custom',base_url:'https://hidden.example/private/v1',selected_model_id:'model',key_present:true}]}).mockResolvedValueOnce({rows:[{id:'profile',label:'hidden.example · model',base_url:'https://hidden.example/private/v1',model_id:'model'}]});
+  const wire=JSON.stringify(await getOwnerSpaceAiSettings(actor));expect(wire).not.toMatch(/hidden\.example|private\/v1|base_url/);
+ });
 });

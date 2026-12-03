@@ -1,3 +1,6 @@
+import { assertAiInputPreflight, classifyAiContent, policyError, trustedAiSafetyProvider } from "./content-guard";
+import { AI_SAFETY_REFUSAL, AI_SAFETY_POLICY_VERSION } from "./content-policy";
+import { providerPrivateValues } from "./sensitive-values";
 import { beginAiUsageBudget } from "./usage-budget";
 import "server-only";
 import { loadCanonicalSystemPrompt } from "./system-prompt";
@@ -256,7 +259,7 @@ export async function runBoundedAiChatTurn(params: {
         status: 409,
       });
     }
-    return existingIdem.rows[0].response_json;
+    // Replay only after fresh authorization/consent and policy-version checks below.
   }
 
   // 2. Verify conversation ownership, AI availability, and provider consent
@@ -298,6 +301,12 @@ export async function runBoundedAiChatTurn(params: {
     });
   }
 
+  assertAiInputPreflight(params.userMessage);
+  if (existingIdem.rowCount === 1) {
+    const cached=existingIdem.rows[0].response_json as {policy_version?:string;response?:unknown};
+    if(cached?.policy_version!==AI_SAFETY_POLICY_VERSION||!cached.response)throw new AppError({code:"AI_POLICY_CHANGED",message:"Lượt cũ không thể phát lại theo chính sách mới. Hãy kiểm tra lịch sử hội thoại trước khi tạo yêu cầu mới.",status:409});
+    return cached.response;
+  }
   const spaceForBudget = await getAuthorizedSpaceDetail(params);
   const quotaResult = await pool.query("SELECT quota_enabled,quota_daily_turns,quota_daily_tokens FROM public.space_ai_settings WHERE space_id=$1", [params.spaceId]);
   const quota = quotaResult.rows[0];
@@ -310,6 +319,11 @@ export async function runBoundedAiChatTurn(params: {
   const turnStartedMs = Date.now();
 
   try {
+    params.onEvent?.({type:"status",status:"thinking"});
+    const guardProvider = trustedAiSafetyProvider(env);
+    const guardHistory = convBundle.messages.slice(-6).map(m=>({role:String(m.role),content:String(m.safe_text??"")}));
+    const inputDecision = await classifyAiContent({direction:"input",text:params.userMessage,history:guardHistory,provider:guardProvider,budget,signal:AbortSignal.timeout(Math.max(1,env.aiLimits.turnTimeoutMs-(Date.now()-turnStartedMs)))});
+    if(inputDecision!=="allow")throw policyError(inputDecision);
     const space = await getAuthorizedSpaceDetail({
       accessToken: params.accessToken,
       userId: params.userId,
@@ -389,6 +403,7 @@ export async function runBoundedAiChatTurn(params: {
     let finalAssistantText = "";
     const committedSummaries: string[] = [];
     let lastToolError: string | null = null;
+    let needsFinancialEvidence = false;
     const assertRuntimeUnchanged = async () => {
       await params.assertLease?.();
       if (Date.now() - turnStartedMs >= env.aiLimits.turnTimeoutMs) throw new AppError({ code: "AI_TURN_TIMEOUT", message: "Lượt trợ lý đã hết thời gian xử lý. Những bước đã lưu vẫn còn.", status: 504 });
@@ -537,17 +552,20 @@ export async function runBoundedAiChatTurn(params: {
           streamed = await readProviderStream(
             res,
             activeSecret,
-            (text) => params.onEvent?.({ type: "text_delta", text }),
+            () => {},
             () => params.onEvent?.({ type: "status", status: "thinking" }),
             undefined,
-            [aiStatus.baseUrl],
+            providerPrivateValues(aiStatus.baseUrl),
+            { deferText: true },
           );
           observedTokens = streamed.usage > 0 ? streamed.usage : null;
-          assertSafeProviderToolCalls(streamed.toolCalls, activeSecret, [aiStatus.baseUrl]);
+          assertSafeProviderToolCalls(streamed.toolCalls, activeSecret, providerPrivateValues(aiStatus.baseUrl));
           clearTimeout(timer);
           break;
         } catch (err) {
           clearTimeout(timer);
+          if (err instanceof Error && ["AI_CREDENTIAL_ECHO_BLOCKED","AI_UNSAFE_TOOL_RESPONSE"].includes(err.message))
+            throw new AppError({code:"AI_UNSAFE_PROVIDER_RESPONSE",message:AI_SAFETY_REFUSAL,status:502});
           if (
             attempt === 0 &&
             Date.now() - turnStartedMs < env.aiLimits.turnTimeoutMs - 7000 &&
@@ -583,6 +601,12 @@ export async function runBoundedAiChatTurn(params: {
           status: 502,
         });
 
+      if(streamed.content.trim() || streamed.toolCalls.length) {
+        await assertRuntimeUnchanged();
+        const decision=await classifyAiContent({direction:"output",text:JSON.stringify({assistant_text:streamed.content,tool_proposals:streamed.toolCalls}),history:[{role:"user",content:params.userMessage}],provider:guardProvider,budget,signal:AbortSignal.timeout(Math.max(1,env.aiLimits.turnTimeoutMs-(Date.now()-turnStartedMs)))});
+        if(decision!=="allow")throw new AppError({code:"AI_UNSAFE_PROVIDER_RESPONSE",message:AI_SAFETY_REFUSAL,status:502});
+      }
+      for(const call of streamed.toolCalls) assertAiInputPreflight(call.function.arguments);
       finalAssistantText = streamed.content;
       const toolCalls = streamed.toolCalls;
       if (toolCalls.length === 0) break;
@@ -621,9 +645,10 @@ export async function runBoundedAiChatTurn(params: {
           try {
             const parsed = JSON.parse(result.content) as {
               ok?: boolean;
-              error?: { safe_message?: string };
+              error?: { safe_message?: string; code?: string };
             };
             ok = Boolean(parsed.ok);
+            if(parsed.error?.code === "AI_FINANCIAL_EVIDENCE_REQUIRED") needsFinancialEvidence=true;
             if (!ok)
               lastToolError =
                 parsed.error?.safe_message ??
@@ -659,6 +684,7 @@ export async function runBoundedAiChatTurn(params: {
         }
       }
       params.onEvent?.({ type: "round_end" });
+      if(needsFinancialEvidence && toolCtx.createdDraftIds.length===0){finalAssistantText="Bạn cho mình biết số tiền của khoản chi này nhé.";break;}
       if (repeatedFailure && toolCtx.createdDraftIds.length === 0) {
         finalAssistantText =
           "Mình chưa thực hiện được thao tác vì công cụ không xử lý được thông tin đã cung cấp. Bạn thử diễn đạt rõ hơn hoặc nhập thủ công nhé.";
@@ -796,6 +822,7 @@ export async function runBoundedAiChatTurn(params: {
           )
         : { rows: [] };
 
+    params.onEvent?.({type:"text_delta",text:finalAssistantText});
     const resultPayload = {
       message: savedMsg.rows[0],
       drafts: draftsRes.rows,
@@ -813,7 +840,7 @@ export async function runBoundedAiChatTurn(params: {
         params.idempotencyKey,
         params.spaceId,
         payloadHash,
-        JSON.stringify(resultPayload),
+        JSON.stringify({policy_version:AI_SAFETY_POLICY_VERSION,response:resultPayload}),
       ],
     );
 
