@@ -12,6 +12,10 @@ describe("Cloudflare queue boundary",()=>{
     const res=await worker.fetch(new Request('https://example.workers.dev/wake',{method:'POST',body:'{}'}),{AI_QUEUE:queue,AI_WORKER_DISPATCH_SECRET:'a'.repeat(48)});
     expect(res.status).toBe(404); expect(queue.send).not.toHaveBeenCalled(); expect(mocks.query).not.toHaveBeenCalled();
   });
+  it("keeps safety diagnostics private even though the probe can spend model tokens",async()=>{
+    const res=await worker.fetch(new Request('https://example.workers.dev/diagnostics/safety',{method:'POST'}),{AI_WORKER_DISPATCH_SECRET:'a'.repeat(48)});
+    expect(res.status).toBe(404);expect(mocks.process).not.toHaveBeenCalled();expect(mocks.query).not.toHaveBeenCalled();
+  });
   it("only accepts a job ID, queues metadata and returns without running the model",async()=>{
     const queue={send:vi.fn()}; const id='11111111-1111-4111-8111-111111111111';
     const res=await worker.fetch(new Request('https://example.workers.dev/wake',{method:'POST',headers:{Authorization:'Bearer '+'a'.repeat(48)},body:JSON.stringify({job_id:id})}),{AI_QUEUE:queue,AI_WORKER_DISPATCH_SECRET:'a'.repeat(48)});

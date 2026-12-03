@@ -32,3 +32,6 @@ next-env.d.ts
 .wrangler/
 .dev.vars
 .dev.vars.*
+
+# Local provider gateway credentials, usage database and compiled monitor
+.provider-gateway/

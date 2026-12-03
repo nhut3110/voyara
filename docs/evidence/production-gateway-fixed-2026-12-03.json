@@ -1,0 +1,73 @@
+{
+  "date": "2026-12-03",
+  "space_id": "f734de41-989e-4749-a93a-e06de155f333",
+  "safety_fix": "Nemotron classification: thinking disabled; bounded512-token JSON",
+  "safety_probe_passed": true,
+  "calculation_reply": "350.000 VND",
+  "aggregate_total_reply": "3954004",
+  "aggregate_total_sql": "3954004",
+  "jobs": [
+    {
+      "id": "6690e392-7588-4226-a772-beb18e84c593",
+      "status": "completed",
+      "created_at": "2026-12-03T10:31:43.487Z",
+      "finished_at": "2026-12-03T10:32:06.599Z"
+    },
+    {
+      "id": "77a5b26c-348a-4608-b531-c8148d0fdce4",
+      "status": "completed",
+      "created_at": "2026-12-03T10:32:53.986Z",
+      "finished_at": "2026-12-03T10:33:28.173Z"
+    },
+    {
+      "id": "e17ad77f-49ba-48e2-b267-4271f01346f1",
+      "status": "completed",
+      "created_at": "2026-12-03T10:34:18.479Z",
+      "finished_at": "2026-12-03T10:34:46.947Z"
+    }
+  ],
+  "test_expense": {
+    "id": "766d5be6-6172-4fba-b215-22cfc0c69595",
+    "title": "TEST gateway Luna taxi 03-12",
+    "amount_foreign_minor": "100",
+    "amount_home_minor": "3500",
+    "rate_home_per_foreign": "3500.000000000000000000",
+    "deleted_at": null
+  },
+  "cleanup_status": "Awaiting user PIN in application; no SQL bypass",
+  "gateway_totals": {
+    "requests": 15,
+    "errors": 5,
+    "unknown_usage": 0,
+    "prompt_tokens": 41665,
+    "completion_tokens": 252,
+    "total_tokens": 41917
+  },
+  "recent_luna_requests": [
+    {
+      "started": 1796294072053,
+      "status": 200,
+      "total_tokens": 8455,
+      "error": null
+    },
+    {
+      "started": 1796293997645,
+      "status": 200,
+      "total_tokens": 8785,
+      "error": null
+    },
+    {
+      "started": 1796293987626,
+      "status": 200,
+      "total_tokens": 8261,
+      "error": null
+    },
+    {
+      "started": 1796293916643,
+      "status": 200,
+      "total_tokens": 8182,
+      "error": null
+    }
+  ],
+  "env_or_key_changes": false
+}

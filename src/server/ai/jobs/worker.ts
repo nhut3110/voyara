@@ -330,6 +330,7 @@ async function executeClaimedAiJob(job: { id: string; space_id: string; user_id:
         terminal = {
           type: "error",
           code: error instanceof AppError ? error.code : "AI_JOB_FAILED",
+          safe_to_retry: error instanceof AppError && error.extra?.safe_to_retry === true,
           message:
             error instanceof AppError
               ? error.message

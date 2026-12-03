@@ -28,7 +28,18 @@
     "ai:worker": "node --env-file-if-exists=.env.local .ai-worker/worker.cjs",
     "ai:cloudflare:build": "node scripts/build-cloudflare-ai.mjs",
     "ai:cloudflare:deploy": "npm run ai:cloudflare:build && wrangler deploy --config deploy/cloudflare/wrangler.toml --keep-vars",
-    "env:prepare-ai-worker": "node scripts/prepare-ai-key-env.mjs && node scripts/prepare-cloudflare-ai-env.mjs"
+    "env:prepare-ai-worker": "node scripts/prepare-ai-key-env.mjs && node scripts/prepare-cloudflare-ai-env.mjs",
+    "gateway:init": "node scripts/provider-gateway/cli.mjs init",
+    "gateway:build": "node scripts/provider-gateway/build.mjs",
+    "gateway:start": "node scripts/provider-gateway/run.mjs start",
+    "gateway:stop": "node scripts/provider-gateway/run.mjs stop",
+    "gateway:status": "node scripts/provider-gateway/cli.mjs status",
+    "gateway:pause": "node scripts/provider-gateway/cli.mjs pause",
+    "gateway:resume": "node scripts/provider-gateway/cli.mjs resume",
+    "gateway:rotate": "node scripts/provider-gateway/cli.mjs rotate",
+    "gateway:test": "node --test scripts/provider-gateway/server.test.mjs",
+    "gateway:probe": "node scripts/provider-gateway/probe.mjs",
+    "gateway:restart": "node scripts/provider-gateway/run.mjs restart"
   },
   "dependencies": {
     "@bprogress/next": "^3.2.12",

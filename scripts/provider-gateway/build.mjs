@@ -1,0 +1,11 @@
+import {build} from 'esbuild';
+import postcss from 'postcss';
+import tailwind from '@tailwindcss/postcss';
+import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+const out=resolve('.provider-gateway/ui');mkdirSync(out,{recursive:true,mode:0o700});
+await build({entryPoints:['scripts/provider-gateway/monitor.tsx'],outfile:out+'/monitor.js',bundle:true,minify:true,platform:'browser',format:'esm',jsx:'automatic',define:{'process.env.NODE_ENV':'"production"'},tsconfig:'tsconfig.json'});
+const css=await postcss([tailwind()]).process(readFileSync('src/app/globals.css','utf8')+'\n:root { --font-geist: ui-sans-serif; --font-geist-mono: ui-monospace; }\n@source "../../scripts/provider-gateway/monitor.tsx";\n',{from:resolve('src/app/globals.css')});
+writeFileSync(out+'/monitor.css',css.css);
+writeFileSync(out+'/index.html','<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Voyara · Provider monitor</title><link rel="stylesheet" href="/monitor.css"></head><body><div id="root"></div><script type="module" src="/monitor.js"></script></body></html>');
+console.log('Built local monitor with existing shadcn components.');

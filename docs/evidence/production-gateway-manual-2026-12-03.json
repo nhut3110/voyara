@@ -1,0 +1,44 @@
+{
+  "date": "2026-12-03",
+  "space_id": "f734de41-989e-4749-a93a-e06de155f333",
+  "scope": "Production custom gateway manual smoke; no writes requested",
+  "provider_saved": true,
+  "only_luna_discovered": true,
+  "connection_probe_passed": true,
+  "connection_probe_tokens": 2776,
+  "chat_jobs": [
+    {
+      "id": "98bcad74-77f8-436f-a817-5f6c29466ee1",
+      "status": "failed",
+      "created_at": "2026-12-03T10:18:23.300Z",
+      "finished_at": "2026-12-03T10:18:37.780Z",
+      "error_code": "AI_SAFETY_UNAVAILABLE"
+    },
+    {
+      "id": "404465fe-fc81-406f-8195-ed2a66788ca5",
+      "status": "failed",
+      "created_at": "2026-12-03T10:22:20.887Z",
+      "finished_at": "2026-12-03T10:22:37.745Z",
+      "error_code": "AI_SAFETY_UNAVAILABLE"
+    }
+  ],
+  "created_expenses": 0,
+  "gateway_totals_at_end": {
+    "requests": 11,
+    "errors": 5,
+    "unknown_usage": 0,
+    "prompt_tokens": 8209,
+    "completion_tokens": 25,
+    "total_tokens": 8234
+  },
+  "chat_gateway_calls_since_test_start": 0,
+  "result": "Blocked before custom completion by AI_SAFETY_UNAVAILABLE; explicit preflight injection rejected with AI_REQUEST_BLOCKED",
+  "not_verified": [
+    "successful production completion",
+    "streaming in production chat",
+    "read tools",
+    "expense write tools"
+  ],
+  "retry_observation": "Retry replayed existing failed job; no new job or gateway call observed",
+  "security_changes": "None; safety guard and role/PIN checks retained"
+}

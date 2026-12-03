@@ -99,6 +99,7 @@ vi.mock("@/server/ledger/service", () => ({
 vi.mock("@/server/integrations/google-sheets/schedule", () => ({
   scheduleSheetsSync: vi.fn(),
 }));
+import { AppError } from "@/server/http/api-response";
 import { sha256Hex } from "@/server/security/crypto";
 import { runBoundedAiChatTurn } from "@/server/ai/assistant";
 const params = {
@@ -148,6 +149,16 @@ describe("Actual assistant orchestration security boundary", () => {
     });
     expect(m.fetch).not.toHaveBeenCalled();
     expect(m.ledger).not.toHaveBeenCalled();
+  });
+  it("marks initial safety outages retry-safe before any message or financial write",async()=>{
+    m.classify.mockRejectedValueOnce(new AppError({code:"AI_SAFETY_UNAVAILABLE",message:"temporary",status:503}));
+    await expect(runBoundedAiChatTurn(params)).rejects.toMatchObject({extra:{safe_to_retry:true}});
+    expect(m.query.mock.calls.some(([sql])=>String(sql).includes("INSERT INTO public.ai_messages"))).toBe(false);
+    expect(m.dispatch).not.toHaveBeenCalled();expect(m.ledger).not.toHaveBeenCalled();
+  });
+  it("never marks output safety failures as safe financial retries",async()=>{
+    m.fetch.mockResolvedValueOnce(stream("fixture output"));m.classify.mockResolvedValueOnce("allow").mockRejectedValueOnce(new AppError({code:"AI_SAFETY_UNAVAILABLE",message:"temporary",status:503}));
+    await expect(runBoundedAiChatTurn(params)).rejects.toMatchObject({extra:undefined});
   });
   it("semantic rejection reaches no assistant completion, tool or ledger write", async () => {
     m.classify.mockResolvedValueOnce("off_topic");

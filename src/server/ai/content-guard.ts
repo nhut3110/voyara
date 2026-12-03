@@ -44,6 +44,7 @@ export async function classifyAiContent(options: {
   provider: GuardProvider;
   budget?: GuardUsageBudget;
   signal?: AbortSignal;
+  onDiagnostic?: (info: {stage: string; status: number | null}) => void;
 }): Promise<AiPolicyDecision> {
   if (options.text.length > 32000)
     throw new AppError({
@@ -82,6 +83,7 @@ export async function classifyAiContent(options: {
       }),
     },
   ];
+  let stage = "reserve", httpStatus: number | null = null;
   let reserved = false,
     usage: number | null = null;
   try {
@@ -89,15 +91,21 @@ export async function classifyAiContent(options: {
       model: options.provider.modelId,
       messages,
       temperature: 0,
-      max_tokens: 256,
+      max_tokens: 512,
+      // NVIDIA reasoning models can exhaust a small budget before emitting JSON.
+      // Classification needs a decision only; assistant reasoning is unaffected.
+      ...(options.provider.modelId.startsWith("nvidia/nemotron-")
+        ? {chat_template_kwargs:{enable_thinking:false}}
+        : {}),
       stream: false,
       response_format: { type: "json_object" },
     };
     if (options.budget) {
-      const reservation = await options.budget.reserve(payload, 256);
+      const reservation = await options.budget.reserve(payload, 512);
       payload.max_tokens = reservation.maxOutput;
       reserved = true;
     }
+    stage = "transport";
     const response = await fetchAiProvider(
       `${options.provider.baseUrl}/chat/completions`,
       {
@@ -112,8 +120,10 @@ export async function classifyAiContent(options: {
           : AbortSignal.timeout(45000),
       },
     );
+    httpStatus = response.status; stage = "http";
     if (response.status >= 400 && response.status < 500) usage = 0;
     if (!response.ok) throw new Error("AI_POLICY_PROVIDER_FAILED");
+    stage = "response";
     const value = (await readProbeJson(response, 32768)) as {
       usage?: { total_tokens?: number };
       choices?: { message?: { content?: unknown; tool_calls?: unknown[] } }[];
@@ -126,10 +136,13 @@ export async function classifyAiContent(options: {
     )
       usage = Number(reported);
     const message = value.choices?.[0]?.message;
+    stage = message?.tool_calls?.length ? "unexpected_tools" : typeof message?.content !== "string" ? "missing_content" : "decision";
     if (message?.tool_calls?.length || typeof message?.content !== "string")
       throw new Error("AI_POLICY_INVALID_RESPONSE");
+    stage = "decision";
     return parseAiPolicyDecision(message.content);
   } catch (error) {
+    options.onDiagnostic?.({stage,status:httpStatus});
     if (error instanceof AppError) throw error;
     throw new AppError({
       code: "AI_SAFETY_UNAVAILABLE",

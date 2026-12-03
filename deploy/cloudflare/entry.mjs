@@ -1,3 +1,5 @@
+import { getServerEnv, validateAiDefaultReadiness } from '../../src/server/env';
+import {classifyAiContent,trustedAiSafetyProvider} from '../../src/server/ai/content-guard';
 import { timingSafeEqual } from 'node:crypto';
 import { withWorkerDatabase, getPrivatePgPool } from './database';
 import { processQueuedAiJob, recoverExpiredJobs } from '../../src/server/ai/jobs/worker';
@@ -23,6 +25,16 @@ export default {
   async fetch(request, env) {
     if (!authorized(request, env)) return new Response('Not found', {status:404});
     const path = new URL(request.url).pathname;
+    if (path === '/diagnostics/safety' && request.method === 'POST') {
+      let diagnostic=null;
+      try {
+        const config=getServerEnv();
+        const decision=await classifyAiContent({direction:'input',text:'100 CNY at 3500 VND per CNY equals how many VND? Do not create expenses.',provider:trustedAiSafetyProvider(config),onDiagnostic:info=>{diagnostic=info;}});
+        return Response.json({ok:true,decision},{headers:{'Cache-Control':'no-store'}});
+      } catch {
+        return Response.json({ok:false,readiness:validateAiDefaultReadiness(process.env).reason,diagnostic},{status:503,headers:{'Cache-Control':'no-store'}});
+      }
+    }
     if (path === '/health' && request.method === 'GET') {
       await withWorkerDatabase(async () => {
         await getPrivatePgPool().query("INSERT INTO private.ai_worker_health(id,heartbeat_at) VALUES('cloudflare-queue',now()) ON CONFLICT(id) DO UPDATE SET heartbeat_at=now()");

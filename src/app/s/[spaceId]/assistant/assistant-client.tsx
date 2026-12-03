@@ -559,6 +559,7 @@ export function AssistantClient({
       }
       if (event.type === "round_end") setLiveText("");
       if (event.type === "error") {
+        if (event.safe_to_retry === true) messageAttemptRef.current = null;
         throw new Error(
           event.message ??
             (isEn

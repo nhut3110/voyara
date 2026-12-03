@@ -155,6 +155,7 @@ export function followAiJobAsResponse(
 export type AssistantStreamEvent = {
   type: string;
   code?: string;
+  safe_to_retry?: boolean;
   text?: string;
   name?: string;
   status?: string;

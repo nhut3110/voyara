@@ -35,6 +35,14 @@ describe("Content guard independent of assistant instructions", () => {
     }
     expect(mocks.fetch).not.toHaveBeenCalled();
   });
+  it("disables Nemotron thinking for bounded classifier JSON, without changing custom adapters",async()=>{
+    mocks.fetch.mockImplementation(async()=>Response.json({choices:[{message:{content:'{"decision":"allow"}'}}]}));
+    await classifyAiContent({direction:"input",text:"Taxi 50 CNY",provider:{...provider,modelId:"nvidia/nemotron-3.5-lightning-30b-a3b"}});
+    const payload=JSON.parse(mocks.fetch.mock.calls[0]![1].body);
+    expect(payload.chat_template_kwargs).toEqual({enable_thinking:false});expect(payload.max_tokens).toBe(512);
+    await classifyAiContent({direction:"input",text:"Taxi 50 CNY",provider});
+    expect(JSON.parse(mocks.fetch.mock.calls[1]![1].body).chat_template_kwargs).toBeUndefined();
+  });
   it("does not keyword-ban legitimate sensitive bookkeeping", () => {
     for (const text of [
       "Thuốc HIV 500000 VND",

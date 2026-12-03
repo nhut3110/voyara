@@ -321,9 +321,19 @@ export async function runBoundedAiChatTurn(params: {
 
   try {
     params.onEvent?.({type:"status",status:"thinking"});
-    const guardProvider = trustedAiSafetyProvider(env);
+    let guardProvider: ReturnType<typeof trustedAiSafetyProvider>;
     const guardHistory = convBundle.messages.slice(-6).map(m=>({role:String(m.role),content:String(m.safe_text??"")}));
-    const inputDecision = await classifyAiContent({direction:"input",text:params.userMessage,history:guardHistory,provider:guardProvider,budget,signal:AbortSignal.timeout(Math.max(1,env.aiLimits.turnTimeoutMs-(Date.now()-turnStartedMs)))});
+    let inputDecision;
+    try {
+      guardProvider = trustedAiSafetyProvider(env);
+      inputDecision = await classifyAiContent({direction:"input",text:params.userMessage,history:guardHistory,provider:guardProvider,budget,signal:AbortSignal.timeout(Math.max(1,env.aiLimits.turnTimeoutMs-(Date.now()-turnStartedMs)))});
+    } catch (error) {
+      // This boundary precedes message persistence and every financial tool.
+      // Later output/transport failures must never claim a safe financial replay.
+      if (error instanceof AppError && error.code === "AI_SAFETY_UNAVAILABLE")
+        throw new AppError({code:error.code,message:error.message,status:error.status,extra:{safe_to_retry:true}});
+      throw error;
+    }
     if(inputDecision!=="allow")throw policyError(inputDecision);
     const space = await getAuthorizedSpaceDetail({
       accessToken: params.accessToken,
